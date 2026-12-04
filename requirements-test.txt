@@ -30,7 +30,7 @@ pytest-mock
 pytest-socket
 python-dateutil
 python_discovery>=1.9.9
-pyyaml>=6.0.3  # Home Assistant constrains PyYAML; security follow-up #568
+pyyaml>=6.0.4  # Home Assistant constrains PyYAML; security follow-up #568
 ruff>=0.17.0
 serialx==1.15.1
 smellcheck>=0.4.0
