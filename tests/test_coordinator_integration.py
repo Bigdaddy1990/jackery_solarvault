@@ -100,7 +100,7 @@ class TestCoordinatorIntegration:
     """Test coordinator integration logic."""
 
     @pytest.mark.asyncio()
-    async def test_coordinator_initialization(self) -> None:  # ruff: ignore[no-self-use]  # isort: skip
+    async def test_coordinator_initialization(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
         """Coordinator initializes with correct defaults."""
         coordinator = _make_coordinator()
 
@@ -112,7 +112,7 @@ class TestCoordinatorIntegration:
         assert cast("Any", coordinator)._device_registry_synced is True  # ruff: ignore[private-member-access]  # isort: skip
 
     @pytest.mark.asyncio()
-    async def test_coordinator_async_update_data_returns_data(self) -> None:  # ruff: ignore[no-self-use]  # isort: skip
+    async def test_coordinator_async_update_data_returns_data(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
         """_async_update_data returns device data correctly."""
         coordinator = _make_coordinator()
         coordinator._async_update_data_guarded = AsyncMock(return_value=_TEST_HTTP_DATA)  # ruff: ignore[private-member-access]  # isort: skip
@@ -121,7 +121,7 @@ class TestCoordinatorIntegration:
         assert data == _TEST_HTTP_DATA
 
     @pytest.mark.asyncio()
-    async def test_coordinator_device_registry_sync(self) -> None:  # ruff: ignore[no-self-use]  # isort: skip
+    async def test_coordinator_device_registry_sync(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
         """Coordinator syncs device registry on first poll."""
         coordinator = _make_coordinator()
 
@@ -129,7 +129,7 @@ class TestCoordinatorIntegration:
         assert cast("Any", coordinator)._device_registry_synced is True  # ruff: ignore[private-member-access]  # isort: skip
 
     @pytest.mark.asyncio()
-    async def test_coordinator_handles_multiple_devices(self) -> None:  # ruff: ignore[no-self-use]  # isort: skip
+    async def test_coordinator_handles_multiple_devices(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
         """Coordinator handles multiple device data."""
         multi_device_data = {
             "device-1": {
@@ -200,7 +200,7 @@ class TestCoordinatorIntegration:
             assert "device-2" in coordinator.data
 
     @pytest.mark.asyncio()
-    async def test_coordinator_data_structure(self) -> None:  # ruff: ignore[no-self-use]  # isort: skip
+    async def test_coordinator_data_structure(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
         """Coordinator data has expected structure."""
         coordinator = _make_coordinator()
 
@@ -217,7 +217,7 @@ class TestCoordinatorUpdateCycle:
     """Test coordinator update cycle behavior."""
 
     @pytest.mark.asyncio()
-    async def test_update_interval(self) -> None:  # ruff: ignore[no-self-use]  # isort: skip
+    async def test_update_interval(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
         """Coordinator uses correct update interval."""
         coordinator = _make_coordinator()
         assert coordinator.update_interval == timedelta(
@@ -225,14 +225,14 @@ class TestCoordinatorUpdateCycle:
         )
 
     @pytest.mark.asyncio()
-    async def test_main_live_queries_follow_configured_poll_interval(self) -> None:  # ruff: ignore[no-self-use]  # isort: skip
+    async def test_main_live_queries_follow_configured_poll_interval(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
         """Main-device MQTT/BLE getters must not use a hidden 180-second cadence."""
         coordinator = _make_coordinator()
 
         assert coordinator._system_info_query_interval_sec == DEFAULT_SCAN_INTERVAL_SEC  # ruff: ignore[private-member-access]  # isort: skip
 
     @pytest.mark.asyncio()
-    async def test_multiple_updates(self) -> None:  # ruff: ignore[no-self-use]  # isort: skip
+    async def test_multiple_updates(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
         """Multiple updates work correctly."""
         coordinator = _make_coordinator()
         coordinator._async_update_data_guarded = AsyncMock(return_value=_TEST_HTTP_DATA)  # ruff: ignore[private-member-access]  # isort: skip
@@ -246,7 +246,7 @@ class TestCoordinatorErrorHandling:
     """Test coordinator error handling."""
 
     @pytest.mark.asyncio()
-    async def test_coordinator_wraps_update_timeout(self) -> None:  # ruff: ignore[no-self-use]  # isort: skip
+    async def test_coordinator_wraps_update_timeout(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
         """Coordinator wraps timeout failures as UpdateFailed when no data exists."""
         with (
             patch(

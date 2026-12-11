@@ -19,6 +19,12 @@ updates:
     ignore:
       - dependency-name: "coverage"
         versions: [">7.15.4"]
+      # HA Core pins PyYAML 6.0.3; track the compatible security update in #568.
+      - dependency-name: "pyyaml"
+        versions: [">6.0.3"]
+      # pytest-homeassistant-custom-component 0.13.367 pins the annotation plugin.
+      - dependency-name: "pytest-github-actions-annotate-failures"
+        versions: [">0.4.2"]
     groups:
       security:
         applies-to: "security-updates"

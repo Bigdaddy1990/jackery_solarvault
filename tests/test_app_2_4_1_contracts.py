@@ -35,7 +35,7 @@ class TestApp241Endpoints:
     """Contract tests for App 2.4.1 exact endpoint paths."""
 
     @pytest.mark.asyncio()
-    async def test_app_241_uses_exact_pv_trends_endpoint(self) -> None:  # ruff: ignore[no-self-use]
+    async def test_app_241_uses_exact_pv_trends_endpoint(self) -> None:  # ruff: ignore[unused-self]
         """PV statistics use the SysPvStatApi endpoint from App 2.4.1."""
         api = _make_api()
         get_json = AsyncMock(return_value={FIELD_DATA: {"x": ["00:00"], "y": [100]}})
@@ -59,7 +59,7 @@ class TestApp241Endpoints:
         )
 
     @pytest.mark.asyncio()
-    async def test_app_241_uses_exact_dynamic_price_endpoint(self) -> None:  # ruff: ignore[no-self-use]
+    async def test_app_241_uses_exact_dynamic_price_endpoint(self) -> None:  # ruff: ignore[unused-self]
         """Dynamic price MUST use /v1/device/dynamic/v2/dynamicPrice (v2 path)."""
         api = _make_api()
         get_json = AsyncMock(return_value={FIELD_DATA: {"price": 0.35}})
@@ -77,7 +77,7 @@ class TestApp241Endpoints:
         )
 
     @pytest.mark.asyncio()
-    async def test_app_241_portable_ct_stat_requires_type_param(self) -> None:  # ruff: ignore[no-self-use]
+    async def test_app_241_portable_ct_stat_requires_type_param(self) -> None:  # ruff: ignore[unused-self]
         """Portable CT stat MUST send APP_REQUEST_STAT_TYPE parameter (type=0 for L1)."""  # ruff: ignore[line-too-long]
         api = _make_api()
         get_json = AsyncMock(return_value={FIELD_DATA: {"l1": 1.5, "l2": 2.0}})
@@ -99,7 +99,7 @@ class TestApp241Endpoints:
         )
 
     @pytest.mark.asyncio()
-    async def test_no_aiems_energy_prediction_request_in_production_path(self) -> None:  # ruff: ignore[no-self-use]
+    async def test_no_aiems_energy_prediction_request_in_production_path(self) -> None:  # ruff: ignore[unused-self]
         """No request to unproven AIEMS endpoint (/api/aiems/report/energy/prediction)."""  # ruff: ignore[line-too-long]
         api = _make_api()
 
@@ -127,7 +127,7 @@ class TestApp241Endpoints:
                         )
 
     @pytest.mark.asyncio()
-    async def test_pv_trends_returns_request_meta_for_diagnostics(self) -> None:  # ruff: ignore[no-self-use]
+    async def test_pv_trends_returns_request_meta_for_diagnostics(self) -> None:  # ruff: ignore[unused-self]
         """PV trends response MUST include APP_REQUEST_META with request parameters."""
         api = _make_api()
         mock_payload = {"x": ["00:00"], "y": [100], "y1": [50], "y2": [50]}
@@ -153,7 +153,7 @@ class TestApp241Endpoints:
         assert FIELD_SYSTEM_ID not in meta  # system_id excluded from meta
 
     @pytest.mark.asyncio()
-    async def test_dynamic_price_returns_request_meta_for_diagnostics(self) -> None:  # ruff: ignore[no-self-use]
+    async def test_dynamic_price_returns_request_meta_for_diagnostics(self) -> None:  # ruff: ignore[unused-self]
         """Dynamic price response MUST include APP_REQUEST_META."""
         api = _make_api()
         get_json = AsyncMock(return_value={FIELD_DATA: {"priceConfig": {}}})

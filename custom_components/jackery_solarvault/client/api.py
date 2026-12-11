@@ -689,7 +689,7 @@ def build_login_crypto_fields(
 class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented facade mirrors the app API
     """Async client for the Jackery SolarVault cloud."""
 
-    def __init__(  # ruff: ignore[too-many-arguments, too-many-positional-arguments]  # one client owns the full cloud credential set
+    def __init__(  # ruff: ignore[too-many-parameters, too-many-positional-parameters]  # one client owns the full cloud credential set
         self,
         session: aiohttp.ClientSession,
         account: str,
@@ -2155,7 +2155,7 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
             ),
         )
 
-    async def async_get_device_ct_stat(  # ruff: ignore[too-many-arguments]  # keyword-only period dimensions required by the App CT contract
+    async def async_get_device_ct_stat(  # ruff: ignore[too-many-parameters]  # keyword-only period dimensions required by the App CT contract
         self,
         device_id: str | int,
         *,

@@ -117,7 +117,7 @@ class TransportSupervisor:
             )
             self._state = SupervisorState.DEGRADED
             raise
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             _LOGGER.warning(
                 "Transport %s failed to start: %s - will retry independently",
                 self.config.name,
@@ -142,7 +142,7 @@ class TransportSupervisor:
                     break
             except asyncio.CancelledError:
                 break
-            except Exception as err:  # ruff: ignore[blind-except]
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                 _LOGGER.debug(
                     "Health monitor error for %s: %s",
                     self.config.name,
@@ -172,7 +172,7 @@ class TransportSupervisor:
                 except ConfigEntryAuthFailed:
                     self._state = SupervisorState.DEGRADED
                     return
-                except Exception as err:  # ruff: ignore[blind-except]
+                except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                     _LOGGER.debug(
                         "Transport %s reconnect attempt failed: %s",
                         self.config.name,
@@ -191,7 +191,7 @@ class TransportSupervisor:
         if self.config.update_credentials_fn:
             try:
                 await self.config.update_credentials_fn()
-            except Exception as err:  # ruff: ignore[blind-except]
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                 _LOGGER.debug(
                     "Transport %s credential update failed: %s",
                     self.config.name,
@@ -218,7 +218,7 @@ class TransportSupervisor:
         # Stop the transport
         try:
             await self.config.stop_fn()
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             _LOGGER.warning(
                 "Error stopping transport %s: %s",
                 self.config.name,

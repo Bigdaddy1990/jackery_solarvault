@@ -36,7 +36,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 class TestSensorCreation:
     """Test sensor creation and basic properties."""
 
-    def _create_coordinator(self, data=None) -> MagicMock:  # ruff: ignore[no-self-use]  # ruff: ignore[missing-type-function-argument]
+    def _create_coordinator(self, data=None) -> MagicMock:  # ruff: ignore[unused-self]  # ruff: ignore[unannotated-parameter]
         """Create a mock coordinator."""
         coordinator = MagicMock()
         coordinator.data = data or {}
@@ -45,7 +45,7 @@ class TestSensorCreation:
         coordinator.config_entry.runtime_data = MagicMock()
         return coordinator
 
-    def _create_sensor(self, coordinator: MagicMock, **kwargs) -> JackerySensor:  # ruff: ignore[no-self-use]  # ruff: ignore[missing-type-kwargs]
+    def _create_sensor(self, coordinator: MagicMock, **kwargs) -> JackerySensor:  # ruff: ignore[unused-self]  # ruff: ignore[unannotated-kwargs]
         """Create a sensor instance for testing."""
         description = JackerySensorDescription(
             # pyrefly: ignore [unexpected-keyword]
@@ -386,7 +386,7 @@ class TestSensorCreation:
 class TestSensorState:
     """Test sensor state handling."""
 
-    def _create_sensor_with_data(self, data, **kwargs) -> JackerySensor:  # ruff: ignore[missing-type-function-argument, missing-type-kwargs]
+    def _create_sensor_with_data(self, data, **kwargs) -> JackerySensor:  # ruff: ignore[unannotated-parameter, unannotated-kwargs]
         """Create a sensor with specific coordinator data."""
         coordinator = self._create_coordinator(data)
         description = JackerySensorDescription(
@@ -406,7 +406,7 @@ class TestSensorState:
             coordinator=coordinator, device_id="test_device", description=description
         )  # noqa: E501, RUF100, RUF105
 
-    def _create_coordinator(self, data=None) -> MagicMock:  # ruff: ignore[no-self-use]  # ruff: ignore[missing-type-function-argument]
+    def _create_coordinator(self, data=None) -> MagicMock:  # ruff: ignore[unused-self]  # ruff: ignore[unannotated-parameter]
         """Create a mock coordinator."""
         from custom_components.jackery_solarvault.const import PAYLOAD_PROPERTIES  # ruff: ignore[import-outside-top-level]
 
@@ -533,7 +533,7 @@ class TestAsyncSetupEntry:
     """Test async_setup_entry function."""
 
     @pytest.mark.asyncio()
-    async def test_async_setup_entry(self) -> None:  # ruff: ignore[no-self-use]
+    async def test_async_setup_entry(self) -> None:  # ruff: ignore[unused-self]
         """Test async_setup_entry creates sensors."""
         hass = MagicMock()
         config_entry = MagicMock()
