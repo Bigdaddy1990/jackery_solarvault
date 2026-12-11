@@ -54,10 +54,10 @@ class MockCoordinator:
         self._persisted_mqtt_session = None
         self._shutdown_started = False
 
-    def cached_discovery_snapshot(self) -> dict | None:  # ruff: ignore[undocumented-public-method, no-self-use]
+    def cached_discovery_snapshot(self) -> dict | None:  # ruff: ignore[undocumented-public-method, unused-self]
         return None
 
-    async def async_load_cached_discovery(self, _label: str) -> bool:  # ruff: ignore[undocumented-public-method, no-self-use]
+    async def async_load_cached_discovery(self, _label: str) -> bool:  # ruff: ignore[undocumented-public-method, unused-self]
         return False
 
     async def async_load_local_daily_snapshots(self) -> None:  # ruff: ignore[undocumented-public-method]
