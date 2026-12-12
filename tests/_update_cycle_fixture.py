@@ -31,6 +31,8 @@ field catalog) and the ``FIELD_*`` / ``PAYLOAD_*`` constants.
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from pytest_homeassistant.common import MockConfigEntry
+
 from custom_components.jackery_solarvault.const import (
     CODE_OK,
     CONF_MQTT_MAC_ID,
@@ -58,8 +60,6 @@ from custom_components.jackery_solarvault.const import (
     PAYLOAD_PROPERTIES,
 )
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
-
-from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from custom_components.jackery_solarvault.coordinator import (

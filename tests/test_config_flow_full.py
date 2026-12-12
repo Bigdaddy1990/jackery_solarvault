@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock
 
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.jackery_solarvault.client.api import JackeryApi
 from custom_components.jackery_solarvault.config_flow import (
@@ -36,8 +37,6 @@ from custom_components.jackery_solarvault.const import (
     ENTRY_BOOTSTRAP_MQTT_SESSION,
 )
 from homeassistant.config_entries import ConfigEntryState
-
-from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry

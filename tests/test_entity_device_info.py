@@ -9,8 +9,13 @@ model/name always wins when present — only the fallback changes.
 from types import SimpleNamespace
 from typing import Any, cast
 
+from pytest_homeassistant.common import MockConfigEntry
+
 from custom_components.jackery_solarvault.binary_sensor import (
     JackerySubdeviceAlarmBinarySensor,
+)
+from custom_components.jackery_solarvault.client.mqtt_discovery import (
+    _device_info_as_dict,  # ruff: ignore[import-private-name]
 )
 from custom_components.jackery_solarvault.const import (
     DEFAULT_DEVICE_MODEL_FALLBACK,
@@ -41,8 +46,6 @@ from custom_components.jackery_solarvault.sensor import (
 from custom_components.jackery_solarvault.switch import JackeryBreakerSwitch
 from custom_components.jackery_solarvault.util import stable_subdevice_key
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-
-from ._ha_fixture_api import MockConfigEntry, device_info_values
 
 _DEVICE_ID = "home-power-3002"
 
@@ -166,13 +169,13 @@ def test_ct_statistics_join_existing_smart_meter_device(hass: Any) -> None:
     )
     entity._attr_unique_id = f"{_DEVICE_ID}_ct_input_day_energy"  # ruff: ignore[private-member-access]
     meter_key = stable_subdevice_key("smart_meter", ct["deviceSn"], 1)
-    assert device_info_values(entity.device_info)["identifiers"] == {
+    assert _device_info_as_dict(entity.device_info)["identifiers"] == {
         (DOMAIN, f"{_DEVICE_ID}_{meter_key}")
     }
     assert entity.unique_id == f"{_DEVICE_ID}_ct_input_day_energy"
     meter = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry_id,
-        identifiers=device_info_values(entity.device_info)["identifiers"],
+        identifiers=_device_info_as_dict(entity.device_info)["identifiers"],
     )
     assert entity.unique_id is not None
     er.async_get(hass).async_get_or_create(
@@ -183,7 +186,7 @@ def test_ct_statistics_join_existing_smart_meter_device(hass: Any) -> None:
         device_id=meter.id,
     )
     entity.coordinator.data[_DEVICE_ID] = {}
-    assert device_info_values(entity.device_info)["identifiers"] == {
+    assert _device_info_as_dict(entity.device_info)["identifiers"] == {
         (DOMAIN, f"{_DEVICE_ID}_{meter_key}")
     }
 
@@ -229,7 +232,7 @@ def test_pv_channel_entities_share_child_only_when_channel_exists(hass: Any) -> 
     temporarily_missing.entity_description = next(
         d for d in SENSOR_DESCRIPTIONS if d.key == "pv1_power"
     )
-    assert device_info_values(temporarily_missing.device_info)["identifiers"] == {
+    assert _device_info_as_dict(temporarily_missing.device_info)["identifiers"] == {
         (DOMAIN, f"{_DEVICE_ID}_pv_input_1")
     }
 
@@ -237,7 +240,7 @@ def test_pv_channel_entities_share_child_only_when_channel_exists(hass: Any) -> 
     absent.entity_description = next(
         d for d in SENSOR_DESCRIPTIONS if d.key == "pv2_power"
     )
-    assert device_info_values(absent.device_info)["identifiers"] == {
+    assert _device_info_as_dict(absent.device_info)["identifiers"] == {
         (DOMAIN, _DEVICE_ID)
     }
 
@@ -444,7 +447,7 @@ def test_smart_meter_device_info_uses_dev_id_as_mac_fallback() -> None:
     # ``_smart_meter`` suffix is the legacy form that migration deletes, so
     # emitting it here would drop and re-create the device on every start.
     expected_key = stable_subdevice_key("smart_meter", dev_id, 1)
-    assert device_info_values(entity.device_info)["identifiers"] == {
+    assert _device_info_as_dict(entity.device_info)["identifiers"] == {
         (DOMAIN, f"{_DEVICE_ID}_{expected_key}")
     }
 

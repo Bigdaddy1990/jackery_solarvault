@@ -14,6 +14,9 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
+from pytest_homeassistant.components.recorder.common import (
+    async_wait_recording_done,
+)
 
 import custom_components.jackery_solarvault.coordinator as coordinator_module
 from custom_components.jackery_solarvault.coordinator import (
@@ -27,8 +30,6 @@ from homeassistant.components.recorder.statistics import (
     statistics_during_period,
 )
 from homeassistant.const import UnitOfEnergy
-
-from ._ha_fixture_api import async_wait_recording_done
 
 if TYPE_CHECKING:
     from homeassistant.components.recorder import Recorder

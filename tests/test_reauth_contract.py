@@ -19,14 +19,13 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
+from pytest_homeassistant.common import MockConfigEntry
 import voluptuous as vol
 
 from custom_components.jackery_solarvault.config_flow import JackeryConfigFlow
 from custom_components.jackery_solarvault.const import DOMAIN
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.data_entry_flow import FlowResultType
-
-from ._ha_fixture_api import MockConfigEntry
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPONENT = ROOT / "custom_components" / "jackery_solarvault"

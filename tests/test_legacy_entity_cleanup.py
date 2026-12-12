@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.jackery_solarvault import (
     _async_clean_legacy_entities,  # ruff: ignore[import-private-name]
@@ -13,8 +14,6 @@ from custom_components.jackery_solarvault import (
 from custom_components.jackery_solarvault.const import DOMAIN
 from homeassistant.helpers import area_registry as ar, entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
-
-from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

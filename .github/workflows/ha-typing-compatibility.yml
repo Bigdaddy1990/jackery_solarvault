@@ -137,7 +137,21 @@ jobs:
       - name: Run complete Home Assistant regression suite
         working-directory: ${{ env.HA_TEST_ROOT }}
         run: |
-          python -m pytest -o addopts='' tests
+          python - <<'PY'
+          from importlib import import_module
+          import sys
+
+          import pytest
+
+          # Only the historical CI matrix uses the old fixture distribution.
+          # Reuse its real fixture modules without installing both plugins.
+          for suffix in ("", ".common", ".components", ".components.recorder",
+                         ".components.recorder.common"):
+              sys.modules[f"pytest_homeassistant{suffix}"] = import_module(
+                  f"pytest_homeassistant_custom_component{suffix}"
+              )
+          raise SystemExit(pytest.main(["-o", "addopts=", "tests"]))
+          PY
 
 
   deviceinfo_2026_11:

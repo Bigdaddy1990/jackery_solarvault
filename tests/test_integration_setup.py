@@ -17,9 +17,9 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, STATE_UNAVAILABLE
 from homeassistant.data_entry_flow import FlowResultType
 
 if TYPE_CHECKING:
-    from homeassistant.core import HomeAssistant
+    from pytest_homeassistant.common import MockConfigEntry
 
-    from ._ha_fixture_api import MockConfigEntry
+    from homeassistant.core import HomeAssistant
 
 _TEST_HTTP_DATA = {
     "test-device": {
@@ -37,7 +37,7 @@ async def _setup_entry(
     http_data: dict | None = None,
 ) -> MockConfigEntry:
     """Helper to set up a config entry with patched I/O."""
-    from ._ha_fixture_api import MockConfigEntry  # ruff: ignore[import-outside-top-level]  # isort: skip
+    from pytest_homeassistant.common import MockConfigEntry  # ruff: ignore[import-outside-top-level]  # isort: skip
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -141,7 +141,7 @@ async def test_coordinator_poll_updates_entity_states(
     mock_jackery_login: None,
 ) -> None:
     """Coordinator polling must update entity states correctly."""
-    from ._ha_fixture_api import MockConfigEntry  # ruff: ignore[import-outside-top-level]  # isort: skip
+    from pytest_homeassistant.common import MockConfigEntry  # ruff: ignore[import-outside-top-level]  # isort: skip
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -352,7 +352,7 @@ async def test_integration_config_flow_reauth_updates_runtime(
     mock_jackery_login: None,
 ) -> None:
     """Reauth flow must update runtime data correctly."""
-    from ._ha_fixture_api import MockConfigEntry  # ruff: ignore[import-outside-top-level]  # isort: skip
+    from pytest_homeassistant.common import MockConfigEntry  # ruff: ignore[import-outside-top-level]  # isort: skip
 
     entry = MockConfigEntry(
         domain=DOMAIN,

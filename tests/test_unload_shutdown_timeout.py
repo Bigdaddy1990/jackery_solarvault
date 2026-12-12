@@ -15,6 +15,7 @@ import time
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components import jackery_solarvault as integration
 from custom_components.jackery_solarvault import async_unload_entry
@@ -22,8 +23,6 @@ from custom_components.jackery_solarvault.const import DOMAIN
 from custom_components.jackery_solarvault.coordinator import (
     JackerySolarVaultCoordinator,
 )
-
-from ._ha_fixture_api import MockConfigEntry
 
 _MODULE = "custom_components.jackery_solarvault"
 

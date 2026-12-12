@@ -9,12 +9,11 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.jackery_solarvault import sensor as sensor_module
 from custom_components.jackery_solarvault.const import DOMAIN, PAYLOAD_CT_METER
 from homeassistant.helpers import entity_registry as er
-
-from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from custom_components.jackery_solarvault.coordinator import (

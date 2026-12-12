@@ -3,6 +3,8 @@
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from pytest_homeassistant.common import MockConfigEntry
+
 from custom_components import jackery_solarvault as integration
 from custom_components.jackery_solarvault import (
     _LOCAL_MQTT_RUNTIME_KEY,  # ruff: ignore[import-private-name]
@@ -14,8 +16,6 @@ from custom_components.jackery_solarvault.const import (
     CONF_THIRD_PARTY_MQTT_IP,
     DOMAIN,
 )
-
-from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

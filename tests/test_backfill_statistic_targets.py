@@ -9,6 +9,7 @@ documented ``fallback_sources`` of the same day sensors.
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.jackery_solarvault.const import (
     APP_DEVICE_STAT_BATTERY_TO_GRID,
@@ -25,8 +26,6 @@ from custom_components.jackery_solarvault.coordinator import (
     JackerySolarVaultCoordinator,
 )
 from homeassistant.helpers import entity_registry as er
-
-from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

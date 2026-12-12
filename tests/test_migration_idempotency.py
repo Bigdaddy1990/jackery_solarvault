@@ -3,6 +3,8 @@
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import patch
 
+from pytest_homeassistant.common import MockConfigEntry
+
 import custom_components.jackery_solarvault as _init_module
 from custom_components.jackery_solarvault.const import DOMAIN, PAYLOAD_BATTERY_PACKS
 from custom_components.jackery_solarvault.coordinator import (
@@ -10,8 +12,6 @@ from custom_components.jackery_solarvault.coordinator import (
 )
 from custom_components.jackery_solarvault.util import stable_subdevice_key
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-
-from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

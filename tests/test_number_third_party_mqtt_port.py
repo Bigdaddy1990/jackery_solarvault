@@ -13,6 +13,8 @@ only the ``JackeryApi`` network boundary is stubbed.
 from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from pytest_homeassistant.common import MockConfigEntry
+
 from custom_components.jackery_solarvault.const import (
     DOMAIN,
     FIELD_DEVICE_SN,
@@ -24,8 +26,6 @@ from custom_components.jackery_solarvault.const import (
 )
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers import entity_registry as er
-
-from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

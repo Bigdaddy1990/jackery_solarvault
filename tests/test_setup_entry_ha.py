@@ -35,7 +35,7 @@ async def test_setup_and_unload_round_trip(
     mock_jackery_login: None,
 ) -> None:
     """A clean setup followed by unload must leave HA without dangling state."""
-    from ._ha_fixture_api import MockConfigEntry  # ruff: ignore[import-outside-top-level]  # isort: skip
+    from pytest_homeassistant.common import MockConfigEntry  # ruff: ignore[import-outside-top-level]  # isort: skip
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -98,7 +98,7 @@ async def test_services_register_on_setup(
     mock_jackery_login: None,
 ) -> None:
     """The three integration services must be registered after setup."""
-    from ._ha_fixture_api import MockConfigEntry  # ruff: ignore[import-outside-top-level]  # isort: skip
+    from pytest_homeassistant.common import MockConfigEntry  # ruff: ignore[import-outside-top-level]  # isort: skip
 
     entry = MockConfigEntry(
         domain=DOMAIN,

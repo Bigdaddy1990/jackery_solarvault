@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components import jackery_solarvault as integration
 from custom_components.jackery_solarvault import sensor as sensor_module
@@ -17,8 +18,6 @@ from custom_components.jackery_solarvault.descriptions.sensor import (
     JackeryStatSensorDescription,
 )
 from custom_components.jackery_solarvault.entity import JackeryEntity
-
-from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
