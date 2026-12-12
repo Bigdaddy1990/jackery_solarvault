@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_autofix_uses_one_ruff_hook_environment() -> None:
-    """Fixing and verification must share Ruff with the same version installed in GitHub CI."""
+    """Fixing and verification must share the installed Ruff version."""
     config = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text())
     hooks = {
         hook["id"]: (repository, hook)
