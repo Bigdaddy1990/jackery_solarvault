@@ -17,9 +17,9 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, STATE_UNAVAILABLE
 from homeassistant.data_entry_flow import FlowResultType
 
 if TYPE_CHECKING:
-    from ._ha_fixture_api import MockConfigEntry
-
     from homeassistant.core import HomeAssistant
+
+    from ._ha_fixture_api import MockConfigEntry
 
 _TEST_HTTP_DATA = {
     "test-device": {

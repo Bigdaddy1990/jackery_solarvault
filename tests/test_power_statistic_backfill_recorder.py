@@ -21,9 +21,7 @@ from homeassistant.components.recorder.statistics import statistics_during_perio
 from homeassistant.const import UnitOfPower
 from homeassistant.util.unit_conversion import PowerConverter
 
-from ._ha_fixture_api import (
-    async_wait_recording_done,
-)
+from ._ha_fixture_api import async_wait_recording_done
 
 if TYPE_CHECKING:
     from homeassistant.components.recorder import Recorder

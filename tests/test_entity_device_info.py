@@ -166,7 +166,9 @@ def test_ct_statistics_join_existing_smart_meter_device(hass: Any) -> None:
     )
     entity._attr_unique_id = f"{_DEVICE_ID}_ct_input_day_energy"  # ruff: ignore[private-member-access]
     meter_key = stable_subdevice_key("smart_meter", ct["deviceSn"], 1)
-    assert device_info_values(entity.device_info)["identifiers"] == {(DOMAIN, f"{_DEVICE_ID}_{meter_key}")}
+    assert device_info_values(entity.device_info)["identifiers"] == {
+        (DOMAIN, f"{_DEVICE_ID}_{meter_key}")
+    }
     assert entity.unique_id == f"{_DEVICE_ID}_ct_input_day_energy"
     meter = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry_id,
@@ -181,7 +183,9 @@ def test_ct_statistics_join_existing_smart_meter_device(hass: Any) -> None:
         device_id=meter.id,
     )
     entity.coordinator.data[_DEVICE_ID] = {}
-    assert device_info_values(entity.device_info)["identifiers"] == {(DOMAIN, f"{_DEVICE_ID}_{meter_key}")}
+    assert device_info_values(entity.device_info)["identifiers"] == {
+        (DOMAIN, f"{_DEVICE_ID}_{meter_key}")
+    }
 
 
 def test_pv_channel_entities_share_child_only_when_channel_exists(hass: Any) -> None:
@@ -233,7 +237,9 @@ def test_pv_channel_entities_share_child_only_when_channel_exists(hass: Any) -> 
     absent.entity_description = next(
         d for d in SENSOR_DESCRIPTIONS if d.key == "pv2_power"
     )
-    assert device_info_values(absent.device_info)["identifiers"] == {(DOMAIN, _DEVICE_ID)}
+    assert device_info_values(absent.device_info)["identifiers"] == {
+        (DOMAIN, _DEVICE_ID)
+    }
 
 
 def test_late_pv_channel_moves_existing_sensors_to_child(hass: Any) -> None:
