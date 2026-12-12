@@ -294,7 +294,7 @@ async def test_publish_error_invalidates_only_current_cloud_session(
         async def publish(
             self, topic: str, payload: str, *, qos: int, retain: bool
         ) -> None:
-            raise MqttError("socket lost")  # ruff: ignore[raise-exception-with-message]
+            raise MqttError("socket lost")
 
     client = _client(hass)
     client._client = cast("Any", _FailingPublisher())  # ruff: ignore[private-member-access]

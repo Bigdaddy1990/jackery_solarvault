@@ -29,7 +29,7 @@ async def test_http_calls_are_keyed_and_bounded_with_partial_failure() -> None:
         await asyncio.sleep(0.01)
         active -= 1
         if value == "broken":
-            raise ValueError("invalid payload")  # ruff: ignore[raise-exception-with-message]
+            raise ValueError("invalid payload")
         return value
 
     calls = {

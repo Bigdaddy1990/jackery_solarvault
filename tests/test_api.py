@@ -165,7 +165,7 @@ async def test_tariff_writers_validate_numeric_inputs_before_post() -> None:
         Raises:
             AssertionError: Always raised with message "invalid tariff input must stop before HTTP post".
         """  # ruff: ignore[line-too-long]
-        raise AssertionError("invalid tariff input must stop before HTTP post")  # ruff: ignore[raise-exception-with-message]
+        raise AssertionError("invalid tariff input must stop before HTTP post")
 
     cast("Any", api)._post_form = _post_form  # ruff: ignore[private-member-access]
 

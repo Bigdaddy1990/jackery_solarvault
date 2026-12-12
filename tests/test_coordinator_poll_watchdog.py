@@ -16,10 +16,6 @@ from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from tests._ha_fixture_api import (
-    MockConfigEntry,
-    async_fire_time_changed,
-)
 
 from custom_components.jackery_solarvault.const import DOMAIN
 from custom_components.jackery_solarvault.coordinator import (
@@ -27,6 +23,7 @@ from custom_components.jackery_solarvault.coordinator import (
 )
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.util import dt as dt_util
+from tests._ha_fixture_api import MockConfigEntry, async_fire_time_changed
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator

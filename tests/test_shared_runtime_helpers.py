@@ -7,13 +7,13 @@ from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import patch
 
 import pytest
-from tests._ha_fixture_api import MockConfigEntry
 
 from custom_components.jackery_solarvault import entity as entity_module, util
 from custom_components.jackery_solarvault.const import DOMAIN
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from tests._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable

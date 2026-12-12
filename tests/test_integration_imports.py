@@ -91,7 +91,7 @@ def test_select_helper_defers_forward_annotation() -> None:
     code = compile(isolated, str(source), "exec", dont_inherit=True)
     assert code.co_flags & __future__.annotations.compiler_flag
     namespace: dict[str, Callable[..., object]] = {}
-    exec(code, namespace)  # ruff: ignore[exec]
+    exec(code, namespace)
     assert namespace[helper.name].__annotations__["entity"] == "JackerySelect"
 
 

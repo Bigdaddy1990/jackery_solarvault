@@ -520,7 +520,7 @@ def _store_entry_runtime_task(
             done.result()
         except asyncio.CancelledError:
             return
-        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+        except Exception as err:
             _LOGGER.warning(
                 "Jackery background task %s for entry %s failed: %s",
                 task.get_name(),
@@ -589,7 +589,7 @@ async def _async_await_cancelled_runtime_task(
         next(iter(done)).result()
     except asyncio.CancelledError:
         return
-    except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+    except Exception as err:
         _LOGGER.debug("Jackery %s task stopped with an error: %s", label, err)
 
 
@@ -785,7 +785,7 @@ async def _async_stop_local_mqtt_client(
     except asyncio.CancelledError:
         _clear_stop_record(bucket, client, stop_task)
         return False
-    except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+    except Exception as err:
         _clear_stop_record(bucket, client, stop_task)
         bucket[_LOCAL_MQTT_RESTART_AFTER_CLEANUP_RUNTIME_KEY] = True
         _LOGGER.warning("Jackery local MQTT client did not stop cleanly: %s", err)
@@ -970,7 +970,7 @@ async def _async_run_supplemental_cleanup_call(
         next(iter(done)).result()
     except asyncio.CancelledError:
         return False
-    except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+    except Exception as err:
         _LOGGER.warning(
             "Jackery supplemental cleanup %s failed for entry %s: %s: %s",
             name,
@@ -1012,7 +1012,7 @@ async def _async_cancel_supplemental_layer5_tasks(
                 task.result()
             except asyncio.CancelledError:
                 pass
-            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+            except Exception as err:
                 _LOGGER.warning(
                     "Jackery supplemental cleanup %s failed late for entry %s: %s: %s",
                     task.get_name(),
@@ -1445,7 +1445,7 @@ async def _async_start_layer5_transports(
                     result: BaseException | object = task.result()
                 except asyncio.CancelledError as err:
                     result = err
-                except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+                except Exception as err:
                     result = err
                 if _entry_owns_coordinator(hass, entry, coordinator):
                     _handle_optional_startup_result(
@@ -2094,7 +2094,7 @@ async def _async_shutdown_coordinator_bounded(
             bucket,
         )
         return False
-    except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+    except Exception as err:
         _defer_or_clear_failed_coordinator_shutdown(
             coordinator,
             shutdown_task,
@@ -2207,7 +2207,7 @@ async def _async_reap_coordinator_shutdown(
                 "entry %s; retrying",
                 entry.entry_id,
             )
-        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+        except Exception as err:
             _LOGGER.warning(
                 "Jackery deferred coordinator shutdown failed for entry %s: %s: %s",
                 entry.entry_id,
@@ -2357,7 +2357,7 @@ async def _async_unload_partial_platforms(
             "Jackery partial platform rollback exceeded %.0fs",
             COORDINATOR_SHUTDOWN_TIMEOUT_SEC,
         )
-    except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+    except Exception as err:
         _LOGGER.warning("Jackery partial platform rollback failed: %s", err)
     return False
 
@@ -2443,7 +2443,7 @@ async def _async_rollback_entry_setup(
             bucket,
             platforms_started=platforms_started,
         )
-    except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+    except Exception as err:
         rollback_ok = False
         _LOGGER.warning("Jackery setup rollback cleanup failed: %s", err)
     finally:

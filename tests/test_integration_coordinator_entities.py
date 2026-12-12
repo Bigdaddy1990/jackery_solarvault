@@ -32,7 +32,7 @@ _TEST_HTTP_DATA = {
 }
 
 
-def _background_task_mock(*args, **_kwargs) -> MagicMock:  # ruff: ignore[unannotated-args, unannotated-kwargs]  # isort: skip
+def _background_task_mock(*args, **_kwargs) -> MagicMock:  # isort: skip
     """Consume coroutines scheduled by MagicMock HA/entry objects."""
     for arg in args:
         if asyncio.iscoroutine(arg):
@@ -180,7 +180,7 @@ class TestCoordinatorEntityManagement:
     """Test coordinator entity management logic."""
 
     @pytest.mark.asyncio()
-    async def test_coordinator_initialization(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    async def test_coordinator_initialization(self) -> None:  # isort: skip
         """Coordinator initializes with correct defaults."""
         coordinator = _make_coordinator()
 
@@ -192,7 +192,7 @@ class TestCoordinatorEntityManagement:
         assert cast("Any", coordinator)._device_registry_synced is True  # ruff: ignore[private-member-access]  # isort: skip
 
     @pytest.mark.asyncio()
-    async def test_coordinator_async_update_data_returns_data(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    async def test_coordinator_async_update_data_returns_data(self) -> None:  # isort: skip
         """_async_update_data returns device data correctly."""
         coordinator = _make_coordinator()
 
@@ -200,7 +200,7 @@ class TestCoordinatorEntityManagement:
         assert data == _TEST_HTTP_DATA
 
     @pytest.mark.asyncio()
-    async def test_coordinator_device_registry_sync(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    async def test_coordinator_device_registry_sync(self) -> None:  # isort: skip
         """Coordinator syncs device registry on first poll."""
         coordinator = _make_coordinator()
 
@@ -208,7 +208,7 @@ class TestCoordinatorEntityManagement:
         assert cast("Any", coordinator)._device_registry_synced is True  # ruff: ignore[private-member-access]  # isort: skip
 
     @pytest.mark.asyncio()
-    async def test_coordinator_handles_multiple_devices(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    async def test_coordinator_handles_multiple_devices(self) -> None:  # isort: skip
         """Coordinator handles multiple device data."""
         coordinator = _make_multi_device_coordinator()
 
@@ -217,7 +217,7 @@ class TestCoordinatorEntityManagement:
         assert "device-2" in coordinator.data
 
     @pytest.mark.asyncio()
-    async def test_coordinator_data_structure(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    async def test_coordinator_data_structure(self) -> None:  # isort: skip
         """Coordinator data has expected structure."""
         coordinator = _make_coordinator()
 
@@ -234,7 +234,7 @@ class TestCoordinatorUpdateCycle:
     """Test coordinator update cycle behavior."""
 
     @pytest.mark.asyncio()
-    async def test_update_interval(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    async def test_update_interval(self) -> None:  # isort: skip
         """Coordinator uses correct update interval."""
         coordinator = _make_coordinator()
         assert coordinator.update_interval == timedelta(
@@ -242,7 +242,7 @@ class TestCoordinatorUpdateCycle:
         )
 
     @pytest.mark.asyncio()
-    async def test_multiple_updates(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    async def test_multiple_updates(self) -> None:  # isort: skip
         """Multiple updates work correctly."""
         coordinator = _make_coordinator()
 
@@ -255,7 +255,7 @@ class TestCoordinatorErrorHandling:
     """Test coordinator error handling."""
 
     @pytest.mark.asyncio()
-    async def test_coordinator_handles_api_error(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    async def test_coordinator_handles_api_error(self) -> None:  # isort: skip
         """Coordinator handles API errors gracefully."""
         from homeassistant.helpers.update_coordinator import UpdateFailed  # ruff: ignore[import-outside-top-level]  # isort: skip
 
@@ -306,7 +306,7 @@ class TestCoordinatorDeviceDataIntegrity:
     """Test device data integrity in coordinator."""
 
     @pytest.mark.asyncio()
-    async def test_device_data_contains_required_fields(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    async def test_device_data_contains_required_fields(self) -> None:  # isort: skip
         """Device data contains all required fields."""
         coordinator = _make_coordinator()
         data = coordinator.data
@@ -319,7 +319,7 @@ class TestCoordinatorDeviceDataIntegrity:
             assert device[FIELD_DEVICE_ID] == dev_id
 
     @pytest.mark.asyncio()
-    async def test_coordinator_preserves_device_identity(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    async def test_coordinator_preserves_device_identity(self) -> None:  # isort: skip
         """Coordinator preserves device identity across updates."""
         coordinator = _make_coordinator()
 
@@ -333,7 +333,7 @@ class TestCoordinatorDeviceDataIntegrity:
             assert data["test-device"][FIELD_DEVICE_ID] == initial_id
 
     @pytest.mark.asyncio()
-    async def test_multi_device_isolation(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    async def test_multi_device_isolation(self) -> None:  # isort: skip
         """Each device maintains independent data."""
         coordinator = _make_multi_device_coordinator()
         data = coordinator.data

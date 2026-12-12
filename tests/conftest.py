@@ -15,8 +15,8 @@ across config-flow and entry-setup tests.
 """
 
 import asyncio
-import inspect
 from importlib.util import find_spec
+import inspect
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 

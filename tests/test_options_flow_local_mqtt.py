@@ -20,8 +20,6 @@ These tests pin:
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from tests._ha_fixture_api import MockConfigEntry
-
 from custom_components.jackery_solarvault.config_flow import JackeryOptionsFlow
 from custom_components.jackery_solarvault.const import (
     CONF_ENABLE_PAYLOAD_DEBUG_LOG,
@@ -36,6 +34,7 @@ from custom_components.jackery_solarvault.const import (
 )
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.data_entry_flow import FlowResultType
+from tests._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

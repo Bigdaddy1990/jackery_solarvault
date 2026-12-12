@@ -56,7 +56,7 @@ def _function_source(path: Path, name: str) -> str:
         ):
             assert node.end_lineno is not None
             return "\n".join(lines[node.lineno - 1 : node.end_lineno])
-    raise AssertionError(f"{name} not found in {path}")  # ruff: ignore[raise-exception-with-message]  # isort: skip
+    raise AssertionError(f"{name} not found in {path}")  # isort: skip
 
 
 def test_mqtt_setter_commands_match_app_protocol() -> None:

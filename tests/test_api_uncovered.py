@@ -60,7 +60,7 @@ from custom_components.jackery_solarvault.const import (
 class TestJackeryApi:
     """Test JackeryApi class."""
 
-    def _create_client(self) -> JackeryApi:  # ruff: ignore[unused-self]
+    def _create_client(self) -> JackeryApi:
         """Create a basic client for testing with mocked dependencies."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         return JackeryApi(
@@ -78,7 +78,7 @@ class TestJackeryApi:
         assert client._region_code is None  # ruff: ignore[private-member-access]
         assert client._token is None  # ruff: ignore[private-member-access]
 
-    def test_creation_with_region_code(self) -> None:  # ruff: ignore[unused-self]
+    def test_creation_with_region_code(self) -> None:
         """Test client creation with custom region code."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         client = JackeryApi(
@@ -114,7 +114,7 @@ class TestJackeryApi:
         client._maybe_learn_region_code(systems)  # ruff: ignore[private-member-access]
         assert client._region_code == "US"  # ruff: ignore[private-member-access]
 
-    def test_maybe_learn_region_code_already_set(self) -> None:  # ruff: ignore[unused-self]
+    def test_maybe_learn_region_code_already_set(self) -> None:
         """Test _maybe_learn_region_code when already set."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         client = JackeryApi(
@@ -138,7 +138,7 @@ class TestJackeryApi:
 class TestCryptoFunctions:
     """Test crypto utility functions."""
 
-    def test_aes_ecb_encrypt(self) -> None:  # ruff: ignore[unused-self]
+    def test_aes_ecb_encrypt(self) -> None:
         """Test _aes_ecb_encrypt function."""
         plaintext = b"test data"
         key = os.urandom(16)  # AES-128
@@ -147,7 +147,7 @@ class TestCryptoFunctions:
         assert len(encrypted) > 0
         assert encrypted != plaintext
 
-    def test_aes_ecb_encrypt_pkcs7_padding(self) -> None:  # ruff: ignore[unused-self]
+    def test_aes_ecb_encrypt_pkcs7_padding(self) -> None:
         """Test PKCS7 padding is applied."""
         # Plaintext not multiple of 16 bytes
         plaintext = b"short"
@@ -156,7 +156,7 @@ class TestCryptoFunctions:
         # Should be padded to 16 bytes (AES block size)
         assert len(encrypted) == 16  # ruff: ignore[magic-value-comparison]
 
-    def test_aes_cbc_encrypt(self) -> None:  # ruff: ignore[unused-self]
+    def test_aes_cbc_encrypt(self) -> None:
         """Test _aes_cbc_encrypt function."""
         plaintext = b"test data for cbc"
         key = os.urandom(32)  # AES-256
@@ -166,7 +166,7 @@ class TestCryptoFunctions:
         assert len(encrypted) > 0
         assert encrypted != plaintext
 
-    def test_rsa_pkcs1v15_encrypt(self) -> None:  # ruff: ignore[unused-self]
+    def test_rsa_pkcs1v15_encrypt(self) -> None:
         """Test _rsa_pkcs1v15_encrypt with bundled key."""
         # Generate a test RSA key pair
         from cryptography.hazmat.primitives import serialization  # ruff: ignore[import-outside-top-level]
@@ -193,7 +193,7 @@ class TestCryptoFunctions:
         # EC key or other non-RSA should raise TypeError
         # This is tested by the function's internal check
 
-    def test_generate_udid(self) -> None:  # ruff: ignore[unused-self]
+    def test_generate_udid(self) -> None:
         """Test _generate_udid produces deterministic output."""
         seed = "test_account"
         udid1 = _generate_udid(seed)
@@ -202,7 +202,7 @@ class TestCryptoFunctions:
         assert udid1.startswith(MQTT_MAC_ID_PREFIX)
         assert len(udid1) == len(MQTT_MAC_ID_PREFIX) + 32  # prefix + 32 hex chars
 
-    def test_generate_login_aes_key(self) -> None:  # ruff: ignore[unused-self]
+    def test_generate_login_aes_key(self) -> None:
         """Test generate_login_aes_key returns 24-byte Base64 string."""
         key = generate_login_aes_key()
         assert isinstance(key, bytes)
@@ -212,7 +212,7 @@ class TestCryptoFunctions:
         decoded = base64.b64decode(key, validate=True)
         assert len(decoded) == 16  # ruff: ignore[magic-value-comparison]
 
-    def test_build_login_crypto_fields(self) -> None:  # ruff: ignore[unused-self]
+    def test_build_login_crypto_fields(self) -> None:
         """Test build_login_crypto_fields produces correct structure."""
         login_bean = {"account": "test", "password": "pass"}
         result = build_login_crypto_fields(login_bean)
@@ -222,7 +222,7 @@ class TestCryptoFunctions:
         base64.b64decode(result["aesEncryptData"], validate=True)
         base64.b64decode(result["rsaForAesKey"], validate=True)
 
-    def test_build_login_crypto_fields_injected_aes_key(self) -> None:  # ruff: ignore[unused-self]
+    def test_build_login_crypto_fields_injected_aes_key(self) -> None:
         """Test build_login_crypto_fields with injected AES key."""
         login_bean = {"account": "test", "password": "pass"}
         aes_key = base64.b64encode(os.urandom(16))
@@ -230,17 +230,17 @@ class TestCryptoFunctions:
         assert "aesEncryptData" in result
         assert "rsaForAesKey" in result
 
-    def test_build_login_crypto_fields_invalid_aes_key(self) -> None:  # ruff: ignore[unused-self]
+    def test_build_login_crypto_fields_invalid_aes_key(self) -> None:
         """Test build_login_crypto_fields raises on wrong AES key length."""
         login_bean = {"account": "test", "password": "pass"}
         aes_key = b"too_short"
         try:
             build_login_crypto_fields(login_bean, aes_key=aes_key)
-            raise AssertionError("Should have raised ValueError")  # ruff: ignore[raise-exception-with-message]
+            raise AssertionError("Should have raised ValueError")
         except ValueError:
             pass  # Expected
 
-    def test_data_field_accepted(self) -> None:  # ruff: ignore[unused-self]
+    def test_data_field_accepted(self) -> None:
         """Test _data_field_accepted function."""
         assert _data_field_accepted({"data": {"accepted": True}}) is True
         assert _data_field_accepted({"data": {"accepted": "true"}}) is True
@@ -254,7 +254,7 @@ class TestCryptoFunctions:
         assert _data_field_accepted({"data": "ok"}) is True
         assert _data_field_accepted({}) is False
 
-    def test_log_value_shape(self) -> None:  # ruff: ignore[unused-self]
+    def test_log_value_shape(self) -> None:
         """Test _log_value_shape function."""
         assert _log_value_shape("str") == "str"
         assert _log_value_shape(123) == "int"
@@ -264,7 +264,7 @@ class TestCryptoFunctions:
         assert _log_value_shape({"a": 1}) == "dict[1]"
         assert _log_value_shape([1, 2, 3]) == "list[3]"
 
-    def test_log_body(self) -> None:  # ruff: ignore[unused-self]
+    def test_log_body(self) -> None:
         """Test _log_body function."""
         # Dict with few keys
         body = {"a": 1, "b": "text", "c": [1, 2]}
@@ -282,7 +282,7 @@ class TestCryptoFunctions:
         result = _log_body(body)
         assert result == "list[3]"
 
-    def test_day_chart_series_keys(self) -> None:  # ruff: ignore[unused-self]
+    def test_day_chart_series_keys(self) -> None:
         """Test _DAY_CHART_SERIES_KEYS constant."""
         assert len(_DAY_CHART_SERIES_KEYS) == 7  # ruff: ignore[magic-value-comparison]
         for key in _DAY_CHART_SERIES_KEYS:
@@ -292,7 +292,7 @@ class TestCryptoFunctions:
 class TestMQTTCredentials:
     """Test MQTT credential derivation."""
 
-    def _create_client_with_session(self) -> JackeryApi:  # ruff: ignore[unused-self]
+    def _create_client_with_session(self) -> JackeryApi:
         """Create a client with mocked session and valid login state."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         client = JackeryApi(
@@ -322,7 +322,7 @@ class TestMQTTCredentials:
         # Password should be valid base64
         base64.b64decode(creds[MQTT_CREDENTIAL_PASSWORD], validate=True)
 
-    def test_derive_mqtt_credentials_no_session(self) -> None:  # ruff: ignore[unused-self]
+    def test_derive_mqtt_credentials_no_session(self) -> None:
         """Test _derive_mqtt_credentials returns None without session."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         client = JackeryApi(
@@ -333,7 +333,7 @@ class TestMQTTCredentials:
         creds = client._derive_mqtt_credentials()  # ruff: ignore[private-member-access]
         assert creds is None
 
-    def test_derive_mqtt_credentials_invalid_seed(self) -> None:  # ruff: ignore[unused-self]
+    def test_derive_mqtt_credentials_invalid_seed(self) -> None:
         """Test _derive_mqtt_credentials handles invalid seed."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         client = JackeryApi(
@@ -348,7 +348,7 @@ class TestMQTTCredentials:
         creds = client._derive_mqtt_credentials()  # ruff: ignore[private-member-access]
         assert creds is None
 
-    def test_derive_mqtt_credentials_wrong_seed_length(self) -> None:  # ruff: ignore[unused-self]
+    def test_derive_mqtt_credentials_wrong_seed_length(self) -> None:
         """Test _derive_mqtt_credentials handles wrong seed length."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         client = JackeryApi(
@@ -389,7 +389,7 @@ class TestMQTTCredentials:
         assert client._token is None  # ruff: ignore[private-member-access]
         assert client._mqtt_seed_b64 is None  # ruff: ignore[private-member-access]
 
-    def test_mqtt_mac_id_source_configured(self) -> None:  # ruff: ignore[unused-self]
+    def test_mqtt_mac_id_source_configured(self) -> None:
         """Test mqtt_mac_id_source when configured."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         client = JackeryApi(
@@ -403,7 +403,7 @@ class TestMQTTCredentials:
         assert client.mqtt_mac_id_source == "configured"
         assert mac_id == "271c55f5731fa3d9ba1fe131e088946e0"
 
-    def test_mqtt_mac_id_source_generated(self) -> None:  # ruff: ignore[unused-self]
+    def test_mqtt_mac_id_source_generated(self) -> None:
         """Test mqtt_mac_id_source when generated."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         client = JackeryApi(
@@ -415,7 +415,7 @@ class TestMQTTCredentials:
         assert client.mqtt_mac_id_source == "generated"
         assert mac_id.startswith(MQTT_MAC_ID_PREFIX)
 
-    def test_mqtt_mac_id_source_fallback(self) -> None:  # ruff: ignore[unused-self]
+    def test_mqtt_mac_id_source_fallback(self) -> None:
         """Test mqtt_mac_id_source when configured but invalid."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         client = JackeryApi(
@@ -445,7 +445,7 @@ class TestMQTTCredentials:
 class TestAuthAndRelogin:
     """Test authentication and re-login logic."""
 
-    def _create_client(self) -> JackeryApi:  # ruff: ignore[unused-self]
+    def _create_client(self) -> JackeryApi:
         """Create a client with mocked session."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         return JackeryApi(
@@ -484,7 +484,7 @@ class TestAuthAndRelogin:
 
         assert token == "existing_token"
 
-    def test_extract_code(self) -> None:  # ruff: ignore[unused-self]
+    def test_extract_code(self) -> None:
         """Test _extract_code static method."""
         assert JackeryApi._extract_code({"code": 200}) == 200  # ruff: ignore[magic-value-comparison, private-member-access]
         assert JackeryApi._extract_code({"code": "200"}) == 200  # ruff: ignore[magic-value-comparison, private-member-access]
@@ -507,7 +507,7 @@ class TestAuthAndRelogin:
         # Non-dict
         assert client.is_token_expired_response(200, "not a dict") is False
 
-    def test_response_has_auth_failure_text(self) -> None:  # ruff: ignore[unused-self]
+    def test_response_has_auth_failure_text(self) -> None:
         """Test _response_has_auth_failure_text static method."""
         assert (
             JackeryApi._response_has_auth_failure_text({"msg": "unauthorized"}) is True  # ruff: ignore[private-member-access]
@@ -546,7 +546,7 @@ class TestAuthAndRelogin:
         # OK status
         assert client._is_auth_failure_response(200, {"code": 0}) is False  # ruff: ignore[private-member-access]
 
-    def test_auth_failure_message(self) -> None:  # ruff: ignore[unused-self]
+    def test_auth_failure_message(self) -> None:
         """Test _auth_failure_message static method."""
         msg = JackeryApi._auth_failure_message(  # ruff: ignore[private-member-access]
             "POST", "/api/login", 401, {"code": 10402, "msg": "expired"}
@@ -577,7 +577,7 @@ class TestAuthAndRelogin:
 class TestRequestMethods:
     """Test HTTP request methods (_get, _post, _get_json, etc.)."""
 
-    def _create_client(self) -> JackeryApi:  # ruff: ignore[unused-self]
+    def _create_client(self) -> JackeryApi:
         """Create a client with mocked session."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         return JackeryApi(
@@ -615,8 +615,8 @@ class TestRequestMethods:
 
         try:
             await client._get_json("/test/path")  # ruff: ignore[private-member-access]
-            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryApiError" in type(e).__name__  # ruff: ignore[pytest-assert-in-except]
 
     @pytest.mark.asyncio()
@@ -628,8 +628,8 @@ class TestRequestMethods:
 
         try:
             await client._get_json("/test/path")  # ruff: ignore[private-member-access]
-            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryApiError" in type(e).__name__  # ruff: ignore[pytest-assert-in-except]
 
     @pytest.mark.asyncio()
@@ -692,7 +692,7 @@ class TestRequestMethods:
 class TestDeviceEndpoints:
     """Test device-related API endpoints."""
 
-    def _create_client(self) -> JackeryApi:  # ruff: ignore[unused-self]
+    def _create_client(self) -> JackeryApi:
         """Create a client with mocked session."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         return JackeryApi(
@@ -809,7 +809,7 @@ class TestDeviceEndpoints:
 class TestPriceAndEnergyEndpoints:
     """Test price and energy endpoints."""
 
-    def _create_client(self) -> JackeryApi:  # ruff: ignore[unused-self]
+    def _create_client(self) -> JackeryApi:
         """Create a client with mocked session."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         return JackeryApi(
@@ -882,7 +882,7 @@ class TestPriceAndEnergyEndpoints:
 class TestOTAAndAccessoryEndpoints:
     """Test OTA and accessory endpoints."""
 
-    def _create_client(self) -> JackeryApi:  # ruff: ignore[unused-self]
+    def _create_client(self) -> JackeryApi:
         """Create a client with mocked session."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         return JackeryApi(
@@ -961,7 +961,7 @@ class TestOTAAndAccessoryEndpoints:
 class TestPayloadDebug:
     """Test payload debug callback."""
 
-    def _create_client(self) -> JackeryApi:  # ruff: ignore[unused-self]
+    def _create_client(self) -> JackeryApi:
         """Create a client with mocked session."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         return JackeryApi(
@@ -1008,7 +1008,7 @@ class TestPayloadDebug:
 class TestAuthFailurePaths:
     """Test authentication failure and re-login paths."""
 
-    def _create_client(self) -> JackeryApi:  # ruff: ignore[unused-self]
+    def _create_client(self) -> JackeryApi:
         """Create a client with mocked session."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         return JackeryApi(
@@ -1130,8 +1130,8 @@ class TestAuthFailurePaths:
                     data={"code": 10402, "msg": "token expired"},
                 ),
             )
-            raise AssertionError("Should have raised JackeryAuthError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryAuthError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryAuthError" in type(e).__name__  # ruff: ignore[pytest-assert-in-except]
 
     @pytest.mark.asyncio()
@@ -1141,7 +1141,7 @@ class TestAuthFailurePaths:
         client._token = "test_token"  # ruff: ignore[private-member-access]
 
         async def failing_request() -> Never:  # ruff: ignore[unused-async]
-            raise aiohttp.ClientError("connection failed")  # ruff: ignore[raise-exception-with-message]
+            raise aiohttp.ClientError("connection failed")
 
         try:
             await client._perform_authenticated_json_request(  # ruff: ignore[private-member-access]
@@ -1150,8 +1150,8 @@ class TestAuthFailurePaths:
                 request=failing_request,
                 token_used="test_token",
             )
-            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryApiError" in type(e).__name__  # ruff: ignore[pytest-assert-in-except]
             assert "connection failed" in str(e)  # ruff: ignore[pytest-assert-in-except]
 
@@ -1162,7 +1162,7 @@ class TestAuthFailurePaths:
         client._token = "test_token"  # ruff: ignore[private-member-access]
 
         async def timeout_request() -> Never:  # ruff: ignore[unused-async]
-            raise TimeoutError("request timed out")  # ruff: ignore[raise-exception-with-message]
+            raise TimeoutError("request timed out")
 
         try:
             await client._perform_authenticated_json_request(  # ruff: ignore[private-member-access]
@@ -1171,8 +1171,8 @@ class TestAuthFailurePaths:
                 request=timeout_request,
                 token_used="test_token",
             )
-            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryApiError" in type(e).__name__  # ruff: ignore[pytest-assert-in-except]
             assert "timed out" in str(e)  # ruff: ignore[pytest-assert-in-except]
 
@@ -1188,7 +1188,7 @@ class TestAuthFailurePaths:
             attempts += 1
             await asyncio.sleep(0)
             if attempts == 1:
-                raise TimeoutError("temporary timeout")  # ruff: ignore[raise-exception-with-message]
+                raise TimeoutError("temporary timeout")
             return 200, {"code": 0, "data": {"result": "fresh"}}
 
         result = await client._perform_authenticated_json_request(  # ruff: ignore[private-member-access]
@@ -1250,7 +1250,7 @@ class TestAuthFailurePaths:
             if attempts == 1:
                 return 401, {"code": 10402, "msg": "token expired"}
             if attempts == 2:  # ruff: ignore[magic-value-comparison]
-                raise TimeoutError("temporary timeout after re-login")  # ruff: ignore[raise-exception-with-message]
+                raise TimeoutError("temporary timeout after re-login")
             return 200, {"code": 0, "data": {"result": "fresh"}}
 
         result = await client._perform_authenticated_json_request(  # ruff: ignore[private-member-access]
@@ -1270,7 +1270,7 @@ class TestAuthFailurePaths:
 class TestHttpErrorPaths:
     """Test HTTP error handling paths in api.py."""
 
-    def _create_client(self) -> JackeryApi:  # ruff: ignore[unused-self]
+    def _create_client(self) -> JackeryApi:
         """Create a client with mocked session."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         return JackeryApi(
@@ -1291,8 +1291,8 @@ class TestHttpErrorPaths:
 
         try:
             await client._get_json("/test/path")  # ruff: ignore[private-member-access]
-            raise AssertionError("Should have raised JackeryAuthError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryAuthError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryAuthError" in str(e)  # ruff: ignore[pytest-assert-in-except]
 
     @pytest.mark.asyncio()
@@ -1306,8 +1306,8 @@ class TestHttpErrorPaths:
 
         try:
             await client._get_json("/test/path")  # ruff: ignore[private-member-access]
-            raise AssertionError("Should have raised JackeryAuthError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryAuthError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryAuthError" in str(e)  # ruff: ignore[pytest-assert-in-except]
 
     @pytest.mark.asyncio()
@@ -1328,8 +1328,8 @@ class TestHttpErrorPaths:
 
         try:
             await client._get_json("/test/path")  # ruff: ignore[private-member-access]
-            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryApiError" in type(e).__name__  # ruff: ignore[pytest-assert-in-except]
 
     @pytest.mark.asyncio()
@@ -1351,8 +1351,8 @@ class TestHttpErrorPaths:
 
         try:
             await client._get_json("/test/path")  # ruff: ignore[private-member-access]
-            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryApiError" in type(e).__name__  # ruff: ignore[pytest-assert-in-except]
 
     @pytest.mark.asyncio()
@@ -1366,8 +1366,8 @@ class TestHttpErrorPaths:
 
         try:
             await client._post_json("/test/path", {"key": "value"})  # ruff: ignore[private-member-access]
-            raise AssertionError("Should have raised JackeryAuthError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryAuthError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryAuthError" in str(e)  # ruff: ignore[pytest-assert-in-except]
 
     @pytest.mark.asyncio()
@@ -1381,8 +1381,8 @@ class TestHttpErrorPaths:
 
         try:
             await client._put_json("/test/path", {"key": "value"})  # ruff: ignore[private-member-access]
-            raise AssertionError("Should have raised JackeryAuthError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryAuthError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryAuthError" in str(e)  # ruff: ignore[pytest-assert-in-except]
 
     @pytest.mark.asyncio()
@@ -1396,8 +1396,8 @@ class TestHttpErrorPaths:
 
         try:
             await client._delete_json("/test/path", {"key": "value"})  # ruff: ignore[private-member-access]
-            raise AssertionError("Should have raised JackeryAuthError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryAuthError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryAuthError" in str(e)  # ruff: ignore[pytest-assert-in-except]
 
     @pytest.mark.asyncio()
@@ -1411,8 +1411,8 @@ class TestHttpErrorPaths:
 
         try:
             await client._post_form("/test/path", {"key": "value"})  # ruff: ignore[private-member-access]
-            raise AssertionError("Should have raised JackeryAuthError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryAuthError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryAuthError" in str(e)  # ruff: ignore[pytest-assert-in-except]
 
     @pytest.mark.asyncio()
@@ -1460,8 +1460,8 @@ class TestHttpErrorPaths:
                 # pyrefly: ignore [bad-argument-type]
                 images=[b"1", b"2", b"3", b"4"],  # 4 images exceeds limit
             )
-            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryApiError" in type(e).__name__  # ruff: ignore[pytest-assert-in-except]
             assert "three feedback images" in str(e)  # ruff: ignore[pytest-assert-in-except]
 
@@ -1469,7 +1469,7 @@ class TestHttpErrorPaths:
 class TestAdditionalEndpoints:  # ruff: ignore[too-many-public-methods]
     """Test additional endpoint methods not yet covered."""
 
-    def _create_client(self) -> JackeryApi:  # ruff: ignore[unused-self]
+    def _create_client(self) -> JackeryApi:
         """Create a client with mocked session."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         return JackeryApi(
@@ -1693,8 +1693,8 @@ class TestAdditionalEndpoints:  # ruff: ignore[too-many-public-methods]
             await client.async_set_single_mode(
                 system_id="system123", single_price=-0.1, currency="EUR"
             )  # noqa: E501, RUF100, RUF105
-            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryApiError" in type(e).__name__  # ruff: ignore[pytest-assert-in-except]
             assert "single_price must be >= 0" in str(e)  # ruff: ignore[pytest-assert-in-except]
 
@@ -1707,8 +1707,8 @@ class TestAdditionalEndpoints:  # ruff: ignore[too-many-public-methods]
             await client.async_set_single_mode(
                 system_id="system123", single_price=0.15, currency=""
             )  # noqa: E501, RUF100, RUF105
-            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryApiError" in type(e).__name__  # ruff: ignore[pytest-assert-in-except]
             assert "currency must be a non-empty string" in str(e)  # ruff: ignore[pytest-assert-in-except]
 
@@ -1734,8 +1734,8 @@ class TestAdditionalEndpoints:  # ruff: ignore[too-many-public-methods]
             await client.async_set_dynamic_mode(
                 system_id="system123", platform_company_id=123, system_region=""
             )  # noqa: E501, RUF100, RUF105
-            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryApiError" in type(e).__name__  # ruff: ignore[pytest-assert-in-except]
             assert "system_region must be a non-empty string" in str(e)  # ruff: ignore[pytest-assert-in-except]
 
@@ -1920,8 +1920,8 @@ class TestAdditionalEndpoints:  # ruff: ignore[too-many-public-methods]
             await client.async_control_shelly_device(
                 "device123", action="turn_on", function="switch", control_allowed=False
             )  # noqa: E501, RUF100, RUF105
-            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryApiError" in type(e).__name__  # ruff: ignore[pytest-assert-in-except]
             assert "not allowed" in str(e)  # ruff: ignore[pytest-assert-in-except]
 
@@ -2357,7 +2357,7 @@ class TestAdditionalEndpoints:  # ruff: ignore[too-many-public-methods]
         assert result == {"uploaded": True}
 
     @pytest.mark.asyncio()
-    async def test_select_ota_item(self) -> None:  # ruff: ignore[unused-self]
+    async def test_select_ota_item(self) -> None:
         """Test _select_ota_item static method."""
         items = [
             {"deviceSn": "sn1", "version": "1.0"},
@@ -2492,8 +2492,8 @@ class TestAdditionalEndpoints:  # ruff: ignore[too-many-public-methods]
 
         try:
             await client.async_set_system_name(system_id="system123", system_name="")
-            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryApiError" in type(e).__name__  # ruff: ignore[pytest-assert-in-except]
             assert "system_name must be a non-empty string" in str(e)  # ruff: ignore[pytest-assert-in-except]
 
@@ -2514,8 +2514,8 @@ class TestAdditionalEndpoints:  # ruff: ignore[too-many-public-methods]
 
         try:
             await client.async_set_max_power(device_id="device123", max_power=-100)
-            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]  # ruff: ignore[raise-exception-with-message]
-        except Exception as e:  # ruff: ignore[catch-exception-or-base-exception]
+            raise AssertionError("Should have raised JackeryApiError")  # ruff: ignore[raise-within-try]
+        except Exception as e:
             assert "JackeryApiError" in type(e).__name__  # ruff: ignore[pytest-assert-in-except]
             assert "non-negative integer" in str(e)  # ruff: ignore[pytest-assert-in-except]
 
@@ -2523,7 +2523,7 @@ class TestAdditionalEndpoints:  # ruff: ignore[too-many-public-methods]
 class TestCoalescedDayStat:
     """Test _coalesced_day_stat_copy method."""
 
-    def _create_client(self) -> JackeryApi:  # ruff: ignore[unused-self]
+    def _create_client(self) -> JackeryApi:
         """Create a client with mocked session."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         return JackeryApi(
@@ -2614,7 +2614,7 @@ class TestCoalescedDayStat:
 class TestHttpPayloadDebug:
     """Test _http_payload_debug and _log_body integration."""
 
-    def _create_client(self) -> JackeryApi:  # ruff: ignore[unused-self]
+    def _create_client(self) -> JackeryApi:
         """Create a client with mocked session."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         return JackeryApi(
@@ -2671,7 +2671,7 @@ class TestHttpPayloadDebug:
 class TestPayloadDictAndList:
     """Test _payload_dict and _payload_list edge cases."""
 
-    def _create_client(self) -> JackeryApi:  # ruff: ignore[unused-self]
+    def _create_client(self) -> JackeryApi:
         """Create a client with mocked session."""
         mock_session = AsyncMock(spec=aiohttp.ClientSession)
         return JackeryApi(
@@ -2698,7 +2698,7 @@ class TestPayloadDictAndList:
 
         assert result == {}
 
-    def test_payload_dict_logs_warning_on_unexpected_shape(self, caplog) -> None:  # ruff: ignore[unannotated-parameter]
+    def test_payload_dict_logs_warning_on_unexpected_shape(self, caplog) -> None:
         """Test _payload_dict logs warning on unexpected data shape."""
         client = self._create_client()
         data = {"code": 0, "data": "unexpected string"}
@@ -2735,7 +2735,7 @@ class TestPayloadDictAndList:
 
         assert result == []
 
-    def test_payload_list_logs_warning_on_unexpected_shape(self, caplog) -> None:  # ruff: ignore[unannotated-parameter]
+    def test_payload_list_logs_warning_on_unexpected_shape(self, caplog) -> None:
         """Test _payload_list logs warning on unexpected data shape."""
         client = self._create_client()
         data = {"code": 0, "data": "unexpected string"}

@@ -12,7 +12,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 class TestJackeryEntity:
     """Test JackeryEntity class."""
 
-    def _create_coordinator(self, data=None) -> MagicMock:  # ruff: ignore[unused-self]  # ruff: ignore[unannotated-parameter]
+    def _create_coordinator(self, data=None) -> MagicMock:
         """Create a mock coordinator."""
         coordinator = MagicMock()
         coordinator.data = data or {}
@@ -23,7 +23,7 @@ class TestJackeryEntity:
         coordinator.is_entity_source_available = MagicMock(return_value=True)
         return coordinator
 
-    def _create_entity(  # ruff: ignore[unused-self]
+    def _create_entity(
         self, coordinator: MagicMock, key_suffix: str = "test_key"
     ) -> JackeryEntity:
         """Create an entity instance for testing."""

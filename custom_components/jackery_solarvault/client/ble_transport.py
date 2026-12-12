@@ -288,7 +288,7 @@ class JackeryBleListener:
     """
 
     # Injected resolvers keep coordinator state out of the transport boundary.
-    def __init__(  # ruff: ignore[too-many-parameters]
+    def __init__(
         self,
         hass: HomeAssistant,
         sink: FrameSink,
@@ -585,7 +585,7 @@ class JackeryBleListener:
                         stop_notify(ble.BLE_NOTIFY_CHAR_UUID),
                         timeout=5.0,
                     )
-                except Exception:  # ruff: ignore[catch-exception-or-base-exception] -- disconnect is the transport fallback
+                except Exception:
                     if bool(getattr(client, "is_connected", False)):
                         await asyncio.wait_for(client.disconnect(), timeout=5.0)
                     disconnected = True
@@ -1011,7 +1011,7 @@ class JackeryBleListener:
                 timeout=command.timeout_sec,
             )
 
-    async def async_send_command(  # ruff: ignore[too-many-parameters]
+    async def async_send_command(
         self,
         device_id: str,
         *,
@@ -1492,7 +1492,7 @@ class JackeryBleListener:
                 runner,
                 name=f"jackery_ble_{device_id}",
             )
-        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+        except Exception as err:
             error = f"runner task creation: {err}"
             stats = self.stats_for(device_id)
             stats.last_error = error
@@ -1668,7 +1668,7 @@ class JackeryBleListener:
                 task.result()
             except asyncio.CancelledError:
                 continue
-            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+            except Exception as err:
                 _LOGGER.warning(
                     "Jackery BLE task %s failed during stop: %s",
                     task.get_name(),
@@ -1775,7 +1775,7 @@ class JackeryBleListener:
                         await self._teardown_session(device_id, retained_session)
                     except asyncio.CancelledError:
                         raise
-                    except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+                    except Exception as err:
                         stats.last_error = f"retained teardown: {err}"
                         delay = self._connect_backoff_note_failure(
                             device_id,
@@ -1893,7 +1893,7 @@ class JackeryBleListener:
                 ):
                     try:
                         await asyncio.wait_for(client.disconnect(), timeout=5.0)
-                    except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+                    except Exception as err:
                         _LOGGER.warning(
                             "Jackery BLE: disconnect of superseded connection "
                             "to %s failed: %s",
@@ -1909,7 +1909,7 @@ class JackeryBleListener:
                     # published. Release that exact client before propagating.
                     try:
                         await asyncio.wait_for(client.disconnect(), timeout=5.0)
-                    except Exception as disconnect_err:  # ruff: ignore[catch-exception-or-base-exception]
+                    except Exception as disconnect_err:
                         _LOGGER.warning(
                             "Jackery BLE: disconnect of unowned connection to %s "
                             "failed: %s",
@@ -2082,7 +2082,7 @@ class JackeryBleListener:
         )
 
     # Splitting this bounded state machine would fragment its ownership transaction.
-    def _reassemble_frame(  # ruff: ignore[complex-structure, too-many-locals, too-many-branches, too-many-statements, too-many-parameters]
+    def _reassemble_frame(  # ruff: ignore[complex-structure, too-many-locals, too-many-branches, too-many-statements]
         self,
         device_id: str,
         frame: ble.BleBinaryFrame,
@@ -2332,7 +2332,7 @@ class JackeryBleListener:
                     stats,
                     "callback raised CancelledError before accepting frame",
                 )
-            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+            except Exception as err:
                 self._record_sink_failure(device_id, stats, str(err))
             else:
                 previous_sink_error = stats.last_sink_error
@@ -2466,7 +2466,7 @@ class JackeryBleListener:
         if not pending:
             self._clear_frame_assemblies(device_id, session)
 
-    async def _handle_notification(  # ruff: ignore[too-many-parameters]
+    async def _handle_notification(
         self,
         device_id: str,
         raw: bytes,

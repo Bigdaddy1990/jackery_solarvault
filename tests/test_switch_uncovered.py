@@ -19,23 +19,23 @@ from homeassistant.helpers.entity import EntityCategory
 class TestStandbyIsOn:
     """Test standby_is_on helper function."""
 
-    def test_none_returns_none(self) -> None:  # ruff: ignore[unused-self]
+    def test_none_returns_none(self) -> None:
         """Test None returns None."""
         assert standby_is_on(None) is None
 
-    def test_one_returns_true(self) -> None:  # ruff: ignore[unused-self]
+    def test_one_returns_true(self) -> None:
         """Test 1 returns True."""
         assert standby_is_on(1) is True
 
-    def test_zero_returns_false(self) -> None:  # ruff: ignore[unused-self]
+    def test_zero_returns_false(self) -> None:
         """Test 0 returns False."""
         assert standby_is_on(0) is False
 
-    def test_true_returns_true(self) -> None:  # ruff: ignore[unused-self]
+    def test_true_returns_true(self) -> None:
         """Test True returns True."""
         assert standby_is_on(True) is True
 
-    def test_false_returns_false(self) -> None:  # ruff: ignore[unused-self]
+    def test_false_returns_false(self) -> None:
         """Test False returns False."""
         assert standby_is_on(False) is False
 
@@ -43,7 +43,7 @@ class TestStandbyIsOn:
 class TestJackeryDescriptionSwitch:
     """Test JackeryDescriptionSwitch class."""
 
-    def _create_coordinator(self, data=None) -> MagicMock:  # ruff: ignore[unused-self]  # ruff: ignore[unannotated-parameter]
+    def _create_coordinator(self, data=None) -> MagicMock:
         """Create a mock coordinator."""
         coordinator = MagicMock()
         coordinator.data = data or {}
@@ -190,7 +190,7 @@ class TestJackeryDescriptionSwitch:
 class TestJackerySmartPlugSwitch:
     """Test JackerySmartPlugSwitch class."""
 
-    def _create_coordinator(self, data=None) -> MagicMock:  # ruff: ignore[unused-self]  # ruff: ignore[unannotated-parameter]
+    def _create_coordinator(self, data=None) -> MagicMock:
         """Create a mock coordinator."""
         coordinator = MagicMock()
         coordinator.data = data or {}
@@ -268,7 +268,7 @@ class TestJackerySmartPlugSwitch:
 class TestJackeryBreakerSwitch:
     """Test JackeryBreakerSwitch class."""
 
-    def _create_coordinator(self, data=None) -> MagicMock:  # ruff: ignore[unused-self]  # ruff: ignore[unannotated-parameter]
+    def _create_coordinator(self, data=None) -> MagicMock:
         """Create a mock coordinator."""
         coordinator = MagicMock()
         coordinator.data = data or {}
@@ -365,7 +365,7 @@ class TestJackeryBreakerSwitch:
 class TestJackerySmartPlugPrioritySwitch:
     """Test JackerySmartPlugPrioritySwitch class."""
 
-    def _create_coordinator(self, data=None) -> MagicMock:  # ruff: ignore[unused-self]  # ruff: ignore[unannotated-parameter]
+    def _create_coordinator(self, data=None) -> MagicMock:
         """Create a mock coordinator."""
         coordinator = MagicMock()
         coordinator.data = data or {}
@@ -423,7 +423,7 @@ class TestAsyncSetupEntry:
     """Test async_setup_entry function."""
 
     @pytest.mark.asyncio()
-    async def test_async_setup_entry(self) -> None:  # ruff: ignore[unused-self]
+    async def test_async_setup_entry(self) -> None:
         """Test async_setup_entry creates switch entities."""
         hass = MagicMock()
         config_entry = MagicMock()

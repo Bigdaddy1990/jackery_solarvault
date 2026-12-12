@@ -382,7 +382,7 @@ class JackeryLocalMqttClient:
             log = _LOGGER.warning if error != self._last_error else _LOGGER.debug
             self._last_error = error
             log("Jackery local MQTT connection failed: %s", err)
-        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+        except Exception as err:
             connected = self._subscription_active
             error = f"{type(err).__name__}: {err}"
             log = _LOGGER.warning if error != self._last_error else _LOGGER.debug
@@ -797,7 +797,7 @@ class JackeryLocalMqttClient:
             await requester()
         except asyncio.CancelledError:
             raise
-        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+        except Exception as err:
             self._last_error = f"{type(err).__name__}: {err}"
             _LOGGER.warning("Unable to request local Jackery MQTT snapshot: %s", err)
         finally:

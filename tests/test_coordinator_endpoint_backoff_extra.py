@@ -408,12 +408,12 @@ async def test_dynamic_price_backoff_suppresses_background_refresh_retry(
     )
     coordinator.api.async_get_dynamic_price = dynamic_price
 
-    async def get_with_ttl(  # ruff: ignore[missing-return-annotation-for-private-function]
+    async def get_with_ttl(
         system_id: str,
         cache_key: str,
         _ttl: int,
-        fetcher,  # ruff: ignore[unannotated-parameter]
-        default,  # ruff: ignore[unannotated-parameter]
+        fetcher,
+        default,
         *,
         backoff_key: str | None = None,
     ):

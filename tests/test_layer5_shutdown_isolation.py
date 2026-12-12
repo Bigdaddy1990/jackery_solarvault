@@ -250,11 +250,11 @@ async def test_ble_start_rechecks_shutdown_after_executor_import() -> None:
             nonlocal constructed
             constructed += 1
 
-        async def async_start(  # ruff: ignore[unused-self]
+        async def async_start(
             self,
             _device_ids: list[str],
         ) -> None:
-            raise AssertionError("post-fence BLE listener must not start")  # ruff: ignore[raise-exception-with-message]
+            raise AssertionError("post-fence BLE listener must not start")
 
     async def _async_add_executor_job(
         _call: object,
@@ -302,14 +302,14 @@ async def test_partial_ble_start_cleanup_failure_retains_exact_owner() -> None:
         def __init__(self, *_args: object, **_kwargs: object) -> None:
             return
 
-        async def async_start(  # ruff: ignore[unused-self]
+        async def async_start(
             self,
             _device_ids: list[str],
         ) -> None:
-            raise RuntimeError("partial start failed")  # ruff: ignore[raise-exception-with-message]
+            raise RuntimeError("partial start failed")
 
-        async def async_stop(self) -> None:  # ruff: ignore[unused-self]
-            raise RuntimeError("partial cleanup failed")  # ruff: ignore[raise-exception-with-message]
+        async def async_stop(self) -> None:
+            raise RuntimeError("partial cleanup failed")
 
     async def _async_add_executor_job(  # ruff: ignore[unused-async]
         _call: object,
@@ -354,20 +354,20 @@ async def test_layer5_stop_task_factory_failure_keeps_transport_retryable() -> N
     created_wrapper: Coroutine[Any, Any, None] | None = None
 
     class _RejectingHass:
-        def async_create_background_task(  # ruff: ignore[unused-self]
+        def async_create_background_task(
             self,
             target: Coroutine[Any, Any, None],
             **_kwargs: object,
         ) -> asyncio.Task[None]:
             nonlocal created_wrapper
             created_wrapper = target
-            raise RuntimeError("task factory rejected")  # ruff: ignore[raise-exception-with-message]
+            raise RuntimeError("task factory rejected")
 
     class _Transport:
         def __init__(self) -> None:
             self.operation: Coroutine[Any, Any, None] | None = None
 
-        async def _async_stop(self) -> None:  # ruff: ignore[unused-self]
+        async def _async_stop(self) -> None:
             return
 
         def async_stop(self) -> Coroutine[Any, Any, None]:

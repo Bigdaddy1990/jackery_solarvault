@@ -17,10 +17,10 @@ class MockConfigEntry:
         self.options = options or {}
         self.data = data or {}
 
-    def __contains__(self, key) -> bool:  # ruff: ignore[unannotated-parameter, undocumented-magic-method]
+    def __contains__(self, key) -> bool:  # ruff: ignore[undocumented-magic-method]
         return key in self.options or key in self.data
 
-    def get(self, key, default=None) -> object:  # ruff: ignore[unannotated-parameter, undocumented-public-method]
+    def get(self, key, default=None) -> object:  # ruff: ignore[undocumented-public-method]
         return self.options.get(key, self.data.get(key, default))
 
 

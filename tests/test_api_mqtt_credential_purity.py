@@ -25,7 +25,7 @@ class TestMqttCredentialCanonical:
     """Test canonical MQTT credential implementation."""
 
     @pytest.mark.asyncio()
-    async def test_async_get_mqtt_credentials_is_canonical(self) -> None:  # ruff: ignore[unused-self]
+    async def test_async_get_mqtt_credentials_is_canonical(self) -> None:
         """async_get_mqtt_credentials is the single canonical implementation."""
         api = _make_api()
         # Both public methods should delegate to the same private implementation
@@ -35,7 +35,7 @@ class TestMqttCredentialCanonical:
         assert result_async == result_cached is None
 
     @pytest.mark.asyncio()
-    async def test_get_cached_delegates_to_canonical(self) -> None:  # ruff: ignore[unused-self]
+    async def test_get_cached_delegates_to_canonical(self) -> None:
         """get_cached_mqtt_credentials delegates to async_get_mqtt_credentials."""
         api = _make_api()
         # When there's a session, both should return the same derived credentials
@@ -55,7 +55,7 @@ class TestMqttCredentialCanonical:
         assert result_async["password"] == result_cached["password"]
 
     @pytest.mark.asyncio()
-    async def test_base64_decode_error_raises_typed_error_not_nameerror(self) -> None:  # ruff: ignore[unused-self]
+    async def test_base64_decode_error_raises_typed_error_not_nameerror(self) -> None:
         """Base64 decoding failures return None, not NameError or unhandled exception."""  # ruff: ignore[line-too-long]
         api = _make_api()
         api._mqtt_user_id = "user123"  # ruff: ignore[private-member-access]
@@ -71,7 +71,7 @@ class TestMqttCredentialCanonical:
         )
 
     @pytest.mark.asyncio()
-    async def test_base64_decode_wrong_length_returns_none(self) -> None:  # ruff: ignore[unused-self]
+    async def test_base64_decode_wrong_length_returns_none(self) -> None:
         """Base64 seed of wrong length (not 32 bytes) returns None."""
         api = _make_api()
         api._mqtt_user_id = "user123"  # ruff: ignore[private-member-access]
@@ -84,7 +84,7 @@ class TestMqttCredentialCanonical:
         assert result is None, "Seed of wrong length must return None"
 
     @pytest.mark.asyncio()
-    async def test_no_plaintext_token_in_logs(self) -> None:  # ruff: ignore[unused-self]
+    async def test_no_plaintext_token_in_logs(self) -> None:
         """Credential derivation never logs plaintext tokens/secrets."""
         api = _make_api()
         api._mqtt_user_id = "user123"  # ruff: ignore[private-member-access]
@@ -113,7 +113,7 @@ class TestMqttCredentialCanonical:
             logger.removeHandler(handler)
 
     @pytest.mark.asyncio()
-    async def test_no_direct_decoding_duplication_in_rsa_encrypt(self) -> None:  # ruff: ignore[unused-self]
+    async def test_no_direct_decoding_duplication_in_rsa_encrypt(self) -> None:
         """RSA encrypt uses base64.b64decode but handles exact exception."""
         # ruff: ignore[import-outside-top-level,import-private-name]
         from custom_components.jackery_solarvault.client.api import (
@@ -132,7 +132,7 @@ class TestMqttCredentialCanonical:
             _rsa_pkcs1v15_encrypt(b"test", valid_b64_but_not_der)
 
     @pytest.mark.asyncio()
-    async def test_mqtt_credential_structure_is_complete(self) -> None:  # ruff: ignore[unused-self]
+    async def test_mqtt_credential_structure_is_complete(self) -> None:
         """Derived credentials have all four required fields."""
         api = _make_api()
         api._mqtt_user_id = "user123"  # ruff: ignore[private-member-access]

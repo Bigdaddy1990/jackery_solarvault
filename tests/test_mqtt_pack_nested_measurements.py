@@ -7,7 +7,6 @@ from unittest.mock import MagicMock
 
 import pytest
 import pytest_asyncio
-from tests._ha_fixture_api import MockConfigEntry
 
 from custom_components.jackery_solarvault.const import (
     DOMAIN,
@@ -24,6 +23,7 @@ from custom_components.jackery_solarvault.sensor import (
     JackeryBatteryPackSensor,
 )
 from custom_components.jackery_solarvault.util import stable_subdevice_key
+from tests._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator

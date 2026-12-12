@@ -23,12 +23,12 @@ from custom_components.jackery_solarvault.const import (
 class TestBinarySensor:
     """Test binary sensor classes."""
 
-    def _bare_hass(self) -> Any:  # ruff: ignore[unused-self]
+    def _bare_hass(self) -> Any:
         hass = SimpleNamespace()
         hass.data = {}
         return hass
 
-    def _bare_entry(self) -> Any:  # ruff: ignore[unused-self]
+    def _bare_entry(self) -> Any:
         entry = SimpleNamespace()
         entry.options = {}
         entry.data = {}
@@ -36,7 +36,7 @@ class TestBinarySensor:
         entry.async_on_unload = MagicMock()
         return entry
 
-    def _bare_coordinator(self, entry: Any) -> Any:  # ruff: ignore[unused-self]
+    def _bare_coordinator(self, entry: Any) -> Any:
         """Create a bare coordinator with the given entry."""
         coordinator = SimpleNamespace()
         coordinator.entry = entry

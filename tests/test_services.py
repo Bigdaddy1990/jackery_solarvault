@@ -115,7 +115,7 @@ class _OverflowFloat:
         Raises:
             OverflowError: always raised with the message "too large".
         """
-        raise OverflowError("too large")  # ruff: ignore[raise-exception-with-message]
+        raise OverflowError("too large")
 
 
 def test_service_integer_parser_rejects_oversized_digit_strings() -> None:
@@ -150,7 +150,7 @@ class _Coordinator:
         # result instead of the service inspecting the raw boolean.
         ok = await self.api.async_set_system_name(system_id, new_name)
         if not ok:
-            raise JackeryError("server returned false")  # ruff: ignore[raise-exception-with-message]
+            raise JackeryError("server returned false")
         await self.async_request_refresh()
 
     async def async_request_refresh(self) -> None:
@@ -158,7 +158,7 @@ class _Coordinator:
 
 
 class _AuthApi:
-    async def async_set_system_name(self, system_id: str, new_name: str) -> bool:  # ruff: ignore[unused-self]
+    async def async_set_system_name(self, system_id: str, new_name: str) -> bool:
         """Set the display name for the specified system.
 
         Parameters:
@@ -171,7 +171,7 @@ class _AuthApi:
         Raises:
             JackeryAuthError: If the request fails due to authentication (invalid or expired credentials).
         """  # ruff: ignore[line-too-long]
-        raise JackeryAuthError("invalid token")  # ruff: ignore[raise-exception-with-message]
+        raise JackeryAuthError("invalid token")
 
 
 class _AuthCoordinator:
@@ -181,13 +181,13 @@ class _AuthCoordinator:
         # Propagates the auth failure raised by the API without refreshing.
         await self.api.async_set_system_name(system_id, new_name)
 
-    async def async_request_refresh(self) -> None:  # ruff: ignore[unused-self]
+    async def async_request_refresh(self) -> None:
         """Ensure a refresh is not performed during authentication failure handling.
 
         Raises:
             AssertionError: Always raised to fail the test if a refresh is attempted.
         """
-        raise AssertionError("auth failures must not refresh")  # ruff: ignore[raise-exception-with-message]
+        raise AssertionError("auth failures must not refresh")
 
 
 def test_resolve_jackery_device_id_follows_subdevice_parent(
@@ -293,7 +293,7 @@ async def test_rename_service_rejects_direct_invalid_system_id(
         Raises:
             AssertionError: Always raised with message "invalid system_id must stop before coordinator lookup".
         """  # ruff: ignore[line-too-long]
-        raise AssertionError("invalid system_id must stop before coordinator lookup")  # ruff: ignore[raise-exception-with-message]
+        raise AssertionError("invalid system_id must stop before coordinator lookup")
 
     monkeypatch.setattr(services, "_coordinator_for_system", _fail_coordinator_lookup)
 
@@ -359,7 +359,7 @@ async def test_refresh_weather_plan_service_translates_home_assistant_error(
     class _FailingCoordinator:
         data: ClassVar[dict[str, dict[str, object]]] = {"dev1": {}}
 
-        async def async_query_weather_plan(self, device_id: str) -> None:  # ruff: ignore[unused-self]
+        async def async_query_weather_plan(self, device_id: str) -> None:
             """Request a weather plan update for the given device.
 
             Parameters:
@@ -368,7 +368,7 @@ async def test_refresh_weather_plan_service_translates_home_assistant_error(
             Raises:
                 HomeAssistantError: If the MQTT command fails for the device (message includes the device_id).
             """  # ruff: ignore[line-too-long]
-            raise HomeAssistantError(f"MQTT command failed for {device_id}")  # ruff: ignore[raise-exception-with-message]
+            raise HomeAssistantError(f"MQTT command failed for {device_id}")
 
     monkeypatch.setattr(
         services,
@@ -414,7 +414,7 @@ async def test_refresh_weather_plan_service_rejects_direct_invalid_device_id(
 
         Always raises an AssertionError with the message "invalid device_id must stop before registry lookup" when invoked.
         """  # ruff: ignore[line-too-long]
-        raise AssertionError("invalid device_id must stop before registry lookup")  # ruff: ignore[raise-exception-with-message]
+        raise AssertionError("invalid device_id must stop before registry lookup")
 
     monkeypatch.setattr(services, "_resolve_jackery_device_id", _fail_resolve)
 
@@ -437,7 +437,7 @@ async def test_delete_storm_alert_service_rejects_direct_blank_alert_id(
     """Direct delete handler calls must keep the alert_id non-empty constraint."""
 
     class _StormAlertCoordinator:
-        async def async_delete_storm_alert(self, *args: object) -> None:  # ruff: ignore[unused-self]
+        async def async_delete_storm_alert(self, *args: object) -> None:
             """Test stub for deleting a storm alert that fails if invoked.
 
             Used by tests to assert that input validation prevents coordinator calls; if this method is ever called it raises an AssertionError with the message "blank alert_id must stop before coordinator call".
@@ -445,7 +445,7 @@ async def test_delete_storm_alert_service_rejects_direct_blank_alert_id(
             Raises:
                 AssertionError: Always raised to indicate the coordinator should not be reached for invalid input.
             """  # ruff: ignore[line-too-long]
-            raise AssertionError("blank alert_id must stop before coordinator call")  # ruff: ignore[raise-exception-with-message]
+            raise AssertionError("blank alert_id must stop before coordinator call")
 
     monkeypatch.setattr(services, "_resolve_jackery_device_id", lambda _hass, raw: raw)
     monkeypatch.setattr(
@@ -482,7 +482,7 @@ async def test_set_third_party_mqtt_service_parses_boolean_string(
         def __init__(self) -> None:
             self.calls: list[dict[str, object]] = []
 
-        async def async_set_third_party_mqtt_config(  # ruff: ignore[too-many-parameters]
+        async def async_set_third_party_mqtt_config(
             self,
             device_id: str,
             *,
@@ -550,7 +550,7 @@ async def test_set_third_party_mqtt_service_keeps_none_credentials_empty(
         def __init__(self) -> None:
             self.calls: list[dict[str, object]] = []
 
-        async def async_set_third_party_mqtt_config(  # ruff: ignore[too-many-parameters]
+        async def async_set_third_party_mqtt_config(
             self,
             device_id: str,
             *,
@@ -615,7 +615,7 @@ async def test_set_third_party_mqtt_service_rejects_direct_non_text_credentials(
     class _ThirdPartyCoordinator:
         data: ClassVar[dict[str, object]] = {}
 
-        async def async_set_third_party_mqtt_config(self, *args: object) -> None:  # ruff: ignore[unused-self]
+        async def async_set_third_party_mqtt_config(self, *args: object) -> None:
             """Test sentinel that fails if the coordinator API is invoked.
 
             This method always raises an AssertionError to ensure the coordinator is not called
@@ -624,7 +624,7 @@ async def test_set_third_party_mqtt_service_rejects_direct_non_text_credentials(
             Raises:
                 AssertionError: with message "non-text credentials must stop before coordinator call"
             """  # ruff: ignore[line-too-long]
-            raise AssertionError(  # ruff: ignore[raise-exception-with-message]
+            raise AssertionError(
                 "non-text credentials must stop before coordinator call"
             )
 
@@ -662,12 +662,12 @@ async def test_set_third_party_mqtt_service_preserves_invalid_boolean_error(
     class _ThirdPartyCoordinator:
         data: ClassVar[dict[str, object]] = {}
 
-        async def async_set_third_party_mqtt_config(self, *args: object) -> None:  # ruff: ignore[unused-self]
+        async def async_set_third_party_mqtt_config(self, *args: object) -> None:
             """Apply third-party MQTT configuration to the coordinator.
 
             Test-only stub: raises AssertionError if invoked to assert that input validation prevented the coordinator from being called.
             """  # ruff: ignore[line-too-long]
-            raise AssertionError("invalid boolean must stop before coordinator call")  # ruff: ignore[raise-exception-with-message]
+            raise AssertionError("invalid boolean must stop before coordinator call")
 
     monkeypatch.setattr(services, "_resolve_jackery_device_id", lambda _hass, raw: raw)
     monkeypatch.setattr(
@@ -711,7 +711,7 @@ async def test_set_third_party_mqtt_service_rejects_direct_invalid_port(
     class _ThirdPartyCoordinator:
         data: ClassVar[dict[str, object]] = {}
 
-        async def async_set_third_party_mqtt_config(self, *args: object) -> None:  # ruff: ignore[unused-self]
+        async def async_set_third_party_mqtt_config(self, *args: object) -> None:
             """Apply third-party MQTT configuration to the target device.
 
             This method persists the provided MQTT settings (enable, ip, port, username, password, token, etc.) for the device handled by this coordinator. In this test stub the method raises AssertionError to signal it must not be invoked by handlers when validation fails.
@@ -719,7 +719,7 @@ async def test_set_third_party_mqtt_service_rejects_direct_invalid_port(
             Raises:
                 AssertionError: In the test stub, always raised to indicate the coordinator should not be called.
             """  # ruff: ignore[line-too-long]
-            raise AssertionError("invalid port must stop before coordinator call")  # ruff: ignore[raise-exception-with-message]
+            raise AssertionError("invalid port must stop before coordinator call")
 
     monkeypatch.setattr(services, "_resolve_jackery_device_id", lambda _hass, raw: raw)
     monkeypatch.setattr(
@@ -789,7 +789,7 @@ async def test_set_third_party_mqtt_service_rejects_direct_blank_ip(
     class _ThirdPartyCoordinator:
         data: ClassVar[dict[str, object]] = {}
 
-        async def async_set_third_party_mqtt_config(self, *args: object) -> None:  # ruff: ignore[unused-self]
+        async def async_set_third_party_mqtt_config(self, *args: object) -> None:
             """Apply a third-party MQTT configuration for the associated device.
 
             This handler accepts the normalized fields for third-party MQTT (enable, ip, port,
@@ -799,7 +799,7 @@ async def test_set_third_party_mqtt_service_rejects_direct_blank_ip(
             Returns:
                 None
             """  # ruff: ignore[line-too-long]
-            raise AssertionError("blank IP must stop before coordinator call")  # ruff: ignore[raise-exception-with-message]
+            raise AssertionError("blank IP must stop before coordinator call")
 
     monkeypatch.setattr(services, "_resolve_jackery_device_id", lambda _hass, raw: raw)
     monkeypatch.setattr(
@@ -834,8 +834,8 @@ async def test_set_third_party_mqtt_service_rejects_direct_long_token(
     class _ThirdPartyCoordinator:
         data: ClassVar[dict[str, object]] = {}
 
-        async def async_set_third_party_mqtt_config(self, *args: object) -> None:  # ruff: ignore[unused-self]
-            raise AssertionError("long token must stop before coordinator call")  # ruff: ignore[raise-exception-with-message]
+        async def async_set_third_party_mqtt_config(self, *args: object) -> None:
+            raise AssertionError("long token must stop before coordinator call")
 
     monkeypatch.setattr(services, "_resolve_jackery_device_id", lambda _hass, raw: raw)
     monkeypatch.setattr(
@@ -872,7 +872,7 @@ async def test_send_ble_command_service_parses_wait_for_ack_string(
         def __init__(self) -> None:
             self.calls: list[dict[str, object]] = []
 
-        async def async_send_ble_command(  # ruff: ignore[too-many-parameters]
+        async def async_send_ble_command(
             self,
             device_id: str,
             *,
@@ -933,7 +933,7 @@ async def test_send_ble_command_service_preserves_invalid_wait_for_ack_error(
     """Invalid BLE wait_for_ack should keep the direct translated field error."""
 
     class _BleCoordinator:
-        async def async_send_ble_command(self, *args: object) -> bool:  # ruff: ignore[unused-self]
+        async def async_send_ble_command(self, *args: object) -> bool:
             """Send a BLE command to the target device and indicate whether the command was acknowledged.
 
             Parameters:
@@ -942,7 +942,7 @@ async def test_send_ble_command_service_preserves_invalid_wait_for_ack_error(
             Returns:
                 bool: `True` if the device acknowledged the command, `False` otherwise.
             """  # ruff: ignore[line-too-long]
-            raise AssertionError("invalid boolean must stop before coordinator call")  # ruff: ignore[raise-exception-with-message]
+            raise AssertionError("invalid boolean must stop before coordinator call")
 
     monkeypatch.setattr(services, "_resolve_jackery_device_id", lambda _hass, raw: raw)
     monkeypatch.setattr(
@@ -993,7 +993,7 @@ async def test_send_ble_command_service_rejects_non_json_native_body(
     """  # ruff: ignore[line-too-long]
 
     class _BleCoordinator:
-        async def async_send_ble_command(self, *args: object) -> bool:  # ruff: ignore[unused-self]
+        async def async_send_ble_command(self, *args: object) -> bool:
             """Send a BLE command to the target device via the coordinator.
 
             Parameters:
@@ -1002,7 +1002,7 @@ async def test_send_ble_command_service_rejects_non_json_native_body(
             Returns:
                 bool: `True` if the BLE command succeeded, `False` otherwise.
             """  # ruff: ignore[line-too-long]
-            raise AssertionError("invalid body must stop before coordinator call")  # ruff: ignore[raise-exception-with-message]
+            raise AssertionError("invalid body must stop before coordinator call")
 
     monkeypatch.setattr(services, "_resolve_jackery_device_id", lambda _hass, raw: raw)
     monkeypatch.setattr(
@@ -1055,7 +1055,7 @@ async def test_send_ble_command_service_rejects_direct_invalid_numeric_fields(
     """Direct BLE service calls must keep schema numeric ranges."""
 
     class _BleCoordinator:
-        async def async_send_ble_command(self, *args: object) -> bool:  # ruff: ignore[unused-self]
+        async def async_send_ble_command(self, *args: object) -> bool:
             """Sentinel coordinator method that must not be called by service handlers.
 
             Raises:
@@ -1063,7 +1063,7 @@ async def test_send_ble_command_service_rejects_direct_invalid_numeric_fields(
                 "invalid numeric field must stop before coordinator call" to signal that
                 input validation should have prevented invocation.
             """
-            raise AssertionError(  # ruff: ignore[raise-exception-with-message]
+            raise AssertionError(
                 "invalid numeric field must stop before coordinator call"
             )
 
@@ -1093,13 +1093,13 @@ async def test_send_ble_command_service_rejects_direct_invalid_ack_timeout(
     """Direct BLE service calls must reject non-finite ack_timeout values."""
 
     class _BleCoordinator:
-        async def async_send_ble_command(self, *args: object) -> bool:  # ruff: ignore[unused-self]
+        async def async_send_ble_command(self, *args: object) -> bool:
             """Test-only stub for sending a BLE command that must not be invoked.
 
             Raises:
                 AssertionError: Always raised to indicate the coordinator method should not be called during validation tests.
             """  # ruff: ignore[line-too-long]
-            raise AssertionError(  # ruff: ignore[raise-exception-with-message]
+            raise AssertionError(
                 "invalid ack_timeout must stop before coordinator call"
             )
 

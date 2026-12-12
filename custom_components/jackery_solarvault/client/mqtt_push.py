@@ -509,7 +509,7 @@ class JackeryMqttPushClient:
                 task.result()
             except asyncio.CancelledError:
                 continue
-            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+            except Exception as err:
                 _LOGGER.warning(
                     "Jackery cloud MQTT task %s failed during stop: %s",
                     task.get_name(),
@@ -748,7 +748,7 @@ class JackeryMqttPushClient:
                 )
         except asyncio.CancelledError:
             raise
-        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+        except Exception as err:
             if self._session_is_current(config.generation, runner_task):
                 self._last_error = f"connect failed: {redacted_error(err)}"
                 self._connected_event.set()
@@ -1109,7 +1109,7 @@ class JackeryMqttPushClient:
                 if current is not None:
                     while current.cancelling():
                         current.uncancel()
-            except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # callback outcome is inspected by the caller
+            except Exception:  # callback outcome is inspected by the caller
                 break
         return task.cancelled()
 

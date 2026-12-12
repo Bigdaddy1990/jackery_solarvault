@@ -289,7 +289,7 @@ async def test_untranslated_write_error_becomes_entity_action_error() -> None:
         ],
     ],
 )
-async def test_portable_select_families_map_current_and_wire_values(  # ruff: ignore[too-many-parameters, too-many-positional-parameters]
+async def test_portable_select_families_map_current_and_wire_values(
     key: str,
     field: str,
     raw_value: int,

@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
-from tests._ha_fixture_api import MockConfigEntry
 
 from custom_components.jackery_solarvault.client.mqtt_discovery import (
     JackeryMqttSensorPublisher,
@@ -16,6 +15,7 @@ from custom_components.jackery_solarvault.coordinator import (
     JackerySolarVaultCoordinator,
 )
 from homeassistant.helpers import device_registry as dr
+from tests._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

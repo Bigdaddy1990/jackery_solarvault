@@ -166,7 +166,7 @@ async def test_merge_concurrent_updates_preserves_layer5_deltas() -> None:  # ru
     }
 
     # Use real merge function - it should preserve Layer-5 deltas for non-property fields  # ruff: ignore[line-too-long]
-    def mock_merge(device_id, current, incoming):  # ruff: ignore[unannotated-parameter, missing-return-annotation-for-private-function]
+    def mock_merge(device_id, current, incoming):
         return merge_present_dict_values(current, incoming)
 
     coordinator._merge_partial_device_update = MagicMock(side_effect=mock_merge)  # ruff: ignore[private-member-access]
@@ -180,7 +180,7 @@ async def test_merge_concurrent_updates_preserves_layer5_deltas() -> None:  # ru
 async def test_shadow_queries_do_not_block_primary_http() -> None:  # ruff: ignore[unused-async]
     """Shadow queries run as background tasks, not blocking primary HTTP.
     This test verifies the shadow query scheduling logic without full HA setup.
-    """  # ruff: ignore[incorrect-blank-line-after-docstring-summary]
+    """
     # Test that _schedule_background_once is called for shadow queries
     # by mocking the relevant internal methods
     from types import SimpleNamespace  # ruff: ignore[import-outside-top-level]
@@ -218,7 +218,7 @@ async def test_shadow_queries_do_not_block_primary_http() -> None:  # ruff: igno
     # Mock _schedule_background_once to verify it's called for shadow queries
     scheduled_tasks = []
 
-    def mock_schedule_background_once(key, coro, name) -> None:  # ruff: ignore[unannotated-parameter]
+    def mock_schedule_background_once(key, coro, name) -> None:
         scheduled_tasks.append((key, coro, name))
 
     # pyrefly: ignore [bad-assignment]
@@ -319,7 +319,7 @@ async def test_merge_preserves_non_property_deltas_from_layer5() -> None:  # ruf
     }  # Layer-5 update
     result = {"device1": {"statistic": {"todayGeneration": "1.0"}}}  # HTTP unchanged
 
-    def mock_merge(device_id, current, incoming):  # ruff: ignore[unannotated-parameter, missing-return-annotation-for-private-function]
+    def mock_merge(device_id, current, incoming):
         return merge_present_dict_values(current, incoming)
 
     coordinator._merge_partial_device_update = MagicMock(side_effect=mock_merge)  # ruff: ignore[private-member-access]

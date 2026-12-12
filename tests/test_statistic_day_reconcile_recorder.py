@@ -11,9 +11,6 @@ import operator
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
-from tests._ha_fixture_api import (
-    async_wait_recording_done,
-)
 
 import custom_components.jackery_solarvault.coordinator as coordinator_module
 from custom_components.jackery_solarvault.coordinator import (
@@ -34,6 +31,7 @@ from homeassistant.components.recorder.util import session_scope
 from homeassistant.const import UnitOfEnergy
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util.unit_conversion import EnergyConverter
+from tests._ha_fixture_api import async_wait_recording_done
 
 if TYPE_CHECKING:
     from homeassistant.components.recorder import Recorder

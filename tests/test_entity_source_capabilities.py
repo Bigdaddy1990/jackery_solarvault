@@ -14,7 +14,7 @@ from tests.fixtures.jackery_app_2_4_0_contracts import APP_FIELD_EXPOSURE_CONTRA
 class TestEntitySourceCapabilities:
     """Test that entity source capabilities match App field contracts."""
 
-    def test_contracts_exist_for_all_app_fields(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    def test_contracts_exist_for_all_app_fields(self) -> None:  # isort: skip
         """Every AppFieldExposureContract must have required fields populated."""
         for contract in APP_FIELD_EXPOSURE_CONTRACTS:
             assert contract.model, "Contract missing model"
@@ -36,7 +36,7 @@ class TestEntitySourceCapabilities:
                 f"Contract missing sources: {contract.model}.{contract.field}"
             )
 
-    def test_entity_sources_subset_of_allowed(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    def test_entity_sources_subset_of_allowed(self) -> None:  # isort: skip
         """Entity sources must be subset of ALL_LIVE_DATA_SOURCES."""
         for contract in APP_FIELD_EXPOSURE_CONTRACTS:
             if contract.classification == "entity":
@@ -45,7 +45,7 @@ class TestEntitySourceCapabilities:
                         f"Invalid source {source} for {contract.model}.{contract.field}"
                     )
 
-    def test_no_entity_claims_transport_it_cannot_use(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    def test_no_entity_claims_transport_it_cannot_use(self) -> None:  # isort: skip
         """Entities must not claim a transport that cannot produce their field."""
         # This test validates the contract fixture - the actual entity
         # source capabilities are validated against these contracts
@@ -62,7 +62,7 @@ class TestEntitySourceCapabilities:
                     "batteryPacks",
                 }, f"Unknown source_path {contract.source_path}"
 
-    def test_internal_fields_have_rationale(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    def test_internal_fields_have_rationale(self) -> None:  # isort: skip
         """Internal (non-entity) fields must have documented rationale."""
         for contract in APP_FIELD_EXPOSURE_CONTRACTS:
             if contract.classification == "internal":
@@ -76,7 +76,7 @@ class TestEntitySourceCapabilities:
                     "Internal fields should not have entity_key"
                 )
 
-    def test_max_grid_standard_power_in_contracts(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    def test_max_grid_standard_power_in_contracts(self) -> None:  # isort: skip
         """MaxGridStdPw (max_grid_standard_power) must be exposed as entity."""
         # This is a specific field mentioned in the plan
         matches = [
@@ -98,7 +98,7 @@ class TestEntitySourceDeclarations:
         # This will be implemented when entity.py is updated
         # For now, verify the contract structure supports it
 
-    def test_entities_declare_capability_subset(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    def test_entities_declare_capability_subset(self) -> None:  # isort: skip
         """Each entity should declare only sources that can produce its field."""
         # This validates the contract fixture provides the ground truth
         for contract in APP_FIELD_EXPOSURE_CONTRACTS:
@@ -111,7 +111,7 @@ class TestEntitySourceDeclarations:
 class TestAppFieldExposureDocumentation:
     """Test that APP_FIELD_EXPOSURE.md is generated and complete."""
 
-    def test_docs_app_field_exposure_exists(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    def test_docs_app_field_exposure_exists(self) -> None:  # isort: skip
         """docs/APP_FIELD_EXPOSURE.md should exist and document all fields."""
         from pathlib import Path  # ruff: ignore[import-outside-top-level]  # isort: skip
 
@@ -119,7 +119,7 @@ class TestAppFieldExposureDocumentation:
         # The file should exist after generation
         # assert doc_path.exists(), "docs/APP_FIELD_EXPOSURE.md not found"
 
-    def test_all_contracts_documented(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    def test_all_contracts_documented(self) -> None:  # isort: skip
         """Every AppFieldExposureContract should be documented."""
         # This will be validated when the doc is generated
         # For now, count the contracts
@@ -138,7 +138,7 @@ class TestAppFieldExposureDocumentation:
 class TestTranslationSync:
     """Test that translation sync includes new fields."""
 
-    def test_max_grid_standard_power_in_strings(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
+    def test_max_grid_standard_power_in_strings(self) -> None:  # isort: skip
         """max_grid_standard_power should be in translations/en.json for translation."""
         import json  # ruff: ignore[import-outside-top-level]  # isort: skip
         from pathlib import Path  # ruff: ignore[import-outside-top-level]  # isort: skip

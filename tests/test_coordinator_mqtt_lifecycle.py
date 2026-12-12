@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from tests._ha_fixture_api import async_fire_time_changed
 
 from custom_components.jackery_solarvault.const import (
     MQTT_CREDENTIAL_CLIENT_ID,
@@ -25,6 +24,7 @@ from custom_components.jackery_solarvault.const import (
 )
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.util import dt as dt_util
+from tests._ha_fixture_api import async_fire_time_changed
 from tests._update_cycle_fixture import (  # ruff: ignore[banned-api]
     DEVICE_ID,
     DEVICE_SN,

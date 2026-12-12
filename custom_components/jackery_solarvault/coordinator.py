@@ -5180,7 +5180,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
                     _BACKGROUND_TASK_STOP_TIMEOUT_SEC,
                 )
                 return task
-            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+            except Exception as err:
                 _LOGGER.warning("Jackery payload debug flush failed: %s", err)
 
         if self._payload_debug_pending_events:
@@ -5194,7 +5194,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
                     "Jackery pending payload debug flush exceeded %.1fs",
                     _BACKGROUND_TASK_STOP_TIMEOUT_SEC,
                 )
-            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+            except Exception as err:
                 _LOGGER.warning("Jackery pending payload debug flush failed: %s", err)
         return task if task is not None and not task.done() else None
 
@@ -6232,7 +6232,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
                 results[key] = await self._async_http_call(call)
             except (JackeryAuthError, asyncio.CancelledError):  # fmt: skip
                 raise
-            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]  # isolate transport/payload errors
+            except Exception as err:  # isolate transport/payload errors
                 results[key] = err
 
         try:
@@ -6310,7 +6310,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
                 return
             except ConfigEntryAuthFailed as err:
                 self.defer_background_auth_failure(err)
-            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]  # Callback must consume every failed task.
+            except Exception as err:  # Callback must consume every failed task.
                 _LOGGER.debug("Jackery background task %s failed: %s", key, err)
 
         task.add_done_callback(_task_done)
@@ -6511,7 +6511,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
                     task.result()
                 except asyncio.CancelledError:
                     continue
-                except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+                except Exception as err:
                     _LOGGER.warning(
                         "Jackery background task %s failed during stop: %s",
                         task.get_name(),
@@ -6552,7 +6552,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
                     task.result()
                 except asyncio.CancelledError:
                     continue
-                except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+                except Exception as err:
                     _LOGGER.warning(
                         "Jackery supplemental task %s failed during cleanup: %s",
                         task.get_name(),
@@ -6620,7 +6620,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
             return None, None
         try:
             operation = stop()
-        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+        except Exception as err:
             return None, f"{label} stop failed: {err}"
         if not inspect.isawaitable(operation):
             if getattr(self, attribute, None) is client:
@@ -6639,7 +6639,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
                 ),
                 eager_start=False,
             )
-        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+        except Exception as err:
             stop_wrapper.close()
             close_operation = getattr(operation, "close", None)
             if callable(close_operation):
@@ -6747,7 +6747,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
             task.result()
         except asyncio.CancelledError:
             return f"{label} stop was cancelled"
-        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+        except Exception as err:
             return f"{label} stop failed: {err}"
         if getattr(self, attribute, None) is client:
             setattr(self, attribute, None)
@@ -7590,7 +7590,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
                 cleanup_failed = False
                 try:
                     await listener.async_stop()
-                except Exception as stop_err:  # ruff: ignore[catch-exception-or-base-exception]
+                except Exception as stop_err:
                     cleanup_failed = True
                     _LOGGER.warning(
                         "Jackery: BLE listener stop after start failure "
@@ -7662,7 +7662,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
                     _BACKGROUND_TASK_STOP_TIMEOUT_SEC,
                 )
                 return
-            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]  # Optional BLE failures stay isolated from HTTP.
+            except Exception as err:  # Optional BLE failures stay isolated from HTTP.
                 _LOGGER.warning(
                     "Jackery BLE option reconfiguration failed; HTTP remains "
                     "active: %s",
@@ -12614,7 +12614,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
                 cmd=MQTT_CMD_CONTROL_COMBINE,
                 body_fields={FIELD_IS_AUTO_STANDBY: val},
             )
-        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]  # any transport failure keeps the optimistic patch
+        except Exception as err:  # any transport failure keeps the optimistic patch
             # If the command fails, we keep the local optimistic patch and
             # log a warning. The state will be corrected when communication
             # is restored and the cloud value is received via HTTP/MQTT.
@@ -16314,7 +16314,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
             values[device_id, endpoint] = await request
         except (JackeryAuthError, asyncio.CancelledError):  # fmt: skip
             raise
-        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]  # endpoint isolation
+        except Exception as err:  # endpoint isolation
             values[device_id, endpoint] = err
 
     async def _async_fetch_named_device_requests(
@@ -20141,7 +20141,9 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
                 self._statistics_rate_limit_until = (
                     time.time() + _rate_limit_retry_after_seconds(err)
                 )
-        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]  # Dynamic endpoint failures remain retryable per source.
+        except (
+            Exception
+        ) as err:  # Dynamic endpoint failures remain retryable per source.
             _LOGGER.debug(
                 "Jackery historical %s fetch for %s on %s failed: %s",
                 section_prefix,
@@ -21576,7 +21578,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
                 )
                 return "rate_limited", {}
             return "transport_error", {}
-        except Exception:  # ruff: ignore[catch-exception-or-base-exception]  # Dynamic endpoint errors remain retryable.
+        except Exception:  # Dynamic endpoint errors remain retryable.
             return "transport_error", {}
         if isinstance(fetched, dict) and fetched:
             return "fetched", dict(fetched)

@@ -182,7 +182,7 @@ class _HandlerCase(SimpleNamespace):
     backend_error: BaseException
 
 
-def _case(  # ruff: ignore[too-many-parameters]
+def _case(
     name: str,
     method: str,
     *,

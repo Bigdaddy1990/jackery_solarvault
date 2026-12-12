@@ -19,8 +19,6 @@ These tests pin the migrated behaviour:
 from typing import TYPE_CHECKING, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from tests._ha_fixture_api import MockConfigEntry
-
 from custom_components.jackery_solarvault.const import (
     CONF_CREATE_CALCULATED_POWER_SENSORS,
     CONF_ENABLE_UNREDACTED_DEBUG,
@@ -32,6 +30,7 @@ from custom_components.jackery_solarvault.const import (
 )
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.data_entry_flow import FlowResultType
+from tests._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigFlowResult

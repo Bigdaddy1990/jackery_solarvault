@@ -66,7 +66,7 @@ def test_stale_threshold_constant_is_a_full_week() -> None:
     # Evaluate the literal expression (e.g. "7 * 24 * 3600")
     # ast.literal_eval cannot evaluate arithmetic ("7 * 24 * 3600"), and the
     # expression is read from our own source with an empty builtins namespace.
-    value = eval(expr, {"__builtins__": {}}, {})  # ruff: ignore[eval]
+    value = eval(expr, {"__builtins__": {}}, {})
     assert isinstance(value, int)
     assert value >= 24 * 3600, f"threshold {value}s is shorter than 24h"
     # Don't make it ridiculously long either — a year-long stale pack

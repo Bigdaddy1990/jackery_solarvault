@@ -3052,7 +3052,7 @@ def _resolve_day_request_window(
     return begin, now
 
 
-def day_power_energy_points(  # ruff: ignore[too-many-parameters, too-many-locals, too-many-branches]
+def day_power_energy_points(  # ruff: ignore[too-many-locals, too-many-branches]
     source: dict[str, Any],
     section: str,
     stat_key: str,
@@ -3313,7 +3313,7 @@ def _period_source(
     return section, source
 
 
-def _period_warning(  # ruff: ignore[too-many-parameters]
+def _period_warning(
     *,
     reason: str,
     metric_key: str,

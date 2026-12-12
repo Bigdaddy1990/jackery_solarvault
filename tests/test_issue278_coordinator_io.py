@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from tests._ha_fixture_api import MockConfigEntry
 
 from custom_components.jackery_solarvault.client import JackeryAuthError
 from custom_components.jackery_solarvault.const import (
@@ -21,6 +20,7 @@ from custom_components.jackery_solarvault.const import (
 from custom_components.jackery_solarvault.coordinator import (
     JackerySolarVaultCoordinator,
 )
+from tests._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

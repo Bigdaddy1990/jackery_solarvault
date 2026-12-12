@@ -21,18 +21,18 @@ from custom_components.jackery_solarvault.util import _payload_debug_redacted  #
 class TestPayloadDebugLogger:
     """Test the dedicated payload debug logger."""
 
-    def test_payload_debug_logger_exists(self) -> None:  # ruff: ignore[unused-self]
+    def test_payload_debug_logger_exists(self) -> None:
         """PAYLOAD_DEBUG_LOGGER_NAME constant should be defined."""
         assert (
             PAYLOAD_DEBUG_LOGGER_NAME
             == "custom_components.jackery_solarvault.payload_debug"
         )
 
-    def test_payload_debug_option_constant_exists(self) -> None:  # ruff: ignore[unused-self]
+    def test_payload_debug_option_constant_exists(self) -> None:
         """CONF_ENABLE_PAYLOAD_DEBUG_LOG constant should be defined."""
         assert CONF_ENABLE_PAYLOAD_DEBUG_LOG == "enable_payload_debug_log"
 
-    def test_redacted_value_constant(self) -> None:  # ruff: ignore[unused-self]
+    def test_redacted_value_constant(self) -> None:
         """REDACTED_VALUE should be a recognizable placeholder."""
         assert REDACTED_VALUE == "**REDACTED**"
 
@@ -41,10 +41,10 @@ class TestPayloadRedaction:
     """Test mandatory recursive redaction of sensitive data."""
 
     @pytest.fixture()
-    def api(self) -> JackeryApi:  # ruff: ignore[undocumented-public-method, unused-self]
+    def api(self) -> JackeryApi:  # ruff: ignore[undocumented-public-method]
         return JackeryApi(Mock(), "tester@example.com", "secret")
 
-    def test_redaction_removes_tokens(self, api: JackeryApi) -> None:  # ruff: ignore[unused-self]
+    def test_redaction_removes_tokens(self, api: JackeryApi) -> None:
         """Access tokens, refresh tokens must be redacted."""
         payload = {
             "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
@@ -64,7 +64,7 @@ class TestPayloadRedaction:
         # pyrefly: ignore [bad-index]
         assert redacted["data"]["nested_token"] == "**REDACTED**"
 
-    def test_redaction_removes_credentials(self, api: JackeryApi) -> None:  # ruff: ignore[unused-self]
+    def test_redaction_removes_credentials(self, api: JackeryApi) -> None:
         """Passwords, API keys, secrets must be redacted."""
         payload = {
             "password": "my_secret_password",
@@ -90,7 +90,7 @@ class TestPayloadRedaction:
         # pyrefly: ignore [bad-index]
         assert redacted["credentials"]["username"] == "user"
 
-    def test_redaction_removes_keys_and_coordinates(self, api: JackeryApi) -> None:  # ruff: ignore[unused-self]
+    def test_redaction_removes_keys_and_coordinates(self, api: JackeryApi) -> None:
         """Credentials remain masked while device identity stays visible."""
         payload = {
             "aes_key": "base64encodedkey==",
@@ -116,7 +116,7 @@ class TestPayloadRedaction:
         # pyrefly: ignore [bad-index]
         assert redacted["gps"] == payload["gps"]
 
-    def test_redaction_removes_account_ids(self, api: JackeryApi) -> None:  # ruff: ignore[unused-self]
+    def test_redaction_removes_account_ids(self, api: JackeryApi) -> None:
         """Identity fields remain available for payload correlation."""
         payload = {
             "user_id": 123456789,
@@ -139,7 +139,7 @@ class TestPayloadRedaction:
         # pyrefly: ignore [bad-index]
         assert redacted["bind_user_id"] == payload["bind_user_id"]
 
-    def test_redaction_preserves_non_sensitive_data(self, api: JackeryApi) -> None:  # ruff: ignore[unused-self]
+    def test_redaction_preserves_non_sensitive_data(self, api: JackeryApi) -> None:
         """Non-sensitive fields (measurements, states, config) must be preserved."""
         payload = {
             "soc": 73,
@@ -168,7 +168,7 @@ class TestPayloadRedaction:
         # pyrefly: ignore [bad-index]
         assert redacted["onlineState"] == 1
 
-    def test_redaction_handles_lists(self, api: JackeryApi) -> None:  # ruff: ignore[unused-self]
+    def test_redaction_handles_lists(self, api: JackeryApi) -> None:
         """Redaction must recurse into lists."""
         payload = {
             "devices": [
@@ -192,7 +192,7 @@ class TestPayloadRedaction:
         # pyrefly: ignore [bad-index]
         assert redacted["chart_data"] == [1.0, 2.0, 3.0]
 
-    def test_redaction_handles_none_and_primitives(self, api: JackeryApi) -> None:  # ruff: ignore[unused-self]
+    def test_redaction_handles_none_and_primitives(self, api: JackeryApi) -> None:
         """Redaction must handle None, bool, int, float, str safely."""
         payload = {
             "none_val": None,
@@ -228,7 +228,7 @@ class TestPayloadDebugOption:
         # The payload logger should check isEnabledFor(logging.DEBUG)
         # rather than just its own level
 
-    def test_payload_debug_defaults_to_false(self) -> None:  # ruff: ignore[unused-self]
+    def test_payload_debug_defaults_to_false(self) -> None:
         """Payload debug logging is opt-in."""
         assert DEFAULT_ENABLE_PAYLOAD_DEBUG_LOG is False
 
@@ -236,7 +236,7 @@ class TestPayloadDebugOption:
 class TestMandatoryRedaction:
     """Test that redaction cannot be disabled."""
 
-    def test_no_redaction_disable_path(self) -> None:  # ruff: ignore[unused-self]
+    def test_no_redaction_disable_path(self) -> None:
         """No option, env var, or function argument can disable redaction."""
         # The redaction must be mandatory at export boundary
         # Verify there's no "redact=False" or similar parameter
@@ -261,7 +261,7 @@ class TestMandatoryRedaction:
 class TestManifestLoggers:
     """Test manifest.json logger declarations."""
 
-    def test_manifest_logger_declarations_minimal(self) -> None:  # ruff: ignore[unused-self]
+    def test_manifest_logger_declarations_minimal(self) -> None:
         """manifest.json should only declare applicable external library loggers."""
         import json  # ruff: ignore[import-outside-top-level]
         from pathlib import Path  # ruff: ignore[import-outside-top-level]
@@ -283,7 +283,7 @@ class TestManifestLoggers:
 class TestQualityScaleSchema:
     """Test quality_scale.yaml current schema and tested rules."""
 
-    def test_quality_scale_yaml_has_rules_schema(self) -> None:  # ruff: ignore[unused-self]
+    def test_quality_scale_yaml_has_rules_schema(self) -> None:
         """quality_scale.yaml must have top-level rules: schema."""
         from pathlib import Path  # ruff: ignore[import-outside-top-level]
 

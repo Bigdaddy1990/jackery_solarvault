@@ -9,8 +9,6 @@ model/name always wins when present — only the fallback changes.
 from types import SimpleNamespace
 from typing import Any, cast
 
-from tests._ha_fixture_api import MockConfigEntry
-
 from custom_components.jackery_solarvault.binary_sensor import (
     JackerySubdeviceAlarmBinarySensor,
 )
@@ -43,6 +41,7 @@ from custom_components.jackery_solarvault.sensor import (
 from custom_components.jackery_solarvault.switch import JackeryBreakerSwitch
 from custom_components.jackery_solarvault.util import stable_subdevice_key
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from tests._ha_fixture_api import MockConfigEntry
 
 _DEVICE_ID = "home-power-3002"
 

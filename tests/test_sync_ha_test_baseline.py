@@ -16,7 +16,11 @@ def test_official_package_derives_matching_baseline(
 
 @pytest.mark.parametrize(
     "requirement",
-    ["homeassistant==2026.12.1", "homeassistant>=2026.12.2", "homeassistant==2026.12.*"],
+    [
+        "homeassistant==2026.12.1",
+        "homeassistant>=2026.12.2",
+        "homeassistant==2026.12.*",
+    ],
 )
 def test_official_package_rejects_mismatched_metadata(
     requirement: str, monkeypatch: pytest.MonkeyPatch

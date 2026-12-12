@@ -662,7 +662,7 @@ def test_listener_async_send_command_writes_through_fake_client() -> None:
     class _FakeClient:
         is_connected = True
 
-        async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
+        async def write_gatt_char(  # isort: skip
             self, uuid: str, blob: bytes, *, response: bool
         ) -> None:
             """Record a GATT characteristic write attempt into `captured`."""
@@ -1121,13 +1121,13 @@ def test_coordinator_send_ble_command_requires_write_option() -> None:
         }
 
     class _Listener:
-        async def async_send_command(self, *_args: object, **_kwargs: object) -> bool:  # ruff: ignore[unused-self]  # isort: skip
+        async def async_send_command(self, *_args: object, **_kwargs: object) -> bool:  # isort: skip
             """Stub method that fails immediately to indicate the BLE listener must not be invoked.
 
             Raises:
                 AssertionError: Always raised with the message "BLE listener must not be called".
             """  # ruff: ignore[line-too-long]  # isort: skip
-            raise AssertionError("BLE listener must not be called")  # ruff: ignore[raise-exception-with-message]  # isort: skip
+            raise AssertionError("BLE listener must not be called")  # isort: skip
 
     async def _run() -> None:
         """Verify that async_send_ble_command returns False when invoked on a coordinator stub with no BLE listener.
@@ -1165,7 +1165,7 @@ def test_ble_observations_include_known_devices_without_frames() -> None:
         }
 
     class _Listener:
-        def all_stats(self) -> dict[str, object]:  # ruff: ignore[unused-self]  # isort: skip
+        def all_stats(self) -> dict[str, object]:  # isort: skip
             """Return a snapshot of listener statistics as a mapping of statistic names to values.
 
             The returned dictionary contains current monitoring fields (counters, timestamps, and optional diagnostic strings) keyed by their descriptive names; callers may read but should not assume mutability of internal state.
@@ -1175,7 +1175,7 @@ def test_ble_observations_include_known_devices_without_frames() -> None:
             """  # ruff: ignore[line-too-long]  # isort: skip
             return {}
 
-        def mtu_for_device(self, device_id: str) -> int:  # ruff: ignore[unused-self]  # isort: skip
+        def mtu_for_device(self, device_id: str) -> int:  # isort: skip
             """Get the negotiated MTU size for the specified device.
 
             Returns:
@@ -1228,7 +1228,7 @@ def test_coordinator_send_ble_command_json_compacts_dict_body() -> None:
     captured: dict[str, object] = {}
 
     class _Listener:
-        async def async_send_command(  # ruff: ignore[too-many-parameters, unused-self]  # isort: skip
+        async def async_send_command(  # isort: skip
             self,
             device_id: str,
             *,
@@ -1304,9 +1304,9 @@ def test_coordinator_ble_first_leaves_cmd_zero_mqtt_only() -> None:
             Raises:
                 AssertionError: Always raised with message "cmd=0 must not attempt BLE" to indicate command 0 must not be sent over BLE.
             """  # ruff: ignore[line-too-long]  # isort: skip
-            raise AssertionError("cmd=0 must not attempt BLE")  # ruff: ignore[raise-exception-with-message]  # isort: skip
+            raise AssertionError("cmd=0 must not attempt BLE")  # isort: skip
 
-        async def _publish_mqtt(  # ruff: ignore[too-many-parameters, unused-async]  # isort: skip
+        async def _publish_mqtt(  # ruff: ignore[unused-async]  # isort: skip
             device_id: str,
             *,
             message_type: str,
@@ -1501,7 +1501,7 @@ class _HassStub:
     def loop(self) -> object:
         return asyncio.get_running_loop()
 
-    def async_create_background_task(  # ruff: ignore[unused-self]  # isort: skip
+    def async_create_background_task(  # isort: skip
         self,
         target: Coroutine[Any, Any, None],
         *,
@@ -1573,7 +1573,7 @@ def test_listener_async_start_propagates_previous_stop_failure() -> None:
         listener = _build_bare_listener()
 
         async def _failed_stop() -> None:  # ruff: ignore[unused-async]  # isort: skip
-            raise RuntimeError("prior stop failed")  # ruff: ignore[raise-exception-with-message]  # isort: skip
+            raise RuntimeError("prior stop failed")  # isort: skip
 
         stop_task = asyncio.create_task(_failed_stop())
         await asyncio.sleep(0)
@@ -1632,7 +1632,7 @@ def test_connection_runner_retries_retained_teardown_before_connect() -> None:
             assert session is retained
             teardown_calls += 1
             listener._stop_event.set()  # ruff: ignore[private-member-access]  # isort: skip
-            raise RuntimeError("disconnect still failed")  # ruff: ignore[raise-exception-with-message]  # isort: skip
+            raise RuntimeError("disconnect still failed")  # isort: skip
 
         class _BluetoothModule:
             @staticmethod
@@ -1977,11 +1977,11 @@ def test_listener_teardown_retains_failed_disconnect_ownership() -> None:
     class _Client:
         is_connected = True
 
-        async def stop_notify(self, _uuid: str) -> None:  # ruff: ignore[unused-self]  # isort: skip
+        async def stop_notify(self, _uuid: str) -> None:  # isort: skip
             return
 
-        async def disconnect(self) -> None:  # ruff: ignore[unused-self]  # isort: skip
-            raise RuntimeError("disconnect failed")  # ruff: ignore[raise-exception-with-message]  # isort: skip
+        async def disconnect(self) -> None:  # isort: skip
+            raise RuntimeError("disconnect failed")  # isort: skip
 
     async def _run() -> None:
         listener = _build_bare_listener()
@@ -2046,7 +2046,7 @@ def test_listener_stop_waits_for_all_session_teardowns_before_raising() -> None:
             _session: _GattSession,
         ) -> None:
             if device_id == "dev-a":
-                raise RuntimeError("first teardown failed")  # ruff: ignore[raise-exception-with-message]  # isort: skip
+                raise RuntimeError("first teardown failed")  # isort: skip
             second_started.set()
             await release_second.wait()
             second_finished.set()
@@ -2072,7 +2072,7 @@ def test_listener_stop_task_is_homeassistant_owned() -> None:
         task_names: list[str] = []
 
         class _OwnedHass(_HassStub):
-            def async_create_background_task(  # ruff: ignore[unused-self]  # isort: skip
+            def async_create_background_task(  # isort: skip
                 self,
                 target: Coroutine[Any, Any, None],
                 *,
@@ -2201,7 +2201,7 @@ def test_listener_resolves_pending_ack_on_matching_cmd() -> None:
     class _FakeClient:
         is_connected = True
 
-        async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
+        async def write_gatt_char(  # isort: skip
             self, _uuid: str, blob: bytes, *, response: bool
         ) -> None:
             """Record the GATT write payload and response flag."""
@@ -2267,12 +2267,12 @@ def test_listener_ack_timeout_raises_runtime_error() -> None:
 
     After the timeout the listener's `acks_received` remains 0, `acks_timed_out` increases by 1, and the
     pending ack registry is empty so late notifications cannot resolve the timed-out future.
-    """  # ruff: ignore[incorrect-blank-line-after-docstring-summary, line-too-long]  # isort: skip
+    """  # ruff: ignore[line-too-long]  # isort: skip
 
     class _FakeClient:
         is_connected = True
 
-        async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
+        async def write_gatt_char(  # isort: skip
             self, _uuid: str, _blob: bytes, *, response: bool
         ) -> None:
             return None
@@ -2315,7 +2315,7 @@ def test_listener_ack_cmd_filter_ignores_mismatched_cmd() -> None:
     class _FakeClient:
         is_connected = True
 
-        async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
+        async def write_gatt_char(  # isort: skip
             self, _uuid: str, _blob: bytes, *, response: bool
         ) -> None:
             return None
@@ -2435,7 +2435,7 @@ def test_listener_send_command_write_failure_releases_pending_ack() -> None:
     import base64  # ruff: ignore[import-outside-top-level]  # isort: skip
 
     class _ExplodingClient:
-        async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
+        async def write_gatt_char(  # isort: skip
             self, _uuid: str, _blob: bytes, *, response: bool
         ) -> None:
             """Simulate a GATT characteristic write that always fails.
@@ -2448,7 +2448,7 @@ def test_listener_send_command_write_failure_releases_pending_ack() -> None:
             Raises:
                 RuntimeError: Always raised with message "simulated GATT failure".
             """
-            raise RuntimeError("simulated GATT failure")  # ruff: ignore[raise-exception-with-message]  # isort: skip
+            raise RuntimeError("simulated GATT failure")  # isort: skip
 
     async def _run() -> None:
         """Clear pending ACKs after a simulated GATT write failure."""
@@ -2492,7 +2492,7 @@ def test_coordinator_send_ble_command_forwards_ack_options() -> None:
     captured: dict[str, object] = {}
 
     class _Listener:
-        async def async_send_command(  # ruff: ignore[too-many-parameters, unused-self]  # isort: skip
+        async def async_send_command(  # isort: skip
             self,
             device_id: str,
             *,
@@ -2595,7 +2595,7 @@ def test_listener_chunks_oversize_body_into_indexed_frames() -> None:
     class _FakeClient:
         is_connected = True
 
-        async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
+        async def write_gatt_char(  # isort: skip
             self, uuid: str, blob: bytes, *, response: bool
         ) -> None:
             assert uuid == BLE_WRITE_CHAR_UUID
@@ -2645,7 +2645,7 @@ def test_listener_mtu_override_forces_smaller_chunks() -> None:
     class _FakeClient:
         is_connected = True
 
-        async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
+        async def write_gatt_char(  # isort: skip
             self, _uuid: str, blob: bytes, *, response: bool
         ) -> None:
             writes.append(bytes(blob))
@@ -2685,11 +2685,11 @@ def test_listener_mtu_override_rejects_non_integer_value() -> None:
     class _FakeClient:
         is_connected = True
 
-        async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
+        async def write_gatt_char(  # isort: skip
             self, _uuid: str, _blob: bytes, *, response: bool
         ) -> None:
             """Fail fast when an invalid MTU write attempt occurs."""
-            raise AssertionError("invalid MTU must not write to GATT")  # ruff: ignore[raise-exception-with-message]  # isort: skip
+            raise AssertionError("invalid MTU must not write to GATT")  # isort: skip
 
     async def _run() -> None:
         """Reject a non-integer MTU override before attempting a write."""
@@ -2793,7 +2793,7 @@ def test_listener_chunked_write_uses_single_ack_for_whole_message() -> None:
     class _FakeClient:
         is_connected = True
 
-        async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
+        async def write_gatt_char(  # isort: skip
             self, _uuid: str, blob: bytes, *, response: bool
         ) -> None:
             writes.append(bytes(blob))

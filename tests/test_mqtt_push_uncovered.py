@@ -149,7 +149,7 @@ class TestJackeryMqttPushClient:  # ruff: ignore[too-many-public-methods]
             mock_client.subscribe = AsyncMock()
             # messages needs to be an async iterator
 
-            async def mock_messages():  # ruff: ignore[unused-async]  # ruff: ignore[missing-return-annotation-for-private-function]
+            async def mock_messages():  # ruff: ignore[unused-async]
                 return
                 yield  # pragma: no cover
 
@@ -226,9 +226,9 @@ class TestJackeryMqttPushClient:  # ruff: ignore[too-many-public-methods]
         assert client._messages_seen == 0  # ruff: ignore[private-member-access]
 
     @pytest.mark.asyncio()
-    async def test_handle_message_no_body_field_fallback(  # ruff: ignore[unused-self]
+    async def test_handle_message_no_body_field_fallback(
         self,
-        hass,  # ruff: ignore[unannotated-parameter]
+        hass,
     ) -> None:
         """Test _handle_message without body field (falls back to data)."""
         callback = AsyncMock()
@@ -249,7 +249,7 @@ class TestJackeryMqttPushClient:  # ruff: ignore[too-many-public-methods]
         assert callback_call.args[1]["body"] == {"soc": 80}
 
     @pytest.mark.asyncio()
-    async def test_handle_message_invalid_json(self, hass) -> None:  # ruff: ignore[unused-self, unannotated-parameter]
+    async def test_handle_message_invalid_json(self, hass) -> None:
         """Invalid JSON is preserved for the shared sink and debug capture."""
         callback = AsyncMock()
         client = JackeryMqttPushClient(hass, callback)
@@ -306,10 +306,10 @@ class TestJackeryMqttPushClient:  # ruff: ignore[too-many-public-methods]
         client = self._create_client()
         client._connected = False  # ruff: ignore[private-member-access]
 
-        with pytest.raises(Exception):  # ruff: ignore[assert-raises-exception-or-base-exception]  # ruff: ignore[pytest-raises-too-broad]
+        with pytest.raises(Exception):  # ruff: ignore[pytest-raises-too-broad]
             await client.async_publish_json("test/topic", {"key": "value"})
 
-    def test_credential_fingerprint(self) -> None:  # ruff: ignore[unused-self]
+    def test_credential_fingerprint(self) -> None:
         """Test _credential_fingerprint static method."""
         fp1 = JackeryMqttPushClient._credential_fingerprint("client1", "user1", "pass1")  # ruff: ignore[private-member-access]
         fp2 = JackeryMqttPushClient._credential_fingerprint("client1", "user1", "pass1")  # ruff: ignore[private-member-access]
@@ -318,7 +318,7 @@ class TestJackeryMqttPushClient:  # ruff: ignore[too-many-public-methods]
         assert fp1 != fp3
         assert len(fp1) == 64  # SHA-256 hex  # ruff: ignore[magic-value-comparison]
 
-    def test_extract_mqtt_code(self) -> None:  # ruff: ignore[unused-self]
+    def test_extract_mqtt_code(self) -> None:
         """Test _extract_mqtt_code static method."""
 
         # Create mock error with rc attribute
@@ -340,7 +340,7 @@ class TestJackeryMqttPushClient:  # ruff: ignore[too-many-public-methods]
         code2 = JackeryMqttPushClient._extract_mqtt_code(err2)  # ruff: ignore[private-member-access]
         assert code2 == 135  # ruff: ignore[magic-value-comparison]
 
-    def test_is_connect_auth_failure_rc(self) -> None:  # ruff: ignore[unused-self]
+    def test_is_connect_auth_failure_rc(self) -> None:
         """Test _is_connect_auth_failure_rc static method."""
         # Auth failure codes: 4, 5, 134, 135
         assert JackeryMqttPushClient._is_connect_auth_failure_rc(4) is True  # ruff: ignore[private-member-access]
@@ -350,7 +350,7 @@ class TestJackeryMqttPushClient:  # ruff: ignore[too-many-public-methods]
         assert JackeryMqttPushClient._is_connect_auth_failure_rc(0) is False  # ruff: ignore[private-member-access]
         assert JackeryMqttPushClient._is_connect_auth_failure_rc(1) is False  # ruff: ignore[private-member-access]
 
-    def test_is_connect_failure_error(self) -> None:  # ruff: ignore[unused-self]
+    def test_is_connect_failure_error(self) -> None:
         """Test _is_connect_failure_error static method."""
         assert (
             JackeryMqttPushClient._is_connect_failure_error("connect rc=5 (auth)")  # ruff: ignore[private-member-access]
@@ -367,7 +367,7 @@ class TestJackeryMqttPushClient:  # ruff: ignore[too-many-public-methods]
         assert JackeryMqttPushClient._is_connect_failure_error(None) is False  # ruff: ignore[private-member-access]
         assert JackeryMqttPushClient._is_connect_failure_error("") is False  # ruff: ignore[private-member-access]
 
-    def test_redact_topic(self) -> None:  # ruff: ignore[unused-self]
+    def test_redact_topic(self) -> None:
         """Test _redact_topic static method."""
         topic = f"{MQTT_TOPIC_PREFIX}/user123/status"
         redacted = JackeryMqttPushClient._redact_topic(topic)  # ruff: ignore[private-member-access]

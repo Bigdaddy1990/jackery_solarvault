@@ -3,8 +3,6 @@
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
-from tests._ha_fixture_api import MockConfigEntry
-
 from custom_components.jackery_solarvault import config_flow
 from custom_components.jackery_solarvault.const import (
     CONF_ENABLE_BLE_TRANSPORT,
@@ -24,6 +22,7 @@ from custom_components.jackery_solarvault.const import (
     ENTRY_BOOTSTRAP_MQTT_SESSION,
 )
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
+from tests._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from custom_components.jackery_solarvault.client import JackeryApi

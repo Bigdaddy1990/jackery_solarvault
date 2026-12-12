@@ -18,7 +18,7 @@ from custom_components.jackery_solarvault.coordinator import (
 class TestCoordinatorClassMethods:
     """Test coordinator class methods."""
 
-    def _bare_coordinator(self) -> Any:  # ruff: ignore[unused-self]
+    def _bare_coordinator(self) -> Any:
         coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
         shell = cast("Any", coordinator)
         shell._shutdown_started = False  # ruff: ignore[private-member-access]
@@ -46,7 +46,7 @@ class TestCoordinatorClassMethods:
         coordinator = self._bare_coordinator()
         assert coordinator is not None
 
-    def test_merge_identified_dict_lists_with_coordinator(self) -> None:  # ruff: ignore[unused-self]
+    def test_merge_identified_dict_lists_with_coordinator(self) -> None:
         """Test _merge_identified_dict_lists with coordinator context."""
         base = [{"deviceSn": "p1", "soc": 50}]
         updates = [{"deviceSn": "p1", "soc": 60}]
@@ -54,14 +54,14 @@ class TestCoordinatorClassMethods:
         # pyrefly: ignore [unsupported-operation]
         assert result[0]["soc"] == 60  # ruff: ignore[magic-value-comparison]
 
-    def test_merge_present_dict_values_with_coordinator(self) -> None:  # ruff: ignore[unused-self]
+    def test_merge_present_dict_values_with_coordinator(self) -> None:
         """Test merge_present_dict_values with coordinator context."""
         base = {"key": "value"}
         updates = {"key": None}
         result = merge_present_dict_values(base, updates)
         assert result["key"] == "value"
 
-    def test_merge_missing_dict_values_with_coordinator(self) -> None:  # ruff: ignore[unused-self]
+    def test_merge_missing_dict_values_with_coordinator(self) -> None:
         """Test merge_missing_dict_values with coordinator context."""
         base = {"device": {"soc": 50}}
         updates = {"device": {"temp": 25}}
