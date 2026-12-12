@@ -55,7 +55,7 @@ def test_direct_crypto_test_import_is_declared() -> None:
     ["declared", "expected"],
     [
         ["homeassistant==2026.9.4\n", 0],
-        ["pytest-homeassistant-custom-component>=0.13.367\n", 0],
+        ["pytest-homeassistant==2026.12.2\n", 0],
         ["pytest\n", 1],
     ],
 )

@@ -6,9 +6,12 @@ from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.jackery_solarvault import binary_sensor, sensor, switch
+from custom_components.jackery_solarvault.client.mqtt_discovery import (
+    _device_info_as_dict,  # ruff: ignore[import-private-name]
+)
 from custom_components.jackery_solarvault.const import (
     DOMAIN,
     FIELD_ACCESSORIES,
@@ -452,7 +455,7 @@ async def test_serial_first_entities_recover_every_cloud_alias_after_reload(
         entities = [entity for entity in added if isinstance(entity, entity_type)]
         assert entities
         if added is original:
-            info = entities[0].device_info
+            info = _device_info_as_dict(entities[0].device_info)
             device = dr.async_get(hass).async_get_or_create(
                 config_entry_id=entry.entry_id,
                 identifiers=info["identifiers"],

@@ -13,7 +13,7 @@ only the ``JackeryApi`` network boundary is stubbed.
 from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.jackery_solarvault.const import (
     DOMAIN,

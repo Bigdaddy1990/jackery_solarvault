@@ -1,5 +1,6 @@
 """Regression coverage for destructive mixed-version Ruff fixing passes."""
 
+from importlib.metadata import version
 import json
 from pathlib import Path
 import subprocess
@@ -11,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_autofix_uses_one_ruff_hook_environment() -> None:
-    """Fixing and verification must share Ruff without a stale version pin."""
+    """Fixing and verification must share the installed Ruff version."""
     config = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text())
     hooks = {
         hook["id"]: (repository, hook)
@@ -25,7 +26,10 @@ def test_autofix_uses_one_ruff_hook_environment() -> None:
         assert repository["repo"] == "local"
         assert hook["language"] == "python"
         dependencies.append(hook["additional_dependencies"])
-    assert dependencies == [["ruff>=0.17.0"], ["ruff>=0.17.0"]]
+    requirements = (ROOT / "requirements-test.txt").read_text().splitlines()
+    ruff_pin = f"ruff=={version("ruff")}"
+    assert ruff_pin in requirements
+    assert dependencies == [[ruff_pin], [ruff_pin]]
     workflow = yaml.safe_load((ROOT / ".github/workflows/autofix.yml").read_text())
     steps = workflow["jobs"]["autofix"]["steps"]
     commands = "\n".join(step.get("run", "") for step in steps)

@@ -59,7 +59,7 @@ jobs:
           # Keep every other dependency from the checked-in baseline unchanged.
           stack_packages = {
               "homeassistant",
-              "pytest-homeassistant-custom-component",
+              "pytest-homeassistant",
               "coverage",
               "serialx",
           }
@@ -119,18 +119,10 @@ jobs:
               raise SystemExit("Installed serialx does not match the Home Assistant constraint")
           PY
 
-      - name: Check the committed minimum baseline before generation
-        if: matrix.homeassistant == '2026.9.4'
-        run: python -m scripts.sync_ha_test_baseline --check
-
-      - name: Prepare the alternate baseline in an isolated checkout
-        if: matrix.homeassistant != '2026.9.4'
+      - name: Generate the legacy fixture in this CI checkout
         run: |
-          git worktree add --detach "$RUNNER_TEMP/ha-stack" HEAD
-          cd "$RUNNER_TEMP/ha-stack"
           python -m scripts.sync_ha_test_baseline --write
           python -m scripts.sync_ha_test_baseline --check
-          echo "HA_TEST_ROOT=$RUNNER_TEMP/ha-stack" >> "$GITHUB_ENV"
 
       - name: Check Mypy
         working-directory: ${{ env.HA_TEST_ROOT }}
@@ -145,7 +137,27 @@ jobs:
       - name: Run complete Home Assistant regression suite
         working-directory: ${{ env.HA_TEST_ROOT }}
         run: |
-          python -m pytest -o addopts='' tests
+          python - <<'PY'
+          from importlib import import_module
+          import sys
+
+          import pytest
+
+          class LegacyFixtureAliases:
+              """Expose the legacy fixtures after its recorder patch initializes."""
+
+              @pytest.hookimpl(tryfirst=True)
+              def pytest_sessionstart(self, session):
+                  for suffix in ("", ".common", ".components",
+                                 ".components.recorder", ".components.recorder.common"):
+                      sys.modules[f"pytest_homeassistant{suffix}"] = import_module(
+                          f"pytest_homeassistant_custom_component{suffix}"
+                      )
+
+          raise SystemExit(
+              pytest.main(["-o", "addopts=", "tests"], plugins=[LegacyFixtureAliases()])
+          )
+          PY
 
 
   deviceinfo_2026_11:

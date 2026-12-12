@@ -11,9 +11,12 @@ from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import PropertyMock, patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 import custom_components.jackery_solarvault as _init_module
+from custom_components.jackery_solarvault.client.mqtt_discovery import (
+    _device_info_as_dict,  # ruff: ignore[import-private-name]
+)
 from custom_components.jackery_solarvault.const import (
     DOMAIN,
     FIELD_BAT_NUM,
@@ -948,8 +951,8 @@ def test_registered_pack_numbers_survive_incomplete_reload(
         )
         assert isinstance(sensor, JackeryBatteryPackSensor)
         assert sensor._value_from_pack(sensor._pack) == pytest.approx(counter / 100)  # ruff: ignore[private-member-access]
-        assert sensor.device_info["serial_number"] == serial
-        device_name = sensor.device_info["name"]
+        assert _device_info_as_dict(sensor.device_info)["serial_number"] == serial
+        device_name = _device_info_as_dict(sensor.device_info)["name"]
         assert device_name is not None
         assert device_name.endswith(f" {index}")
 

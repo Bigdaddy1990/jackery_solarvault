@@ -150,7 +150,7 @@ jobs:
 
       - name: Verify Home Assistant pytest plugin
         run: |
-          python -c "import homeassistant, pytest_homeassistant_custom_component"
+          python -c "import homeassistant, pytest_homeassistant"
           python -m pip check
           python -m scripts.sync_ha_test_baseline --check
 

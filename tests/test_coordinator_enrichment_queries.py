@@ -36,13 +36,13 @@ if TYPE_CHECKING:
     )
 
 
-async def _teardown(hass, entry_id) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def _teardown(hass, entry_id) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """Unload the entry and drain background tasks."""
     await hass.config_entries.async_unload(entry_id)
     await hass.async_block_till_done()
 
 
-def _device_payload(  # ruff: ignore[too-many-arguments]  # isort: skip
+def _device_payload(  # ruff: ignore[too-many-parameters]  # isort: skip
     *,
     has_system_info: bool = False,
     has_weather: bool = False,
@@ -119,7 +119,7 @@ def _device_payload(  # ruff: ignore[too-many-arguments]  # isort: skip
 
 @pytest.fixture()
 async def coordinator(
-    hass,  # ruff: ignore[missing-type-function-argument]  # isort: skip
+    hass,  # ruff: ignore[unannotated-parameter]  # isort: skip
 ) -> AsyncGenerator[JackerySolarVaultCoordinator]:
     """Yield a coordinator with mocked api for enrichment query tests."""
     api = make_update_cycle_api()
@@ -144,7 +144,7 @@ async def coordinator(
 
 @pytest.mark.asyncio()
 async def test_ble_background_getters_do_not_issue_automatic_writes(
-    coordinator,  # ruff: ignore[missing-type-function-argument]  # isort: skip
+    coordinator,  # ruff: ignore[unannotated-parameter]  # isort: skip
 ) -> None:
     """A BLE-only runtime never turns the MQTT poller into a GATT poller."""
     coordinator._ble_listener = MagicMock()  # ruff: ignore[private-member-access]  # isort: skip
@@ -166,7 +166,7 @@ async def test_ble_background_getters_do_not_issue_automatic_writes(
 
 
 @pytest.mark.asyncio()
-async def test_cloud_background_getters_explicitly_disable_ble(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_cloud_background_getters_explicitly_disable_ble(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """Connected Cloud MQTT polling never mirrors its reads over GATT."""
     coordinator._mqtt = MagicMock(is_connected=True)  # ruff: ignore[private-member-access]  # isort: skip
     coordinator._mqtt_session_generation = 1  # ruff: ignore[private-member-access]  # isort: skip
@@ -197,7 +197,7 @@ async def test_cloud_background_getters_explicitly_disable_ble(coordinator) -> N
 
 
 @pytest.mark.asyncio()
-async def test_system_info_query_skipped_without_transport(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_system_info_query_skipped_without_transport(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """No usable Cloud MQTT session: the query is a no-op.
 
     `ensure_mqtt=False` is what makes this "no transport": with the default
@@ -216,7 +216,7 @@ async def test_system_info_query_skipped_without_transport(coordinator) -> None:
 
 
 @pytest.mark.asyncio()
-async def test_system_info_query_runs_when_mqtt_ready(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_system_info_query_runs_when_mqtt_ready(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """Connected Cloud MQTT enables the query path."""
     mqtt = MagicMock()
     mqtt.is_connected = True
@@ -239,7 +239,7 @@ async def test_system_info_query_runs_when_mqtt_ready(coordinator) -> None:  # r
 
 
 @pytest.mark.asyncio()
-async def test_system_info_query_runs_when_ble_ready(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_system_info_query_runs_when_ble_ready(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """Live BLE listener enables the query path."""
     coordinator._ble_listener = MagicMock()  # ruff: ignore[private-member-access]  # isort: skip
     coordinator._mqtt = None  # ruff: ignore[private-member-access]  # isort: skip
@@ -257,7 +257,7 @@ async def test_system_info_query_runs_when_ble_ready(coordinator) -> None:  # ru
 
 @pytest.mark.asyncio()
 async def test_system_info_query_refreshes_complete_data_when_periodic_due(
-    coordinator,  # ruff: ignore[missing-type-function-argument]  # isort: skip
+    coordinator,  # ruff: ignore[unannotated-parameter]  # isort: skip
 ) -> None:
     """Complete data is refreshed after the periodic getter interval."""
     mqtt = MagicMock()
@@ -285,7 +285,7 @@ async def test_system_info_query_refreshes_complete_data_when_periodic_due(
 
 @pytest.mark.asyncio()
 async def test_system_info_query_skips_complete_data_before_periodic_due(
-    coordinator,  # ruff: ignore[missing-type-function-argument]  # isort: skip
+    coordinator,  # ruff: ignore[unannotated-parameter]  # isort: skip
 ) -> None:
     """Complete data remains throttled until the periodic interval expires."""
     mqtt = MagicMock()
@@ -309,7 +309,7 @@ async def test_system_info_query_skips_complete_data_before_periodic_due(
 
 @pytest.mark.asyncio()
 async def test_system_info_query_force_true_runs_even_with_complete_data(
-    coordinator,  # ruff: ignore[missing-type-function-argument]  # isort: skip
+    coordinator,  # ruff: ignore[unannotated-parameter]  # isort: skip
 ) -> None:
     """force=True overrides the completeness check."""
     mqtt = MagicMock()
@@ -326,7 +326,7 @@ async def test_system_info_query_force_true_runs_even_with_complete_data(
 
 
 @pytest.mark.asyncio()
-async def test_system_info_query_respects_throttle(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_system_info_query_respects_throttle(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """A recent query for the same device is throttled."""
     mqtt = MagicMock()
     mqtt.is_connected = True
@@ -344,7 +344,7 @@ async def test_system_info_query_respects_throttle(coordinator) -> None:  # ruff
 
 
 @pytest.mark.asyncio()
-async def test_system_info_query_force_true_bypasses_throttle(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_system_info_query_force_true_bypasses_throttle(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """force=True ignores the throttle window."""
     import time  # ruff: ignore[import-outside-top-level]  # isort: skip
 
@@ -364,7 +364,7 @@ async def test_system_info_query_force_true_bypasses_throttle(coordinator) -> No
 
 
 @pytest.mark.asyncio()
-async def test_system_info_query_handles_device_info_failure(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_system_info_query_handles_device_info_failure(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """DeviceInfo error is caught, system-info query still runs."""
     mqtt = MagicMock()
     mqtt.is_connected = True
@@ -381,7 +381,7 @@ async def test_system_info_query_handles_device_info_failure(coordinator) -> Non
 
 
 @pytest.mark.asyncio()
-async def test_system_info_query_handles_system_info_failure(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_system_info_query_handles_system_info_failure(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """SystemInfo error is caught and logged."""
     mqtt = MagicMock()
     mqtt.is_connected = True
@@ -398,7 +398,7 @@ async def test_system_info_query_handles_system_info_failure(coordinator) -> Non
 
 
 @pytest.mark.asyncio()
-async def test_system_info_query_uses_snapshot_when_provided(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_system_info_query_uses_snapshot_when_provided(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """A caller-provided snapshot overrides coordinator.data."""
     mqtt = MagicMock()
     mqtt.is_connected = True
@@ -425,7 +425,7 @@ async def test_system_info_query_uses_snapshot_when_provided(coordinator) -> Non
 
 
 @pytest.mark.asyncio()
-async def test_weather_plan_query_skipped_without_mqtt(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_weather_plan_query_skipped_without_mqtt(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """No Cloud MQTT: weather plan query is a no-op."""
     coordinator._mqtt = None  # ruff: ignore[private-member-access]  # isort: skip
     coordinator.data = {DEVICE_ID: _device_payload()}
@@ -437,7 +437,7 @@ async def test_weather_plan_query_skipped_without_mqtt(coordinator) -> None:  # 
 
 
 @pytest.mark.asyncio()
-async def test_weather_plan_query_runs_when_mqtt_connected(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_weather_plan_query_runs_when_mqtt_connected(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """Connected Cloud MQTT enables the query."""
     mqtt = MagicMock()
     mqtt.is_connected = True
@@ -456,7 +456,7 @@ async def test_weather_plan_query_runs_when_mqtt_connected(coordinator) -> None:
 
 @pytest.mark.asyncio()
 async def test_weather_plan_query_refreshes_minutes_when_periodic_due(
-    coordinator,  # ruff: ignore[missing-type-function-argument]  # isort: skip
+    coordinator,  # ruff: ignore[unannotated-parameter]  # isort: skip
 ) -> None:
     """Existing lead-time fields are refreshed after the periodic interval."""
     mqtt = MagicMock()
@@ -480,7 +480,7 @@ async def test_weather_plan_query_refreshes_minutes_when_periodic_due(
 
 @pytest.mark.asyncio()
 async def test_weather_plan_query_skips_minutes_before_periodic_due(
-    coordinator,  # ruff: ignore[missing-type-function-argument]  # isort: skip
+    coordinator,  # ruff: ignore[unannotated-parameter]  # isort: skip
 ) -> None:
     """Existing lead-time fields remain throttled before the interval expires."""
     mqtt = MagicMock()
@@ -501,7 +501,7 @@ async def test_weather_plan_query_skips_minutes_before_periodic_due(
 
 
 @pytest.mark.asyncio()
-async def test_weather_plan_query_force_true_bypasses_completeness(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_weather_plan_query_force_true_bypasses_completeness(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """force=True ignores existing lead-time fields."""
     mqtt = MagicMock()
     mqtt.is_connected = True
@@ -515,7 +515,7 @@ async def test_weather_plan_query_force_true_bypasses_completeness(coordinator) 
 
 
 @pytest.mark.asyncio()
-async def test_weather_plan_query_respects_throttle(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_weather_plan_query_respects_throttle(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """A recent query for the same device is throttled."""
     import time  # ruff: ignore[import-outside-top-level]  # isort: skip
 
@@ -533,7 +533,7 @@ async def test_weather_plan_query_respects_throttle(coordinator) -> None:  # ruf
 
 
 @pytest.mark.asyncio()
-async def test_weather_plan_query_force_true_bypasses_throttle(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_weather_plan_query_force_true_bypasses_throttle(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """force=True ignores the throttle window."""
     import time  # ruff: ignore[import-outside-top-level]  # isort: skip
 
@@ -556,7 +556,7 @@ async def test_weather_plan_query_force_true_bypasses_throttle(coordinator) -> N
 
 
 @pytest.mark.asyncio()
-async def test_subdevice_query_skipped_when_no_accessories(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_subdevice_query_skipped_when_no_accessories(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """No accessory flags: query is a no-op."""
     coordinator.data = {DEVICE_ID: _device_payload()}
     coordinator.async_query_battery_packs = AsyncMock()
@@ -575,7 +575,7 @@ async def test_subdevice_query_skipped_when_no_accessories(coordinator) -> None:
 
 
 @pytest.mark.asyncio()
-async def test_subdevice_query_battery_packs_when_present(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_subdevice_query_battery_packs_when_present(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """Battery pack accessory triggers pack query."""
     coordinator.data = {DEVICE_ID: _device_payload(has_battery_packs=True)}
     coordinator.async_query_battery_packs = AsyncMock()
@@ -592,7 +592,7 @@ async def test_subdevice_query_battery_packs_when_present(coordinator) -> None: 
 
 
 @pytest.mark.asyncio()
-async def test_subdevice_query_combo_when_breaker_present(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_subdevice_query_combo_when_breaker_present(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """Breaker accessory triggers combo query."""
     coordinator.data = {DEVICE_ID: _device_payload(has_breaker=True)}
     coordinator.async_query_battery_packs = AsyncMock()
@@ -609,7 +609,7 @@ async def test_subdevice_query_combo_when_breaker_present(coordinator) -> None: 
 
 
 @pytest.mark.asyncio()
-async def test_subdevice_query_smart_meter_when_present(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_subdevice_query_smart_meter_when_present(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """Smart meter accessory triggers meter query."""
     coordinator.data = {DEVICE_ID: _device_payload(has_smart_meter=True)}
     coordinator.async_query_battery_packs = AsyncMock()
@@ -626,7 +626,7 @@ async def test_subdevice_query_smart_meter_when_present(coordinator) -> None:  #
 
 
 @pytest.mark.asyncio()
-async def test_subdevice_query_ct_meter_triggers_meter_query(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_subdevice_query_ct_meter_triggers_meter_query(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """CT meter in payload triggers smart meter query."""
     coordinator.data = {DEVICE_ID: _device_payload(has_ct_meter=True)}
     coordinator.async_query_battery_packs = AsyncMock()
@@ -641,7 +641,7 @@ async def test_subdevice_query_ct_meter_triggers_meter_query(coordinator) -> Non
 
 
 @pytest.mark.asyncio()
-async def test_subdevice_query_meter_head_when_present(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_subdevice_query_meter_head_when_present(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """Meter head accessory triggers meter head query."""
     coordinator.data = {DEVICE_ID: _device_payload(has_meter_head=True)}
     coordinator.async_query_battery_packs = AsyncMock()
@@ -658,7 +658,7 @@ async def test_subdevice_query_meter_head_when_present(coordinator) -> None:  # 
 
 
 @pytest.mark.asyncio()
-async def test_subdevice_query_smart_plug_when_present(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_subdevice_query_smart_plug_when_present(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """Smart plug accessory triggers smart plug query."""
     coordinator.data = {DEVICE_ID: _device_payload(has_smart_plug=True)}
     coordinator.async_query_battery_packs = AsyncMock()
@@ -675,7 +675,7 @@ async def test_subdevice_query_smart_plug_when_present(coordinator) -> None:  # 
 
 
 @pytest.mark.asyncio()
-async def test_subdevice_query_force_true_runs_all_for_device(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_subdevice_query_force_true_runs_all_for_device(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """force=True triggers all subdevice query types for the device."""
     coordinator.data = {DEVICE_ID: _device_payload()}
     coordinator.async_query_battery_packs = AsyncMock()
@@ -694,7 +694,7 @@ async def test_subdevice_query_force_true_runs_all_for_device(coordinator) -> No
 
 
 @pytest.mark.asyncio()
-async def test_subdevice_query_respects_throttle(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_subdevice_query_respects_throttle(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """A recent query for the same device is throttled."""
     import time  # ruff: ignore[import-outside-top-level]  # isort: skip
 
@@ -709,7 +709,7 @@ async def test_subdevice_query_respects_throttle(coordinator) -> None:  # ruff: 
 
 
 @pytest.mark.asyncio()
-async def test_subdevice_query_force_true_bypasses_throttle(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_subdevice_query_force_true_bypasses_throttle(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """force=True ignores the throttle window."""
     import time  # ruff: ignore[import-outside-top-level]  # isort: skip
 
@@ -726,7 +726,7 @@ async def test_subdevice_query_force_true_bypasses_throttle(coordinator) -> None
 
 
 @pytest.mark.asyncio()
-async def test_subdevice_query_uses_snapshot_when_provided(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_subdevice_query_uses_snapshot_when_provided(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """A caller-provided snapshot overrides coordinator.data."""
     coordinator.data = {DEVICE_ID: _device_payload(has_battery_packs=True)}
     snapshot = {DEVICE_ID: _device_payload()}
@@ -738,7 +738,7 @@ async def test_subdevice_query_uses_snapshot_when_provided(coordinator) -> None:
 
 
 @pytest.mark.asyncio()
-async def test_subdevice_query_handles_battery_pack_failure(coordinator) -> None:  # ruff: ignore[missing-type-function-argument]  # isort: skip
+async def test_subdevice_query_handles_battery_pack_failure(coordinator) -> None:  # ruff: ignore[unannotated-parameter]  # isort: skip
     """Battery pack error is caught, other queries still run."""
     coordinator.data = {
         DEVICE_ID: _device_payload(has_battery_packs=True, has_breaker=True)

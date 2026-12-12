@@ -20,7 +20,7 @@ def _async_function(name: str) -> ast.AsyncFunctionDef:
     for node in ast.walk(tree):
         if isinstance(node, ast.AsyncFunctionDef) and node.name == name:
             return node
-    raise AssertionError(f"{name} not found")  # ruff: ignore[raise-vanilla-args]
+    raise AssertionError(f"{name} not found")  # ruff: ignore[raise-exception-with-message]
 
 
 def _call_line(function: ast.AsyncFunctionDef, attr: str) -> int:
@@ -44,7 +44,7 @@ def _call_line(function: ast.AsyncFunctionDef, attr: str) -> int:
             return node.lineno
         if isinstance(func, ast.Name) and func.id == attr:
             return node.lineno
-    raise AssertionError(f"{attr} call not found")  # ruff: ignore[raise-vanilla-args]
+    raise AssertionError(f"{attr} call not found")  # ruff: ignore[raise-exception-with-message]
 
 
 def test_unload_platforms_before_coordinator_shutdown() -> None:
