@@ -161,7 +161,7 @@ def test_year_period_sensor_uses_positive_scalar_when_chart_is_zero_placeholder(
         ],
     ],
 )
-def test_ct_period_never_borrows_device_grid_side_when_ct_chart_is_empty(
+def test_ct_period_never_borrows_device_grid_side_when_ct_chart_is_empty(  # ruff: ignore[too-many-parameters, too-many-positional-parameters]
     description_key: str,
     date_type: Literal["day", "week", "month", "year"],
     fallback_stat_key: str,

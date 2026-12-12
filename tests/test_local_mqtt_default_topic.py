@@ -20,7 +20,8 @@ from custom_components.jackery_solarvault.const import (
     DEFAULT_THIRD_PARTY_MQTT_TOPIC_FILTER,
     DOMAIN,
 )
-from tests._ha_fixture_api import MockConfigEntry
+
+from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

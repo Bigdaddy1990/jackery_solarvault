@@ -29,12 +29,12 @@ def _coordinator() -> JackerySolarVaultCoordinator:
 class TestBackfillOpenPeriodState:
     """Test the BackfillStatus state machine for open vs closed periods."""
 
-    def test_backfill_status_enum_has_correct_states(self) -> None:
+    def test_backfill_status_enum_has_correct_states(self) -> None:  # ruff: ignore[unused-self]
         """BackfillStatus must have exactly PENDING, RETRYABLE, IMPORTED."""
         states = set(BackfillStatus)
         assert states == {"pending", "retryable", "imported"}
 
-    def test_two_empty_responses_do_not_make_open_period_terminal(self) -> None:
+    def test_two_empty_responses_do_not_make_open_period_terminal(self) -> None:  # ruff: ignore[unused-self]
         """An open period receiving two empty responses stays RETRYABLE, never IMPORTED."""  # ruff: ignore[line-too-long]
         today = date.today()  # ruff: ignore[call-date-today]
         # Open period (yesterday's day)
@@ -52,7 +52,7 @@ class TestBackfillOpenPeriodState:
         assert status1 != BackfillStatus.IMPORTED
         assert status2 != BackfillStatus.IMPORTED
 
-    def test_current_month_present_in_current_year_reconstruction(self) -> None:
+    def test_current_month_present_in_current_year_reconstruction(self) -> None:  # ruff: ignore[unused-self]
         """Current month must be included when reconstructing current year backfill."""
         today = date(2026, 7, 15)
         year_start = date(2026, 1, 1)
@@ -72,7 +72,7 @@ class TestBackfillOpenPeriodState:
         # This is an integration contract - the state machine must ensure consistency
         # Implementation detail - tested in coordinator_statistics tests
 
-    def test_closed_periods_retry_bounded_times_before_unavailable(self) -> None:
+    def test_closed_periods_retry_bounded_times_before_unavailable(self) -> None:  # ruff: ignore[unused-self]
         """Closed periods retry a bounded number of times before becoming permanently unavailable."""  # ruff: ignore[line-too-long]
         # A closed period that was previously IMPORTED but needs repair
         # should go through RETRYABLE states with bounded retries
@@ -93,7 +93,7 @@ class TestBackfillOpenPeriodState:
         # the repair uses the conservative minimum (lower value) as per project requirement  # ruff: ignore[line-too-long]
         # This is tested in test_coordinator_statistics_repair.py
 
-    def test_legacy_statuses_map_to_state_machine(self) -> None:
+    def test_legacy_statuses_map_to_state_machine(self) -> None:  # ruff: ignore[unused-self]
         """Legacy cache values map deterministically to BackfillStatus."""
         legacy_values = {
             "auth_error",
@@ -114,14 +114,14 @@ class TestBackfillOpenPeriodState:
             status = _normalize_backfill_status(legacy, closed=True)
             assert status == BackfillStatus.RETRYABLE
 
-    def test_backfill_status_serializable(self) -> None:
+    def test_backfill_status_serializable(self) -> None:  # ruff: ignore[unused-self]
         """BackfillStatus values are serializable strings for storage."""
         for status in BackfillStatus:
             assert isinstance(status.value, str)
             # Can round-trip through string
             assert BackfillStatus(status.value) == status
 
-    def test_migrate_legacy_cache_deterministically(self) -> None:
+    def test_migrate_legacy_cache_deterministically(self) -> None:  # ruff: ignore[unused-self]
         """Legacy cache migration is deterministic and backward-compatible."""
         # This tests the migration logic in async_load_statistics_backfill_state
         # which calls _normalize_backfill_status on each stored value

@@ -24,7 +24,8 @@ from custom_components.jackery_solarvault.coordinator import (
     normalize_jackery_ct_energy_units,
 )
 from custom_components.jackery_solarvault.sensor import LOCAL_DAILY_METRIC_BY_SENSOR_KEY
-from tests._ha_fixture_api import MockConfigEntry
+
+from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

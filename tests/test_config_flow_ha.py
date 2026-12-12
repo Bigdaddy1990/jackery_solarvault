@@ -23,7 +23,8 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.mqtt import MqttServiceInfo
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
-from tests._ha_fixture_api import MockConfigEntry
+
+from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

@@ -31,7 +31,10 @@ from homeassistant.components.recorder.util import session_scope
 from homeassistant.const import UnitOfEnergy
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util.unit_conversion import EnergyConverter
-from tests._ha_fixture_api import async_wait_recording_done
+
+from ._ha_fixture_api import (
+    async_wait_recording_done,
+)
 
 if TYPE_CHECKING:
     from homeassistant.components.recorder import Recorder

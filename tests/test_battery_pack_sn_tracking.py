@@ -31,7 +31,8 @@ from custom_components.jackery_solarvault.sensor import (
 )
 from custom_components.jackery_solarvault.util import stable_subdevice_key
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from tests._ha_fixture_api import MockConfigEntry
+
+from ._ha_fixture_api import MockConfigEntry
 
 _async_migrate_battery_pack_identities = (
     _init_module._async_migrate_battery_pack_identities  # ruff: ignore[private-member-access]
@@ -948,8 +949,10 @@ def test_registered_pack_numbers_survive_incomplete_reload(
         )
         assert isinstance(sensor, JackeryBatteryPackSensor)
         assert sensor._value_from_pack(sensor._pack) == pytest.approx(counter / 100)  # ruff: ignore[private-member-access]
-        assert sensor.device_info["serial_number"] == serial
-        device_name = sensor.device_info["name"]
+        info = sensor.device_info
+        values = info if isinstance(info, dict) else info.as_dict()
+        assert values["serial_number"] == serial
+        device_name = values["name"]
         assert device_name is not None
         assert device_name.endswith(f" {index}")
 

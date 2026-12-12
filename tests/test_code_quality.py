@@ -328,7 +328,7 @@ def test_mqtt_wire_message_literals_are_centralized() -> None:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and node.value in forbidden:
-                raise AssertionError(
+                raise AssertionError(  # ruff: ignore[raise-exception-with-message]
                     f"{path}:{node.lineno} uses raw MQTT messageType {node.value!r}; "
                     "use const.py instead"
                 )
@@ -347,7 +347,7 @@ def test_period_reset_descriptions_use_date_type_constants() -> None:
                 if isinstance(keyword.value, ast.Constant) and isinstance(
                     keyword.value.value, str
                 ):
-                    raise AssertionError(  # ruff: ignore[type-check-without-type-error]
+                    raise AssertionError(  # ruff: ignore[type-check-without-type-error]  # ruff: ignore[raise-exception-with-message]
                         f"{path}:{keyword.value.lineno} uses raw reset_period "
                         f"{keyword.value.value!r}; use DATE_TYPE_* constants"
                     )
@@ -396,7 +396,7 @@ def test_ct_wire_keys_are_centralized() -> None:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and node.value in forbidden:
-                raise AssertionError(
+                raise AssertionError(  # ruff: ignore[raise-exception-with-message]
                     f"{path}:{node.lineno} uses raw CT wire key {node.value!r}; "
                     "use const.py instead"
                 )
@@ -411,7 +411,7 @@ def test_mqtt_credential_keys_are_centralized() -> None:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and node.value in forbidden:
-                raise AssertionError(
+                raise AssertionError(  # ruff: ignore[raise-exception-with-message]
                     f"{path}:{node.lineno} uses raw MQTT credential key {node.value!r}; "  # ruff: ignore[line-too-long]
                     "use const.py instead"
                 )
@@ -426,7 +426,7 @@ def test_mqtt_topic_literals_are_centralized() -> None:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and node.value in forbidden:
-                raise AssertionError(
+                raise AssertionError(  # ruff: ignore[raise-exception-with-message]
                     f"{path}:{node.lineno} uses raw MQTT topic prefix {node.value!r}; "
                     "use MQTT_TOPIC_PREFIX from const.py instead"
                 )
@@ -446,7 +446,7 @@ def test_app_period_stat_keys_are_centralized() -> None:
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Constant) and node.value in forbidden:
-                raise AssertionError(
+                raise AssertionError(  # ruff: ignore[raise-exception-with-message]
                     f"{path}:{node.lineno} uses raw app stat key {node.value!r}; "
                     "use APP_STAT_* constants from const.py instead"
                 )
@@ -484,7 +484,7 @@ def _const_string_values(name: str) -> tuple[str, ...]:
             iterable = node.args[0]
             assert isinstance(iterable, ast.Tuple | ast.List | ast.Set)
             return tuple(eval_node(item) for item in iterable.elts)
-        raise AssertionError(
+        raise AssertionError(  # ruff: ignore[raise-exception-with-message]
             f"Unsupported const expression in {name}: {ast.dump(node)}"
         )
 
@@ -507,7 +507,7 @@ def test_app_specific_subdevice_markers_are_centralized() -> None:
                 continue
             line = source.splitlines()[node.lineno - 1]
             if any(context in line for context in forbidden_contexts):
-                raise AssertionError(
+                raise AssertionError(  # ruff: ignore[raise-exception-with-message]
                     f"{path}:{node.lineno} uses raw subdevice marker {node.value!r}; "
                     "use SUBDEVICE_TYPE_* constants"
                 )
@@ -529,7 +529,7 @@ def _class_constant_int(tree: ast.Module, class_name: str, attr_name: str) -> in
                 stmt.value.value, int
             ):
                 return stmt.value.value
-    raise AssertionError(f"Missing {class_name}.{attr_name} integer constant")
+    raise AssertionError(f"Missing {class_name}.{attr_name} integer constant")  # ruff: ignore[raise-exception-with-message]
 
 
 def test_config_entries_do_not_use_internal_version_ladder() -> None:
@@ -1144,7 +1144,7 @@ def test_runtime_code_has_no_unreachable_statements_after_terminal_nodes() -> No
         terminal_node: ast.stmt | None = None
         for stmt in body:
             if terminal_node is not None:
-                raise AssertionError(
+                raise AssertionError(  # ruff: ignore[raise-exception-with-message]
                     f"{path}:{stmt.lineno} unreachable statement after "
                     f"line {terminal_node.lineno}"
                 )
@@ -1857,7 +1857,7 @@ def test_no_direct_blocking_file_io_inside_async_functions() -> None:
                 elif isinstance(call.func, ast.Attribute):
                     name = call.func.attr
                 if name in forbidden:
-                    raise AssertionError(
+                    raise AssertionError(  # ruff: ignore[raise-exception-with-message]
                         f"{path}:{call.lineno} does blocking file IO in async function {node.name}()"  # ruff: ignore[line-too-long]
                     )
 

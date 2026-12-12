@@ -23,7 +23,8 @@ from custom_components.jackery_solarvault.sensor import (
     JackeryBatteryPackSensor,
 )
 from custom_components.jackery_solarvault.util import stable_subdevice_key
-from tests._ha_fixture_api import MockConfigEntry
+
+from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator

@@ -58,7 +58,8 @@ from custom_components.jackery_solarvault.const import (
     PAYLOAD_PROPERTIES,
 )
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
-from tests._ha_fixture_api import MockConfigEntry
+
+from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from custom_components.jackery_solarvault.coordinator import (

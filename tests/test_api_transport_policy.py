@@ -20,7 +20,7 @@ class _Chunks:
     def __init__(self, *chunks: bytes) -> None:
         self._chunks = chunks
 
-    async def iter_chunked(self, _size: int):
+    async def iter_chunked(self, _size: int):  # ruff: ignore[missing-return-annotation-for-private-function]
         for chunk in self._chunks:
             await asyncio.sleep(0)
             yield chunk

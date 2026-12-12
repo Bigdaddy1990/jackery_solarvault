@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 class TestJackeryQueryButton:
     """Test JackeryQueryButton class."""
 
-    def _create_coordinator(self, data=None) -> MagicMock:
+    def _create_coordinator(self, data=None) -> MagicMock:  # ruff: ignore[unused-self]  # ruff: ignore[unannotated-parameter]
         """Create a mock coordinator."""
         coordinator = MagicMock()
         coordinator.data = data or {}
@@ -35,7 +35,7 @@ class TestJackeryQueryButton:
         coordinator.async_refresh_documented_http_read = AsyncMock(return_value=True)
         return coordinator
 
-    def _create_query_description(
+    def _create_query_description(  # ruff: ignore[unused-self]
         self, key: str = "refresh_system_info"
     ) -> JackeryButtonDescription:
         """Create a query button description for testing."""
@@ -77,7 +77,7 @@ class TestJackeryQueryButton:
 class TestJackeryRebootButton:
     """Test JackeryRebootButton class."""
 
-    def _create_coordinator(self, data=None) -> MagicMock:
+    def _create_coordinator(self, data=None) -> MagicMock:  # ruff: ignore[unused-self]  # ruff: ignore[unannotated-parameter]
         """Create a mock coordinator."""
         coordinator = MagicMock()
         coordinator.data = data or {}
@@ -107,7 +107,7 @@ class TestJackeryRebootButton:
 class TestJackeryRefreshWeatherPlanButton:
     """Test JackeryRefreshWeatherPlanButton class."""
 
-    def _create_coordinator(self, data=None) -> MagicMock:
+    def _create_coordinator(self, data=None) -> MagicMock:  # ruff: ignore[unused-self]  # ruff: ignore[unannotated-parameter]
         """Create a mock coordinator."""
         coordinator = MagicMock()
         coordinator.data = data or {"test_device": {}}
@@ -142,7 +142,7 @@ class TestJackeryRefreshWeatherPlanButton:
 class TestJackeryReadScheduleButton:
     """Test JackeryReadScheduleButton class."""
 
-    def _create_coordinator(self, data=None) -> MagicMock:
+    def _create_coordinator(self, data=None) -> MagicMock:  # ruff: ignore[unused-self]  # ruff: ignore[unannotated-parameter]
         """Create a mock coordinator."""
         coordinator = MagicMock()
         coordinator.data = data or {}
@@ -195,7 +195,7 @@ class TestJackeryReadScheduleButton:
 class TestJackeryDeleteStormAlertButton:
     """Test JackeryDeleteStormAlertButton class."""
 
-    def _create_coordinator(self, data=None) -> MagicMock:
+    def _create_coordinator(self, data=None) -> MagicMock:  # ruff: ignore[unused-self]  # ruff: ignore[unannotated-parameter]
         """Create a mock coordinator."""
         coordinator = MagicMock()
         coordinator.data = data or {}
@@ -249,7 +249,7 @@ class TestJackeryDeleteStormAlertButton:
 class TestAsyncSetupEntry:
     """Test async_setup_entry function."""
 
-    def test_async_setup_entry(self) -> None:
+    def test_async_setup_entry(self) -> None:  # ruff: ignore[unused-self]
         """Test async_setup_entry function signature and structure."""
         # This test validates the function signature and basic structure
         # Full integration test is complex due to signature caching logic

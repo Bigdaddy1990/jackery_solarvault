@@ -333,7 +333,7 @@ class JackeryNumber(JackeryEntity, NumberEntity):
                 "setter_failed",
                 error=str(err),
             )
-        except Exception as err:
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             self._raise_action_error(
                 "setter_failed",
                 error=str(err),

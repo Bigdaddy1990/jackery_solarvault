@@ -25,7 +25,8 @@ from custom_components.jackery_solarvault.coordinator import (
     JackerySolarVaultCoordinator,
 )
 from homeassistant.helpers import entity_registry as er
-from tests._ha_fixture_api import MockConfigEntry
+
+from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

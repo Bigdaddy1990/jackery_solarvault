@@ -25,7 +25,8 @@ from custom_components.jackery_solarvault.descriptions.sensor import SENSOR_DESC
 from custom_components.jackery_solarvault.sensor import async_setup_entry
 from homeassistant.components.sensor import SensorStateClass
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from tests._ha_fixture_api import MockConfigEntry
+
+from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

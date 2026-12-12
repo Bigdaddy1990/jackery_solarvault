@@ -24,8 +24,9 @@ from custom_components.jackery_solarvault.const import (
 )
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.util import dt as dt_util
-from tests._ha_fixture_api import async_fire_time_changed
 from tests._update_cycle_fixture import (  # ruff: ignore[banned-api]
+
+from ._ha_fixture_api import async_fire_time_changed
     DEVICE_ID,
     DEVICE_SN,
     make_update_cycle_api,

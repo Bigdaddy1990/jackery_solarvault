@@ -44,7 +44,7 @@ dependencies = [
     "pip>=26.2.1",
     "pre-commit>=4.6.1",
     "pyrefly>=1.3.0.dev4",
-    "ruff>=0.17.0",
+    "ruff==0.17.7",
     "mypy>=2.3.0",
     "uv>=0.5.1",
 ]

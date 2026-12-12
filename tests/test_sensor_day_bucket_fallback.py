@@ -36,7 +36,8 @@ from custom_components.jackery_solarvault.const import (
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
-from tests._ha_fixture_api import MockConfigEntry
+
+from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator

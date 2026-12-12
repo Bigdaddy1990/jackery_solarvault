@@ -150,7 +150,7 @@ def test_app_period_range_rejects_unknown_date_types() -> None:
     except ValueError as err:
         assert "Unsupported Jackery app period dateType" in str(err)  # ruff: ignore[pytest-assert-in-except]
     else:
-        raise AssertionError("unknown Jackery app dateType was silently accepted")
+        raise AssertionError("unknown Jackery app dateType was silently accepted")  # ruff: ignore[raise-exception-with-message]
 
 
 def test_app_period_date_bounds_fills_only_missing_sides() -> None:
@@ -190,7 +190,7 @@ def test_app_period_date_bounds_rejects_bad_manual_bounds() -> None:
         except ValueError as err:
             assert "Jackery app period" in str(err)  # ruff: ignore[pytest-assert-in-except]
         else:
-            raise AssertionError(f"invalid app period bounds were accepted: {kwargs!r}")
+            raise AssertionError(f"invalid app period bounds were accepted: {kwargs!r}")  # ruff: ignore[raise-exception-with-message]
 
 
 def test_app_period_date_bounds_strips_manual_date_strings() -> None:
@@ -239,7 +239,7 @@ def test_parse_utc_datetime_rejects_invalid_values() -> None:
     except ValueError as err:
         assert "invalid UTC timestamp" in str(err)  # ruff: ignore[pytest-assert-in-except]
     else:
-        raise AssertionError("expected ValueError")
+        raise AssertionError("expected ValueError")  # ruff: ignore[raise-exception-with-message]
 
 
 def test_parse_utc_datetime_rejects_non_finite_and_overflow_values() -> None:
@@ -250,7 +250,7 @@ def test_parse_utc_datetime_rejects_non_finite_and_overflow_values() -> None:
         except ValueError as err:
             assert "invalid UTC timestamp" in str(err)  # ruff: ignore[pytest-assert-in-except]
         else:
-            raise AssertionError(f"invalid timestamp was accepted: {value!r}")
+            raise AssertionError(f"invalid timestamp was accepted: {value!r}")  # ruff: ignore[raise-exception-with-message]
 
 
 def test_app_month_request_kwargs_builds_explicit_calendar_month() -> None:

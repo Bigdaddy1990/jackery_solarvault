@@ -13,7 +13,8 @@ from custom_components.jackery_solarvault import (
 from custom_components.jackery_solarvault.const import DOMAIN
 from homeassistant.helpers import area_registry as ar, entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
-from tests._ha_fixture_api import MockConfigEntry
+
+from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

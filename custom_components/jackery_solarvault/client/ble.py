@@ -378,7 +378,7 @@ class BleFrameObservation:
 
 
 # The independent wire fields remain public keyword arguments for compatibility.
-def build_binary_frame(
+def build_binary_frame(  # ruff: ignore[too-many-parameters]
     *,
     cmd: int,
     body: bytes,

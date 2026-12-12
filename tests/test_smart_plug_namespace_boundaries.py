@@ -28,7 +28,8 @@ from custom_components.jackery_solarvault.coordinator import (
     smart_plug_payloads,
 )
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from tests._ha_fixture_api import MockConfigEntry
+
+from ._ha_fixture_api import MockConfigEntry
 
 _PARENT = "parent-1"
 _IDENTITY = "SERIAL-A"

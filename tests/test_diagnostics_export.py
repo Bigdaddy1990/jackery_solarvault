@@ -49,7 +49,7 @@ def _assert_secret_values_absent(
         assert secret not in rendered
 
 
-def _diagnostics_rig(  # test builder wires every accessor the export touches
+def _diagnostics_rig(  # test builder wires every accessor the export touches  # ruff: ignore[too-many-parameters]
     *,
     options: dict[str, Any] | None = None,
     data: dict[str, Any] | None = None,

@@ -39,7 +39,7 @@ class _Registry:
     def async_get(self, device_id: str, **_kwargs: object) -> _Device | None:
         return self._devices.get(device_id)
 
-    def async_get_or_create(self, **kwargs) -> Mock:
+    def async_get_or_create(self, **kwargs) -> Mock:  # ruff: ignore[unused-self]  # ruff: ignore[unannotated-kwargs]
         return Mock()
 
 
@@ -75,7 +75,7 @@ class TestServices:
     """Test services module handler functions directly."""
 
     @pytest.mark.asyncio()
-    async def test_service_unbind_accessories(
+    async def test_service_unbind_accessories(  # ruff: ignore[unused-self]
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:  # noqa: E501, PLR6301, RUF100, RUF105
         """Test _async_handle_unbind_accessories handler."""
@@ -107,7 +107,7 @@ class TestServices:
         assert result == {"result": {"success": True}}
 
     @pytest.mark.asyncio()
-    async def test_service_unbind_accessories_no_coordinator(
+    async def test_service_unbind_accessories_no_coordinator(  # ruff: ignore[unused-self]
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:  # noqa: E501, PLR6301, RUF100, RUF105
         """Test _async_handle_unbind_accessories when no coordinator found."""
@@ -137,7 +137,7 @@ class TestServices:
         assert exc.value.translation_key == "unbind_accessories_failed"
 
     @pytest.mark.asyncio()
-    async def test_service_unbind_accessories_auth_error(
+    async def test_service_unbind_accessories_auth_error(  # ruff: ignore[unused-self]
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:  # noqa: E501, PLR6301, RUF100, RUF105
         """Test _async_handle_unbind_accessories with auth error."""
@@ -170,7 +170,7 @@ class TestServices:
             await _async_handle_unbind_accessories(hass, call)
 
     @pytest.mark.asyncio()
-    async def test_service_set_ac_nickname(
+    async def test_service_set_ac_nickname(  # ruff: ignore[unused-self]
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:  # noqa: E501, PLR6301, RUF100, RUF105
         """Test _async_handle_set_ac_nickname handler."""
@@ -204,7 +204,7 @@ class TestServices:
         )  # noqa: E501, RUF100, RUF105
 
     @pytest.mark.asyncio()
-    async def test_service_set_ac_nickname_no_coordinator(
+    async def test_service_set_ac_nickname_no_coordinator(  # ruff: ignore[unused-self]
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:  # noqa: E501, PLR6301, RUF100, RUF105
         """Test _async_handle_set_ac_nickname when no coordinator found."""
@@ -235,7 +235,7 @@ class TestServices:
         assert exc.value.translation_key == "set_ac_nickname_failed"
 
     @pytest.mark.asyncio()
-    async def test_service_set_ac_nickname_auth_error(
+    async def test_service_set_ac_nickname_auth_error(  # ruff: ignore[unused-self]
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:  # noqa: E501, PLR6301, RUF100, RUF105
         """Test _async_handle_set_ac_nickname with auth error."""
@@ -271,7 +271,7 @@ class TestServices:
             await _async_handle_set_ac_nickname(hass, call)
 
     @pytest.mark.asyncio()
-    async def test_service_report_device_timezone(
+    async def test_service_report_device_timezone(  # ruff: ignore[unused-self]
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:  # noqa: E501, PLR6301, RUF100, RUF105
         """Test _async_handle_report_device_timezone handler."""
@@ -305,7 +305,7 @@ class TestServices:
         )  # noqa: E501, RUF100, RUF105
 
     @pytest.mark.asyncio()
-    async def test_service_report_device_timezone_no_coordinator(
+    async def test_service_report_device_timezone_no_coordinator(  # ruff: ignore[unused-self]
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:  # noqa: E501, PLR6301, RUF100, RUF105
         """Test _async_handle_report_device_timezone when no coordinator found."""
@@ -336,7 +336,7 @@ class TestServices:
         assert exc.value.translation_key == "report_device_timezone_failed"
 
     @pytest.mark.asyncio()
-    async def test_service_report_device_timezone_auth_error(
+    async def test_service_report_device_timezone_auth_error(  # ruff: ignore[unused-self]
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:  # noqa: E501, PLR6301, RUF100, RUF105
         """Test _async_handle_report_device_timezone with auth error."""

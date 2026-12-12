@@ -147,7 +147,7 @@ async def test_cloud_mqtt_callback_error_is_visible_and_fifo_continues(
         sequence = int(data["body"]["seq"])
         invoked.append(sequence)
         if sequence == 2:  # ruff: ignore[magic-value-comparison]
-            raise RuntimeError("broken frame handler")
+            raise RuntimeError("broken frame handler")  # ruff: ignore[raise-exception-with-message]
 
     client = JackeryMqttPushClient(hass, message_callback=_callback)
     with caplog.at_level(

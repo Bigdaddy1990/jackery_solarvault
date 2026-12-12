@@ -138,7 +138,7 @@ async def test_oversized_payload_dropped_and_retained_payload_reaches_sink(
     )
     retained = MagicMock(retain=True, topic="jackery/retained", payload=b"{}")
 
-    async def messages():
+    async def messages():  # ruff: ignore[missing-return-annotation-for-private-function]
         await asyncio.sleep(0)
         yield retained
 

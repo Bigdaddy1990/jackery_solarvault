@@ -17,7 +17,8 @@ from custom_components.jackery_solarvault.descriptions.sensor import (
     JackeryStatSensorDescription,
 )
 from custom_components.jackery_solarvault.entity import JackeryEntity
-from tests._ha_fixture_api import MockConfigEntry
+
+from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

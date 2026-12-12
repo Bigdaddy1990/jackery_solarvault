@@ -18,7 +18,8 @@ from custom_components.jackery_solarvault.const import (
     CONF_THIRD_PARTY_MQTT_PORT,
     DOMAIN,
 )
-from tests._ha_fixture_api import MockConfigEntry
+
+from ._ha_fixture_api import MockConfigEntry
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -115,7 +116,7 @@ async def test_entry_wires_the_configured_direct_broker(hass: HomeAssistant) -> 
 
 async def test_direct_client_subscribes_and_publishes(
     hass: HomeAssistant,
-    monkeypatch,
+    monkeypatch,  # ruff: ignore[unannotated-parameter]
 ) -> None:
     """The direct session owns subscriptions and action publication."""
     _FakeMqttClient.instances.clear()
@@ -148,7 +149,7 @@ async def test_direct_client_subscribes_and_publishes(
 
 async def test_periodic_snapshot_requests_keep_counters_live(
     hass: HomeAssistant,
-    monkeypatch,
+    monkeypatch,  # ruff: ignore[unannotated-parameter]
 ) -> None:
     """A connected broker requests fresh counter snapshots repeatedly."""
     _FakeMqttClient.instances.clear()
