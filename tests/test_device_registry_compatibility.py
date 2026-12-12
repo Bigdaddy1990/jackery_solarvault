@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from tests._ha_fixture_api import MockConfigEntry
 
 from custom_components.jackery_solarvault.client.mqtt_discovery import (
     JackeryMqttSensorPublisher,

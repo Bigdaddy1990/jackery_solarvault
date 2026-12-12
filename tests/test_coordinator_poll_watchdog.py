@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import (
+from tests._ha_fixture_api import (
     MockConfigEntry,
     async_fire_time_changed,
 )

@@ -4,7 +4,7 @@ import asyncio
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from tests._ha_fixture_api import MockConfigEntry
 
 from custom_components import jackery_solarvault as integration
 from custom_components.jackery_solarvault.const import DOMAIN

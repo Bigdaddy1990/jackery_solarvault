@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from tests._ha_fixture_api import MockConfigEntry
 
 from custom_components.jackery_solarvault import (
     _async_clean_legacy_entities,  # ruff: ignore[import-private-name]

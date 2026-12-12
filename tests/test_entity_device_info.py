@@ -9,7 +9,7 @@ model/name always wins when present — only the fallback changes.
 from types import SimpleNamespace
 from typing import Any, cast
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from tests._ha_fixture_api import MockConfigEntry
 
 from custom_components.jackery_solarvault.binary_sensor import (
     JackerySubdeviceAlarmBinarySensor,

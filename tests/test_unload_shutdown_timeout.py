@@ -15,7 +15,7 @@ import time
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from tests._ha_fixture_api import MockConfigEntry
 
 from custom_components import jackery_solarvault as integration
 from custom_components.jackery_solarvault import async_unload_entry
@@ -27,7 +27,7 @@ from custom_components.jackery_solarvault.coordinator import (
 _MODULE = "custom_components.jackery_solarvault"
 
 
-def _assert_ha_background_task(hass, task: asyncio.Task[object]) -> None:  # ruff: ignore[missing-type-function-argument]
+def _assert_ha_background_task(hass, task: asyncio.Task[object]) -> None:  # ruff: ignore[unannotated-parameter]
     """Assert Home Assistant will not wait for ``task`` at its idle barrier."""
     assert task in hass._background_tasks  # ruff: ignore[private-member-access]
     assert task not in hass._tasks  # ruff: ignore[private-member-access]
@@ -60,7 +60,7 @@ async def test_unload_bounds_a_hung_shutdown() -> None:
 
 @pytest.mark.asyncio()
 async def test_bounded_shutdown_owns_cancellation_resistant_task(
-    hass,  # ruff: ignore[missing-type-function-argument]
+    hass,  # ruff: ignore[unannotated-parameter]
 ) -> None:
     """A shutdown that consumes cancellation cannot hold its caller hostage."""
     coordinator = MagicMock(spec=JackerySolarVaultCoordinator)
@@ -104,7 +104,7 @@ async def test_bounded_shutdown_owns_cancellation_resistant_task(
 
 @pytest.mark.asyncio()
 async def test_bounded_shutdown_reaper_releases_fence_after_real_completion(
-    hass,  # ruff: ignore[missing-type-function-argument]
+    hass,  # ruff: ignore[unannotated-parameter]
 ) -> None:
     """The owned shutdown is reaped after unload without requiring another setup."""
     coordinator = MagicMock(spec=JackerySolarVaultCoordinator)
@@ -147,7 +147,7 @@ async def test_bounded_shutdown_reaper_releases_fence_after_real_completion(
 
 @pytest.mark.asyncio()
 async def test_failed_shutdown_is_retried_until_the_fence_can_be_released(
-    hass,  # ruff: ignore[missing-type-function-argument]
+    hass,  # ruff: ignore[unannotated-parameter]
 ) -> None:
     """An immediate shutdown exception must not leave cleanup for the next setup."""
     coordinator = MagicMock(spec=JackerySolarVaultCoordinator)
@@ -159,7 +159,7 @@ async def test_failed_shutdown_is_retried_until_the_fence_can_be_released(
         await asyncio.sleep(0)
         attempts += 1
         if attempts == 1:
-            raise RuntimeError("first shutdown failed")  # ruff: ignore[raise-vanilla-args]
+            raise RuntimeError("first shutdown failed")  # ruff: ignore[raise-exception-with-message]
 
     coordinator.async_shutdown = AsyncMock(side_effect=_fail_once)
     entry = MagicMock()
@@ -191,7 +191,7 @@ async def test_failed_shutdown_is_retried_until_the_fence_can_be_released(
 
 @pytest.mark.asyncio()
 async def test_timed_out_shutdown_retries_after_late_and_immediate_failures(
-    hass,  # ruff: ignore[missing-type-function-argument]
+    hass,  # ruff: ignore[unannotated-parameter]
 ) -> None:
     """A timed-out attempt remains single-flight and retries after it later fails."""
     coordinator = MagicMock(spec=JackerySolarVaultCoordinator)
@@ -206,9 +206,9 @@ async def test_timed_out_shutdown_retries_after_late_and_immediate_failures(
         if attempts == 1:
             first_started.set()
             await release_first.wait()
-            raise RuntimeError("late first failure")  # ruff: ignore[raise-vanilla-args]
+            raise RuntimeError("late first failure")  # ruff: ignore[raise-exception-with-message]
         if attempts == 2:  # ruff: ignore[magic-value-comparison]
-            raise RuntimeError("immediate retry failure")  # ruff: ignore[raise-vanilla-args]
+            raise RuntimeError("immediate retry failure")  # ruff: ignore[raise-exception-with-message]
 
     coordinator.async_shutdown = AsyncMock(side_effect=_fail_twice)
     entry = MagicMock()
@@ -244,7 +244,7 @@ async def test_timed_out_shutdown_retries_after_late_and_immediate_failures(
 
 
 @pytest.mark.asyncio()
-async def test_layer5_children_do_not_block_home_assistant_idle_barrier(hass) -> None:  # ruff: ignore[missing-type-function-argument]
+async def test_layer5_children_do_not_block_home_assistant_idle_barrier(hass) -> None:  # ruff: ignore[unannotated-parameter]
     """Independent live transports must remain HA background work while starting."""
     entry = MockConfigEntry(domain=DOMAIN, data={}, entry_id="layer5-background")
     entry.add_to_hass(hass)
@@ -294,7 +294,7 @@ async def test_layer5_children_do_not_block_home_assistant_idle_barrier(hass) ->
 
 
 @pytest.mark.asyncio()
-async def test_local_mqtt_stop_does_not_block_home_assistant_idle_barrier(hass) -> None:  # ruff: ignore[missing-type-function-argument]
+async def test_local_mqtt_stop_does_not_block_home_assistant_idle_barrier(hass) -> None:  # ruff: ignore[unannotated-parameter]
     """A cancellation-resistant unsubscribe remains owned but never blocks startup."""
     entry = MockConfigEntry(domain=DOMAIN, data={}, entry_id="mqtt-stop-background")
     entry.add_to_hass(hass)
@@ -336,7 +336,7 @@ async def test_local_mqtt_stop_does_not_block_home_assistant_idle_barrier(hass) 
 
 @pytest.mark.asyncio()
 async def test_supplemental_cleanup_child_is_background_and_errors_are_visible(
-    hass,  # ruff: ignore[missing-type-function-argument]
+    hass,  # ruff: ignore[unannotated-parameter]
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Cleanup children neither block HA nor hide a failed cleanup operation."""
@@ -384,7 +384,7 @@ async def test_supplemental_cleanup_child_is_background_and_errors_are_visible(
 
     async def _fail() -> None:
         await asyncio.sleep(0)
-        raise RuntimeError("visible cleanup failure")  # ruff: ignore[raise-vanilla-args]
+        raise RuntimeError("visible cleanup failure")  # ruff: ignore[raise-exception-with-message]
 
     caplog.set_level(logging.WARNING)
     assert not await integration._async_run_supplemental_cleanup_call(  # ruff: ignore[private-member-access]
@@ -399,7 +399,7 @@ async def test_supplemental_cleanup_child_is_background_and_errors_are_visible(
 
 @pytest.mark.asyncio()
 async def test_late_supplemental_cleanup_failure_is_logged_before_retry(
-    hass,  # ruff: ignore[missing-type-function-argument]
+    hass,  # ruff: ignore[unannotated-parameter]
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """A timed-out child stays single-flight and reports its eventual failure."""
@@ -416,7 +416,7 @@ async def test_late_supplemental_cleanup_failure_is_logged_before_retry(
                 await release.wait()
             except asyncio.CancelledError:
                 continue
-        raise RuntimeError("late cleanup failure")  # ruff: ignore[raise-vanilla-args]
+        raise RuntimeError("late cleanup failure")  # ruff: ignore[raise-exception-with-message]
 
     coordinator = MagicMock(spec=JackerySolarVaultCoordinator)
     coordinator.async_stop_supplemental_transports = AsyncMock(return_value=None)
@@ -457,7 +457,7 @@ async def test_late_supplemental_cleanup_failure_is_logged_before_retry(
 
 
 @pytest.mark.asyncio()
-async def test_completed_supplemental_task_handles_are_reaped(hass) -> None:  # ruff: ignore[missing-type-function-argument]
+async def test_completed_supplemental_task_handles_are_reaped(hass) -> None:  # ruff: ignore[unannotated-parameter]
     """A completed retained task must not keep the five-second reaper alive."""
     coordinator = JackerySolarVaultCoordinator.__new__(
         JackerySolarVaultCoordinator,
@@ -483,7 +483,7 @@ async def test_completed_supplemental_task_handles_are_reaped(hass) -> None:  # 
 
 
 @pytest.mark.asyncio()
-async def test_parallel_local_mqtt_reconcile_starts_only_one_subscriber(hass) -> None:  # ruff: ignore[missing-type-function-argument]
+async def test_parallel_local_mqtt_reconcile_starts_only_one_subscriber(hass) -> None:  # ruff: ignore[unannotated-parameter]
     """Initial Layer 5 and an options reconcile share one subscriber start."""
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -505,7 +505,7 @@ async def test_parallel_local_mqtt_reconcile_starts_only_one_subscriber(hass) ->
     release = asyncio.Event()
     starts = 0
 
-    async def _blocking_start(_client) -> None:  # ruff: ignore[missing-type-function-argument]
+    async def _blocking_start(_client) -> None:  # ruff: ignore[unannotated-parameter]
         nonlocal starts
         starts += 1
         _client._subscription_active = True  # ruff: ignore[private-member-access]
@@ -514,7 +514,7 @@ async def test_parallel_local_mqtt_reconcile_starts_only_one_subscriber(hass) ->
         first_started.set()
         await release.wait()
 
-    async def _fast_stop(_client) -> None:  # ruff: ignore[missing-type-function-argument]
+    async def _fast_stop(_client) -> None:  # ruff: ignore[unannotated-parameter]
         await asyncio.sleep(0)
 
     with (

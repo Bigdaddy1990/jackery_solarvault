@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from tests._ha_fixture_api import MockConfigEntry
 
 from custom_components.jackery_solarvault.client.api import JackeryApi
 from custom_components.jackery_solarvault.config_flow import (
@@ -84,7 +84,7 @@ def _fake_hass() -> SimpleNamespace:
 class TestEntryDataFromApiLogin:
     """Lines 212-250."""
 
-    def test_valid_login_returns_dict(self) -> None:  # ruff: ignore[undocumented-public-method, no-self-use]
+    def test_valid_login_returns_dict(self) -> None:  # ruff: ignore[undocumented-public-method, unused-self]
         api = MagicMock(spec=JackeryApi)
         api.region_code = "EU"
         api.mqtt_session_snapshot.return_value = {"broker": "emqx.jackeryapp.com"}
@@ -95,7 +95,7 @@ class TestEntryDataFromApiLogin:
         assert result["region_code"] == "EU"
         assert result[ENTRY_BOOTSTRAP_MQTT_SESSION] == {"broker": "emqx.jackeryapp.com"}
 
-    def test_valid_login_falls_back_to_existing_entry(self) -> None:  # ruff: ignore[undocumented-public-method, no-self-use]
+    def test_valid_login_falls_back_to_existing_entry(self) -> None:  # ruff: ignore[undocumented-public-method, unused-self]
         api = MagicMock(spec=JackeryApi)
         api.region_code = None
         api.mqtt_session_snapshot.return_value = None
@@ -103,7 +103,7 @@ class TestEntryDataFromApiLogin:
         result = _entry_data_from_api_login("user@example.com", "pass", api, existing)
         assert result["region_code"] == "US"
 
-    def test_empty_username_still_returns_dict(self) -> None:  # ruff: ignore[undocumented-public-method, no-self-use]
+    def test_empty_username_still_returns_dict(self) -> None:  # ruff: ignore[undocumented-public-method, unused-self]
         api = MagicMock(spec=JackeryApi)
         api.region_code = None
         api.mqtt_session_snapshot.return_value = None
@@ -111,7 +111,7 @@ class TestEntryDataFromApiLogin:
         assert result is not None
         assert result["username"] == ""  # ruff: ignore[compare-to-empty-string]
 
-    def test_empty_password_still_returns_dict(self) -> None:  # ruff: ignore[undocumented-public-method, no-self-use]
+    def test_empty_password_still_returns_dict(self) -> None:  # ruff: ignore[undocumented-public-method, unused-self]
         api = MagicMock(spec=JackeryApi)
         api.region_code = None
         api.mqtt_session_snapshot.return_value = None
@@ -119,7 +119,7 @@ class TestEntryDataFromApiLogin:
         assert result is not None
         assert result["password"] == ""  # ruff: ignore[compare-to-empty-string]
 
-    def test_unicode_credentials_work(self) -> None:  # ruff: ignore[undocumented-public-method, no-self-use]
+    def test_unicode_credentials_work(self) -> None:  # ruff: ignore[undocumented-public-method, unused-self]
         api = MagicMock(spec=JackeryApi)
         api.region_code = None
         api.mqtt_session_snapshot.return_value = None
@@ -151,7 +151,7 @@ class TestCoerceLocalMqttPort:
             ["", 1883],
         ],
     )
-    def test_various_inputs_return_correct_port(  # ruff: ignore[undocumented-public-method, no-self-use]
+    def test_various_inputs_return_correct_port(  # ruff: ignore[undocumented-public-method, unused-self]
         self,
         value: Any,
         expected: int,
@@ -183,7 +183,7 @@ class TestCoerceLocalMqttQos:
             ["invalid", 0],
         ],
     )
-    def test_various_inputs_return_correct_qos(self, value: Any, expected: int) -> None:  # ruff: ignore[undocumented-public-method, no-self-use]
+    def test_various_inputs_return_correct_qos(self, value: Any, expected: int) -> None:  # ruff: ignore[undocumented-public-method, unused-self]
         assert _coerce_local_mqtt_qos(value) == expected
 
 
@@ -195,7 +195,7 @@ class TestCoerceLocalMqttQos:
 class TestCurrentLocalMqttOptions:
     """Lines 303-394."""
 
-    def test_entry_without_options_returns_defaults(self) -> None:  # ruff: ignore[undocumented-public-method, no-self-use]
+    def test_entry_without_options_returns_defaults(self) -> None:  # ruff: ignore[undocumented-public-method, unused-self]
         entry = _make_entry(options=None)
         result = _current_local_mqtt_options(entry)
         assert result[CONF_THIRD_PARTY_MQTT_ENABLE] == DEFAULT_THIRD_PARTY_MQTT_ENABLE
@@ -206,7 +206,7 @@ class TestCurrentLocalMqttOptions:
             == DEFAULT_THIRD_PARTY_MQTT_TOPIC_FILTER
         )
 
-    def test_entry_with_empty_options_returns_defaults(self) -> None:  # ruff: ignore[undocumented-public-method, no-self-use]
+    def test_entry_with_empty_options_returns_defaults(self) -> None:  # ruff: ignore[undocumented-public-method, unused-self]
         entry = _make_entry(options={})
         result = _current_local_mqtt_options(entry)
         assert result[CONF_THIRD_PARTY_MQTT_ENABLE] == DEFAULT_THIRD_PARTY_MQTT_ENABLE
@@ -221,11 +221,11 @@ class TestCurrentLocalMqttOptions:
 class TestJackeryOptionsFlow:
     """Lines 535-687."""
 
-    def test_class_can_be_instantiated(self) -> None:  # ruff: ignore[undocumented-public-method, no-self-use]
+    def test_class_can_be_instantiated(self) -> None:  # ruff: ignore[undocumented-public-method, unused-self]
         flow = JackeryOptionsFlow()
         assert flow is not None
 
-    def test_has_async_step_init_method(self) -> None:  # ruff: ignore[undocumented-public-method, no-self-use]
+    def test_has_async_step_init_method(self) -> None:  # ruff: ignore[undocumented-public-method, unused-self]
         assert hasattr(JackeryOptionsFlow, "async_step_init")
 
 
@@ -237,11 +237,11 @@ class TestJackeryOptionsFlow:
 class TestJackeryConfigFlow:
     """Lines 694-1228."""
 
-    def test_class_can_be_instantiated(self) -> None:  # ruff: ignore[undocumented-public-method, no-self-use]
+    def test_class_can_be_instantiated(self) -> None:  # ruff: ignore[undocumented-public-method, unused-self]
         flow = JackeryConfigFlow()
         assert flow is not None
 
-    def test_has_required_methods(self) -> None:  # ruff: ignore[undocumented-public-method, no-self-use]
+    def test_has_required_methods(self) -> None:  # ruff: ignore[undocumented-public-method, unused-self]
         assert hasattr(JackeryConfigFlow, "async_step_user")
         assert hasattr(JackeryConfigFlow, "async_step_mqtt")
         assert hasattr(JackeryConfigFlow, "async_step_bluetooth")
@@ -261,12 +261,12 @@ class TestJackeryConfigFlow:
 class TestHelperFunctions:
     """Tests for _normalize_account, _current_option_values, _flow_options, _entry_text."""  # ruff: ignore[line-too-long]
 
-    def test_normalize_account(self) -> None:  # ruff: ignore[undocumented-public-method, no-self-use]
+    def test_normalize_account(self) -> None:  # ruff: ignore[undocumented-public-method, unused-self]
         assert _normalize_account("  test  ") == "test"
         assert _normalize_account("\t\n test \t\n") == "test"
         assert _normalize_account("") == ""  # ruff: ignore[compare-to-empty-string]
 
-    def test_entry_text(self) -> None:  # ruff: ignore[undocumented-public-method, no-self-use]
+    def test_entry_text(self) -> None:  # ruff: ignore[undocumented-public-method, unused-self]
         entry = _make_entry(data={"test_key": "value"})
         assert _entry_text(entry, "test_key") == "value"
         assert _entry_text(entry, "missing") == ""  # ruff: ignore[compare-to-empty-string]

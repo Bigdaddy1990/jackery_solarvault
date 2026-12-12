@@ -55,7 +55,7 @@ Documentation = "https://github.com/Bigdaddy1990/jackery_solarvault/blob/main/RE
 Issues = "https://github.com/Bigdaddy1990/jackery_solarvault/issues"
 
 [tool.pytest.ini_options]
-addopts = "-p no:pytest_cov -p pytest_cov.plugin -p pytest_homeassistant_custom_component --cov=custom_components/jackery_solarvault --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml --cov-report=html:htmlcov -q -ra --strict-markers --strict-config --tb=short --maxfail=20"
+addopts = "-p no:pytest_cov -p pytest_cov.plugin -p no:respx --cov=custom_components/jackery_solarvault --cov-branch --cov-report=term-missing --cov-report=xml:coverage.xml --cov-report=html:htmlcov -q -ra --strict-markers --strict-config --tb=short --maxfail=20"
 markers = [
   "asyncio: mark a test as using asyncio",
   "ci_only: mark a test to run only in CI",
@@ -414,12 +414,12 @@ hass = "homeassistant.__main__:main"
 
 [dependency-groups]
 dev = [
-    "homeassistant>=2026.9.4",
+    "homeassistant==2026.12.2",
     "pyrefly",
     "pytest",
     "pytest-asyncio",
     "pytest-cov",
-    "pytest-homeassistant-custom-component>=0.13.367",
+    "pytest-homeassistant[bluetooth]==2026.12.2",
     "pytest-mock",
     "ruff",
 ]

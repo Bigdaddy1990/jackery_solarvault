@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
-from pytest_homeassistant_custom_component.components.recorder.common import (
+from tests._ha_fixture_api import (
     async_wait_recording_done,
 )
 
