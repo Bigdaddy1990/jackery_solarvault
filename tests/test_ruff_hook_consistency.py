@@ -27,7 +27,7 @@ def test_autofix_uses_one_ruff_hook_environment() -> None:
         assert hook["language"] == "python"
         dependencies.append(hook["additional_dependencies"])
     requirements = (ROOT / "requirements-test.txt").read_text().splitlines()
-    ruff_pin = f"ruff=={version('ruff')}"
+    ruff_pin = f"ruff=={version("ruff")}"
     assert ruff_pin in requirements
     assert dependencies == [[ruff_pin], [ruff_pin]]
     workflow = yaml.safe_load((ROOT / ".github/workflows/autofix.yml").read_text())

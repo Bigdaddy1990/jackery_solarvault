@@ -96,9 +96,7 @@ def test_device_info_model_uses_reported_model_when_present() -> None:
     """A real reported model always wins over the fallback."""
     payload = {PAYLOAD_DISCOVERY: {FIELD_DEV_MODEL: "HTH0132500A"}}
 
-    assert (
-        _device_info_as_dict(_entity(payload).device_info)["model"] == "HTH0132500A"
-    )
+    assert _device_info_as_dict(_entity(payload).device_info)["model"] == "HTH0132500A"
 
 
 def test_parent_device_info_exposes_normalized_mac_connection() -> None:
