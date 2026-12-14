@@ -38,7 +38,7 @@ jobs:
               pr.head.repo?.full_name === source.full_name &&
               pr.base.repo?.full_name === context.payload.repository.full_name
             );
-            core.setOutput('numbers', matching.map(pr => pr.number).join(','));
+            core.setOutput('numbers', matching.map(pr => pr.number).join('\n'));
 
       - uses: actions/labeler@v7
         if: steps.prs.outputs.numbers != ''
