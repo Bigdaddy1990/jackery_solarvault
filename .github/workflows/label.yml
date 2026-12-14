@@ -1,25 +1,47 @@
-# This workflow will triage pull requests and apply a label based on the
-# paths that are modified in the pull request.
-#
-# To use this workflow, you will need to set up a .github/labeler.yml
-# file with configuration.  For more information, see:
-# https://github.com/actions/labeler
-
+# Run after PR CI completes in the trusted default-branch context.
+# No PR checkout or execution, including for forks and Dependabot.
 name: Labeler
-on: [pull_request_target]
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: write
 
 jobs:
   label:
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-      actions: write
-      checks: write
-      id-token: write # for Trusted Publishing + attest-action
-      issues: write
-
     steps:
-      - uses: actions/labeler@v7
+      - name: Resolve current pull requests for the completed CI head
+        id: prs
+        uses: actions/github-script@v9
         with:
-          repo-token: "${{ secrets.GITHUB_TOKEN }}"
+          script: |
+            const run = context.payload.workflow_run;
+            const source = run.head_repository;
+            if (!source?.owner?.login || !run.head_branch || !run.head_sha) {
+              core.info('No current PR head identity in the completed run.');
+              return;
+            }
+            const prs = await github.paginate(github.rest.pulls.list, {
+              ...context.repo,
+              state: 'open',
+              head: source.owner.login + ':' + run.head_branch,
+              per_page: 100
+            });
+            const matching = prs.filter(pr =>
+              pr.head.sha === run.head_sha &&
+              pr.head.ref === run.head_branch &&
+              pr.head.repo?.full_name === source.full_name &&
+              pr.base.repo?.full_name === context.payload.repository.full_name
+            );
+            core.setOutput('numbers', matching.map(pr => pr.number).join(','));
+
+      - uses: actions/labeler@v7
+        if: steps.prs.outputs.numbers != ''
+        with:
+          repo-token: ${{ github.token }}
+          pr-number: ${{ steps.prs.outputs.numbers }}

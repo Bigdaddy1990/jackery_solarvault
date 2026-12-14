@@ -261,7 +261,7 @@ test('native auto-merge enabled, missing, or re-enabled during inspection blocks
 test('unreadable repository settings fail closed', async () => {
   const f = fixture(); const c = client(f);
   c.github.graphql = async () => { throw new Error('403 repository metadata'); };
-  await run({ ...c, context: { repo, eventName: 'pull_request_target', payload: { pull_request: f.pr } } });
+  await run({ ...c, context: { repo, eventName: 'workflow_dispatch', ref: 'refs/heads/main', payload: {} } });
   assert.equal(c.errors.length, 1); assert.deepEqual(c.writes, []);
 });
 
@@ -323,7 +323,7 @@ test('missing protection, API error or changed protection never merges', async (
   assert.equal(await mergeCandidate({ ...c, repo, number: 999 }), false);
   assert.deepEqual(c.writes, []);
   const e = client(f); e.github.request = async () => { throw new Error('403'); };
-  await run({ ...e, context: { repo, eventName: 'pull_request_target', payload: { pull_request: f.pr } } });
+  await run({ ...e, context: { repo, eventName: 'workflow_dispatch', ref: 'refs/heads/main', payload: {} } });
   assert.equal(e.errors.length, 1); assert.deepEqual(e.writes, []);
   const changed = await attempt(f, (state, reads) => {
     if (reads === 2) state.rules.enforcement = 'disabled';
@@ -340,7 +340,7 @@ test('old native auto-merge is revoked even while CI is red', async () => {
 
 test('workflow_run with no associated PRs sweeps open bot PRs', async () => {
   const f = fixture(); const c = client(f);
-  await run({ ...c, context: { repo, eventName: 'workflow_run', payload: { workflow_run: { pull_requests: [] } } } });
+  await run({ ...c, context: { repo, eventName: 'workflow_run', payload: { workflow_run: { event: 'pull_request', pull_requests: [] } } } });
   assert.equal(c.writes.length, 1);
 });
 
@@ -356,7 +356,9 @@ test('ruleset contexts and completion triggers stay synchronized with policy', (
   assert.ok(workflow.includes('persist-credentials: false'));
   assert.ok(!workflow.includes('enable-pull-request-automerge'));
   assert.ok(!workflow.includes('github.event.pull_request.head.sha'));
-  assert.ok(workflow.includes('auto_merge_enabled'));
+  assert.ok(!/^  pull_request_target:/m.test(workflow));
+  assert.ok(workflow.includes('workflow_run:'));
+  assert.ok(workflow.includes('workflow_dispatch:'));
   const modern = fs.readFileSync(path.join(__dirname, '../workflows/python-modernization.yml'), 'utf8');
   const enforcement = modern.split('name: Enforce strict failure when checks did not pass')[1];
   assert.ok(enforcement.includes('exit 1'));
@@ -380,3 +382,15 @@ for (const [number, sha] of [[452, 'b6c439e67d3f383bb5542508d836442ecfb2446b'],
     assert.equal(c.merged, false); assert.deepEqual(c.writes, []);
   });
 }
+
+test('only trusted completion and default-branch manual events can sweep', async () => {
+  for (const context of [
+    { repo, eventName: 'pull_request_target', payload: { pull_request: fixture().pr } },
+    { repo, eventName: 'workflow_run', payload: { workflow_run: { event: 'push' } } },
+    { repo, eventName: 'workflow_dispatch', ref: 'refs/heads/other', payload: {} }
+  ]) {
+    const c = client(fixture());
+    await run({ ...c, context });
+    assert.deepEqual(c.writes, []);
+  }
+});

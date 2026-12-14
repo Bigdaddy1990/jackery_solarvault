@@ -2,6 +2,11 @@ name: Manual Codecov Coverage Upload
 
 on:
   workflow_dispatch:
+    inputs:
+      publish-pages:
+        description: Publish to the already configured branch-based Pages site
+        type: boolean
+        default: false
 
 # This manual workflow is an on-demand fallback for coverage uploads.
 # Push/PR automation remains in .github/workflows/ci.yml, which also calls
@@ -13,6 +18,7 @@ permissions:
 
 jobs:
   coverage:
+    if: inputs.publish-pages != true
     name: Collect and upload coverage
     uses: ./.github/workflows/reusable-python-tests.yml
     with:
@@ -23,3 +29,20 @@ jobs:
       upload-junit-artifact: true
       junit-artifact-name: codecov-junit-report
       publish-pages: false
+
+  coverage-and-pages:
+    if: inputs.publish-pages == true
+    name: Collect and publish coverage (explicit opt-in)
+    permissions:
+      contents: write # update the configured Pages source branch
+      pages: write # explicitly request a build after the branch update
+      id-token: write # Codecov OIDC in the downgraded test job
+    uses: ./.github/workflows/reusable-python-tests.yml
+    with:
+      python-version: "3.14"
+      run-codecov: true
+      upload-coverage-artifact: true
+      coverage-artifact-name: codecov-coverage-report
+      upload-junit-artifact: true
+      junit-artifact-name: codecov-junit-report
+      publish-pages: true
