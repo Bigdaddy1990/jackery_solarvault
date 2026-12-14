@@ -581,6 +581,7 @@ async def test_debug_capture_masks_credentials_and_raw_frames_without_opt_in(
     )
     assert event["soc"] == 42  # ruff: ignore[magic-value-comparison]
 
+
 async def test_payload_debug_flush_failures_remain_visible(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -633,4 +634,3 @@ async def test_auto_standby_failure_preserves_optimistic_state(
         coordinator_module.FIELD_AUTO_STANDBY: 1,
     }
     assert "command failed" in caplog.text
-

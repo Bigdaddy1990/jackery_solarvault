@@ -22,19 +22,17 @@ def _stat_entity(hass: MagicMock, device_id: str) -> MagicMock:
         _cache_generation=0,
         _payload={},
     )
-    entity.configure_mock(
-        **{
-            "coordinator.entry.async_create_background_task.side_effect": (
-                lambda _hass, operation, _name: asyncio.create_task(operation)
-            ),
-            "_refresh_cache.return_value": _StatCacheSnapshot(
-                native_value=1.0,
-                attrs={},
-                source_section="statistic",
-                last_reset=None,
-            ),
-        }
-    )
+    entity.configure_mock(**{
+        "coordinator.entry.async_create_background_task.side_effect": (
+            lambda _hass, operation, _name: asyncio.create_task(operation)
+        ),
+        "_refresh_cache.return_value": _StatCacheSnapshot(
+            native_value=1.0,
+            attrs={},
+            source_section="statistic",
+            last_reset=None,
+        ),
+    })
     return entity
 
 
@@ -46,14 +44,14 @@ async def _finish_batch(batch: _StatRefreshBatch) -> None:
 
 
 @pytest.mark.parametrize(
-    ("stage", "failure_log"),
+    ["stage", "failure_log"],
     [
-        ("copy", "capture statistic device payload"),
-        ("capture", "capture statistic refresh context"),
-        ("compute", "compute statistic cache"),
-        ("apply", "apply statistic cache"),
-        ("write", "write statistic state"),
-        ("recover", "apply statistic refresh result"),
+        ["copy", "capture statistic device payload"],
+        ["capture", "capture statistic refresh context"],
+        ["compute", "compute statistic cache"],
+        ["apply", "apply statistic cache"],
+        ["write", "write statistic state"],
+        ["recover", "apply statistic refresh result"],
     ],
 )
 async def test_stat_refresh_failure_does_not_strand_peer(
@@ -84,22 +82,20 @@ async def test_stat_refresh_failure_does_not_strand_peer(
         else:
             scoped.setattr(getattr(bad, failing_methods[stage]), "side_effect", error)
             if stage == "recover":
-                scoped.setattr(
-                    getattr(bad, "_refresh_cache"), "side_effect", error
-                )
+                scoped.setattr(bad._refresh_cache, "side_effect", error)
         batch.request(bad, write_state=True)
         batch.request(peer, write_state=True)
         await _finish_batch(batch)
 
-    getattr(peer, "_write_cached_state").assert_called_once_with()
+    peer._write_cached_state.assert_called_once_with()
     assert failure_log in caplog.text
     assert "bad-device" in caplog.text
-    getattr(bad, "_write_cached_state").reset_mock()
+    bad._write_cached_state.reset_mock()
 
     batch.request(bad, write_state=True)
     await _finish_batch(batch)
 
-    getattr(bad, "_write_cached_state").assert_called_once_with()
+    bad._write_cached_state.assert_called_once_with()
     assert not batch._failure_signatures  # ruff: ignore[private-member-access]
 
 
@@ -130,7 +126,7 @@ async def test_failed_batch_can_be_restarted(
             await _finish_batch(batch)
         assert "execute statistic refresh batch" in caplog.text
 
-    getattr(entity, "_write_cached_state").assert_not_called()
+    entity._write_cached_state.assert_not_called()
     batch.request(entity, write_state=True)
     await _finish_batch(batch)
-    getattr(entity, "_write_cached_state").assert_called_once_with()
+    entity._write_cached_state.assert_called_once_with()

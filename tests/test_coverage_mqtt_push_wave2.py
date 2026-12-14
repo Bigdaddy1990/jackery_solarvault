@@ -514,6 +514,7 @@ async def test_stop_cancels_lifecycle_but_drains_messages_and_clears_cloud_state
         with contextlib.suppress(asyncio.CancelledError):
             await task
 
+
 async def test_unexpected_cloud_setup_failure_notifies_connection_waiters(
     hass: HomeAssistant,
     monkeypatch: pytest.MonkeyPatch,
@@ -552,4 +553,3 @@ async def test_cloud_stop_reaps_failed_owned_runner(
     assert not client.is_connected
     assert "failed-cloud-runner" in caplog.text
     assert "runner failed" in caplog.text
-

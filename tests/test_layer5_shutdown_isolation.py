@@ -395,6 +395,7 @@ async def test_layer5_stop_task_factory_failure_keeps_transport_retryable() -> N
     # pyrefly: ignore [missing-attribute]
     assert transport.operation.cr_frame is None
 
+
 async def test_completed_http_failure_is_observed_during_shutdown(
     hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -480,4 +481,3 @@ async def test_ble_reconcile_failure_keeps_owner_and_http_independent(
     assert coordinator._ble_listener is listener  # ruff: ignore[private-member-access]
     start.assert_not_awaited()
     assert "HTTP remains active" in caplog.text
-

@@ -380,6 +380,7 @@ async def test_setup_entry_creates_portable_family_for_legacy_device() -> None:
     assert keys
     assert all(k.startswith("portable_") for k in keys)
 
+
 async def test_unexpected_setter_failure_is_translated_and_refreshes() -> None:
     """Unknown transport errors cannot bypass the entity's refresh contract."""
     entity = _number(
@@ -395,4 +396,3 @@ async def test_unexpected_setter_failure_is_translated_and_refreshes() -> None:
 
     assert error.value.translation_key == "setter_failed"
     coordinator.async_request_refresh.assert_awaited_once_with()
-

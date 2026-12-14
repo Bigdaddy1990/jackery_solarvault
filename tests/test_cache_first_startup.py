@@ -496,4 +496,3 @@ async def test_supervisor_health_exception_does_not_end_monitor(
     assert supervisor.state is SupervisorState.DEGRADED
     reconnect.assert_called_once_with()
     assert health.call_count == 2  # ruff: ignore[magic-value-comparison]
-

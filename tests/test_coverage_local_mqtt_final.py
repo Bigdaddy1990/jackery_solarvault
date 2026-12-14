@@ -146,6 +146,7 @@ def cast_str(value: object) -> str:
     """Return a diagnostic value as text for an explicit substring assertion."""
     return str(value)
 
+
 async def test_unexpected_broker_setup_failure_releases_connection(
     hass: HomeAssistant,
     monkeypatch: pytest.MonkeyPatch,
@@ -177,4 +178,3 @@ async def test_snapshot_failure_is_visible_without_losing_connection(
     requester.assert_awaited_once_with()
     assert client.is_connected
     assert "snapshot failed" in client.diagnostics_snapshot()["last_error"]
-

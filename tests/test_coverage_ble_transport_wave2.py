@@ -851,6 +851,7 @@ async def test_expired_ble_prefix_does_not_capture_a_complete_page() -> None:
     decode = JackerySolarVaultCoordinator._decode_ble_payload  # ruff: ignore[private-member-access]
     assert decode("dev", observations[-1]) == {"pvPw": 123}
 
+
 async def test_ble_stop_notify_error_uses_disconnect_fallback() -> None:
     """A failed notification unsubscribe still quiesces and releases the session."""
     listener = _listener()
@@ -888,4 +889,3 @@ async def test_ble_stop_observes_completed_runner_failure(
     assert pending == set()
     assert "failed-ble-runner" in caplog.text
     assert "BLE runner failed" in caplog.text
-

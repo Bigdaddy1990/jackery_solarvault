@@ -550,6 +550,7 @@ async def test_parallel_local_mqtt_reconcile_starts_only_one_subscriber(hass) ->
 
     assert starts == 1
 
+
 async def test_partial_platform_rollback_reports_unexpected_failure(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -603,4 +604,3 @@ async def test_shutdown_wait_observes_failed_entry_task(
         )
 
     assert "shutdown task failed" in caplog.text
-
