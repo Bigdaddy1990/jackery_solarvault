@@ -100,12 +100,8 @@ on:
         value: ${{ jobs.tests.outputs.coverage-threshold }}
 
 permissions:
-  contents: write # for actions/checkout, if you're in a private repo
-  pull-requests: write
-  actions: write
-  checks: write
-  id-token: write # for Trusted Publishing + attest-action
-  issues: write
+  contents: read
+  id-token: write # Codecov OIDC authentication
 
 jobs:
   tests:
