@@ -34,6 +34,7 @@ jobs:
       EXPECTED_HOMEASSISTANT: ${{ matrix.homeassistant }}
       EXPECTED_PYTEST_PLUGIN: ${{ matrix.pytest-plugin }}
       EXPECTED_COVERAGE: ${{ matrix.coverage }}
+      EXPECTED_ANNOTATION_PLUGIN: "0.4.2"
       EXPECTED_SERIALX: ${{ matrix.serialx }}
     steps:
       - name: Check out repository
@@ -55,11 +56,12 @@ jobs:
           from pathlib import Path
           import re
 
-          # The plugin owns the HA and coverage pins for each test stack.
-          # Keep every other dependency from the checked-in baseline unchanged.
+          # The legacy plugin owns HA, coverage and annotation-plugin pins.
+          # Keep non-stack dependencies from the checked-in baseline unchanged.
           stack_packages = {
               "homeassistant",
               "pytest-homeassistant",
+              "pytest-github-actions-annotate-failures",
               "coverage",
               "serialx",
           }
@@ -99,6 +101,7 @@ jobs:
               ("homeassistant", "EXPECTED_HOMEASSISTANT"),
               ("pytest-homeassistant-custom-component", "EXPECTED_PYTEST_PLUGIN"),
               ("coverage", "EXPECTED_COVERAGE"),
+              ("pytest-github-actions-annotate-failures", "EXPECTED_ANNOTATION_PLUGIN"),
               ("serialx", "EXPECTED_SERIALX"),
           ):
               actual = version(package)
