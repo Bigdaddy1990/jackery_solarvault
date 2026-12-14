@@ -394,3 +394,22 @@ test('only trusted completion and default-branch manual events can sweep', async
     assert.deepEqual(c.writes, []);
   }
 });
+
+test('optional coverage publication is isolated from reusable CI token permissions', () => {
+  const read = name => fs.readFileSync(path.join(__dirname, '../workflows', name), 'utf8').replace(/\r\n/g, '\n');
+  const shared = read('reusable-python-tests.yml');
+  const manual = read('manual-codecov-upload.yml');
+  assert.match(shared, /^permissions:\n  contents: read\n  id-token: write\b/m);
+  assert.doesNotMatch(shared, /^\s+(contents|pages): write\b/m);
+  assert.doesNotMatch(shared, /--mode pages/);
+  assert.match(shared, /--mode artifact/);
+  const publisher = manual.split('\n  publish-pages:\n')[1];
+  assert.ok(publisher);
+  assert.match(publisher, /if: inputs.publish-pages == true/);
+  assert.match(publisher, /needs: coverage/);
+  assert.match(publisher, /permissions:\n      contents: write\b[^\n]*\n      pages: write\b/);
+  assert.doesNotMatch(publisher, /id-token: write/);
+  assert.ok(publisher.indexOf('Require trusted default branch') < publisher.indexOf('actions/checkout@'));
+  assert.ok(publisher.includes('persist-credentials: false'));
+  assert.ok(publisher.includes('--mode pages'));
+});

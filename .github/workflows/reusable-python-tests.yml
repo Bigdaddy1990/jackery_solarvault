@@ -54,12 +54,12 @@ on:
         default: junit-results
         type: string
       publish-pages:
-        description: Publish a condensed coverage report to GitHub Pages
+        description: Prepare a coverage bundle for the explicitly authorized Pages publisher
         required: false
         default: false
         type: boolean
       pages-branch:
-        description: Target branch for GitHub Pages publications
+        description: Pages target branch (retained for caller compatibility; no branch writes here)
         required: false
         default: gh-pages
         type: string
@@ -99,8 +99,11 @@ on:
         description: Coverage threshold enforced during the run
         value: ${{ jobs.tests.outputs.coverage-threshold }}
 
-# The test job never receives publication write permissions. The opt-in
-# publisher inherits only the caller's explicit permissions (see manual caller).
+permissions:
+  contents: read
+  id-token: write # Codecov OIDC authentication
+
+# This workflow prepares a bundle only; publication is owned by the explicit manual caller.
 jobs:
   tests:
     name: Run pytest with coverage
@@ -413,55 +416,3 @@ jobs:
           name: ${{ inputs.pages-artifact-name }}
           path: ${{ env.PAGES_ARTIFACT_DIR }}
           retention-days: 7
-
-  publish-pages:
-    name: Optional coverage publication
-    needs: tests
-    runs-on: ubuntu-latest
-    # No elevated permissions are requested here: a reusable workflow cannot
-    # elevate the caller's token. Only an explicit publishing caller grants
-    # contents:write and pages:write; the tests job downgrades those permissions.
-    steps:
-      - name: Record publication opt-out
-        if: inputs.publish-pages != true
-        run: echo "Coverage site publication was not requested."
-
-      - name: Require trusted default branch before using the publishing token
-        if: inputs.publish-pages == true
-        env:
-          EXPECTED_REF: refs/heads/${{ github.event.repository.default_branch }}
-        run: |
-          if [ "$GITHUB_REF" != "$EXPECTED_REF" ]; then
-            echo "::error::Pages publication requires the trusted default branch"
-            exit 1
-          fi
-
-      - uses: actions/checkout@v7
-        if: inputs.publish-pages == true
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-
-      - uses: actions/setup-python@v7
-        if: inputs.publish-pages == true
-        with:
-          python-version: "3.14"
-
-      - uses: actions/download-artifact@v8
-        if: inputs.publish-pages == true
-        with:
-          name: ${{ inputs.pages-artifact-name }}
-          path: prepared-coverage
-
-      - name: Publish to the configured branch-based Pages site
-        if: inputs.publish-pages == true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          PAGES_BRANCH: ${{ inputs.pages-branch }}
-          PAGES_PREFIX: ${{ inputs.pages-prefix }}
-        run: |
-          python -m scripts.publish_coverage \
-            --mode pages \
-            --artifact-directory prepared-coverage \
-            --pages-branch "$PAGES_BRANCH" \
-            --pages-prefix "$PAGES_PREFIX"
