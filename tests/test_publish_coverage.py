@@ -127,6 +127,7 @@ def test_failed_nonforce_update_does_not_request_build(tmp_path: Path) -> None:
         call.args[1].endswith("/pages/builds") for call in api.call_args_list
     )
 
+
 def test_coverage_xml_rejects_entity_expansion(tmp_path: Path) -> None:
     """Reject entity declarations before creating a publishable report."""
     html = tmp_path / "html"
