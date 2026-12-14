@@ -1,13 +1,15 @@
 """Check that optional coverage publication is real and narrowly scoped."""
 
 import json
-from pathlib import Path
 import tarfile
+from typing import TYPE_CHECKING
 from unittest.mock import Mock
 
 import pytest
-
 from scripts.publish_coverage import build_bundle, publish_bundle
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_bundle_preserves_nested_assets_and_report_metadata(tmp_path: Path) -> None:
@@ -24,7 +26,9 @@ def test_bundle_preserves_nested_assets_and_report_metadata(tmp_path: Path) -> N
 
     latest = bundle / "coverage/latest"
     assert (latest / "assets/image.png").read_bytes() == b"\x00\xff"
-    assert json.loads((latest / "summary.json").read_text())["coverage_percent"] == pytest.approx(87.5)
+    assert json.loads((latest / "summary.json").read_text())[
+        "coverage_percent"
+    ] == pytest.approx(87.5)
     assert json.loads((latest / "summary.json").read_text())["run"]["run_id"] == "42"
     assert (latest / "coverage.xml").read_bytes() == xml.read_bytes()
     with tarfile.open(out / "coverage-42.tar.gz") as archive:
@@ -43,18 +47,23 @@ def _publication_fixture(tmp_path: Path) -> tuple[Path, Mock]:
     target = bundle / "coverage/latest"
     target.mkdir(parents=True)
     (target / "index.html").write_text("report")
-    api = Mock(side_effect=[
-        {"default_branch": "main"},
-        {"build_type": "legacy", "source": {"branch": "gh-pages", "path": "/"}},
-        {"object": {"sha": "old-commit"}},
-        {"tree": {"sha": "old-tree"}},
-        {"sha": "blob"},
-        {"sha": "report-tree"},
-        {"sha": "new-tree"},
-        {"sha": "new-commit"},
-        {"object": {"sha": "new-commit"}},
-        {"status": "queued", "url": "https://api.github.com/repos/owner/repo/pages/builds/1"},
-    ])
+    api = Mock(
+        side_effect=[
+            {"default_branch": "main"},
+            {"build_type": "legacy", "source": {"branch": "gh-pages", "path": "/"}},
+            {"object": {"sha": "old-commit"}},
+            {"tree": {"sha": "old-tree"}},
+            {"sha": "blob"},
+            {"sha": "report-tree"},
+            {"sha": "new-tree"},
+            {"sha": "new-commit"},
+            {"object": {"sha": "new-commit"}},
+            {
+                "status": "queued",
+                "url": "https://api.github.com/repos/owner/repo/pages/builds/1",
+            },
+        ]
+    )
     return bundle, api
 
 
@@ -62,12 +71,24 @@ def test_publish_preserves_other_paths_and_requests_build(tmp_path: Path) -> Non
     """Publish the report subtree without replacing unrelated site contents."""
     bundle, api = _publication_fixture(tmp_path)
 
-    result = publish_bundle(bundle, "owner/repo", "gh-pages", "coverage", "refs/heads/main", api)
+    result = publish_bundle(
+        bundle, "owner/repo", "gh-pages", "coverage", "refs/heads/main", api
+    )
 
     assert result["commit"] == "new-commit"
     assert result["build_status"] == "queued"
     calls = api.call_args_list
-    assert calls[6].args[2] == {"base_tree": "old-tree", "tree": [{"path": "coverage/latest", "mode": "040000", "type": "tree", "sha": "report-tree"}]}
+    assert calls[6].args[2] == {
+        "base_tree": "old-tree",
+        "tree": [
+            {
+                "path": "coverage/latest",
+                "mode": "040000",
+                "type": "tree",
+                "sha": "report-tree",
+            }
+        ],
+    }
     assert calls[8].args[2] == {"sha": "new-commit", "force": False}
     assert calls[9].args[:2] == ("POST", "/repos/owner/repo/pages/builds")
 
@@ -85,7 +106,9 @@ def test_pr_head_never_receives_publication(tmp_path: Path) -> None:
     """Publication must not use a pull request checkout."""
     bundle, api = _publication_fixture(tmp_path)
     with pytest.raises(ValueError, match="trusted"):
-        publish_bundle(bundle, "owner/repo", "gh-pages", "coverage", "refs/pull/42/merge", api)
+        publish_bundle(
+            bundle, "owner/repo", "gh-pages", "coverage", "refs/pull/42/merge", api
+        )
     assert all(call.args[0] == "GET" for call in api.call_args_list)
 
 
@@ -96,5 +119,9 @@ def test_failed_nonforce_update_does_not_request_build(tmp_path: Path) -> None:
     responses[8] = RuntimeError("reference changed")
     api.side_effect = responses
     with pytest.raises(RuntimeError, match="reference changed"):
-        publish_bundle(bundle, "owner/repo", "gh-pages", "coverage", "refs/heads/main", api)
-    assert not any(call.args[1].endswith("/pages/builds") for call in api.call_args_list)
+        publish_bundle(
+            bundle, "owner/repo", "gh-pages", "coverage", "refs/heads/main", api
+        )
+    assert not any(
+        call.args[1].endswith("/pages/builds") for call in api.call_args_list
+    )
