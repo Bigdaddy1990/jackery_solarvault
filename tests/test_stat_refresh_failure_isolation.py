@@ -112,8 +112,10 @@ async def test_failed_batch_can_be_restarted(
     error = RuntimeError("batch boundary failed")
     if stage == "start":
         scheduler = entity.coordinator.entry.async_create_background_task
-        with patch.object(scheduler, "side_effect", error):
-            batch.request(entity, write_state=True)
+        original_scheduler = scheduler.side_effect
+        scheduler.side_effect = error
+        batch.request(entity, write_state=True)
+        scheduler.side_effect = original_scheduler
         assert "start statistic refresh batch" in caplog.text
     elif stage == "capture":
         with patch.object(batch, "_capture_requests", side_effect=error):
@@ -121,9 +123,10 @@ async def test_failed_batch_can_be_restarted(
             await _finish_batch(batch)
         assert "capture statistic refresh batch" in caplog.text
     else:
-        with patch.object(hass.async_add_executor_job, "side_effect", error):
-            batch.request(entity, write_state=True)
-            await _finish_batch(batch)
+        hass.async_add_executor_job.side_effect = error
+        batch.request(entity, write_state=True)
+        await _finish_batch(batch)
+        hass.async_add_executor_job.side_effect = asyncio.to_thread
         assert "execute statistic refresh batch" in caplog.text
 
     entity._write_cached_state.assert_not_called()  # ruff: ignore[private-member-access]

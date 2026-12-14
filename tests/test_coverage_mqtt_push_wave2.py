@@ -531,7 +531,10 @@ async def test_unexpected_cloud_setup_failure_notifies_connection_waiters(
 
     assert not client.is_connected
     assert client._connected_event.is_set()  # ruff: ignore[private-member-access]
-    assert "cloud broker setup failed" in client.diagnostics_snapshot()["last_error"]
+    assert (
+        client.diagnostics_snapshot()["last_error"]
+        == "connect failed: RuntimeError: **REDACTED**"
+    )
 
 
 async def test_cloud_stop_reaps_failed_owned_runner(
