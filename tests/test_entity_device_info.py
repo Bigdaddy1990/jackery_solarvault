@@ -9,10 +9,13 @@ model/name always wins when present — only the fallback changes.
 from types import SimpleNamespace
 from typing import Any, cast
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.jackery_solarvault.binary_sensor import (
     JackerySubdeviceAlarmBinarySensor,
+)
+from custom_components.jackery_solarvault.client.mqtt_discovery import (
+    _device_info_as_dict,  # ruff: ignore[import-private-name]
 )
 from custom_components.jackery_solarvault.const import (
     DEFAULT_DEVICE_MODEL_FALLBACK,
@@ -83,7 +86,7 @@ def _bound(cls: type[Any], payload: dict[str, Any], **extra: Any) -> Any:
 
 def test_device_info_model_falls_back_family_neutral() -> None:
     """Blank model source fields resolve to the neutral fallback, not "SolarVault"."""
-    info: dict[str, Any] = dict(_entity({}).device_info)
+    info: dict[str, Any] = _device_info_as_dict(_entity({}).device_info)
 
     assert info["model"] == DEFAULT_DEVICE_MODEL_FALLBACK
     assert info["model"] != "SolarVault"
@@ -93,14 +96,14 @@ def test_device_info_model_uses_reported_model_when_present() -> None:
     """A real reported model always wins over the fallback."""
     payload = {PAYLOAD_DISCOVERY: {FIELD_DEV_MODEL: "HTH0132500A"}}
 
-    assert dict(_entity(payload).device_info)["model"] == "HTH0132500A"
+    assert _device_info_as_dict(_entity(payload).device_info)["model"] == "HTH0132500A"
 
 
 def test_parent_device_info_exposes_normalized_mac_connection() -> None:
     """The native and MQTT registry entries share the parent device MAC."""
     payload = {PAYLOAD_PROPERTIES: {FIELD_MAC: "AA-BB-CC-11-22-33"}}
 
-    assert dict(_entity(payload).device_info)["connections"] == {
+    assert _device_info_as_dict(_entity(payload).device_info)["connections"] == {
         (dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:11:22:33")
     }
 
@@ -133,7 +136,7 @@ def test_main_battery_uses_child_device_without_changing_entity_identity(
         )
         entity.entity_description = description
         entity._attr_unique_id = f"{_DEVICE_ID}_{description.key}"  # ruff: ignore[private-member-access]
-        info: dict[str, Any] = dict(entity.device_info)
+        info: dict[str, Any] = _device_info_as_dict(entity.device_info)
         assert info["identifiers"] == {(DOMAIN, f"{_DEVICE_ID}_main_battery")}
         assert info["parent_device_id"] == parent.id
         assert entity.unique_id == f"{_DEVICE_ID}_{description.key}"
@@ -166,11 +169,13 @@ def test_ct_statistics_join_existing_smart_meter_device(hass: Any) -> None:
     )
     entity._attr_unique_id = f"{_DEVICE_ID}_ct_input_day_energy"  # ruff: ignore[private-member-access]
     meter_key = stable_subdevice_key("smart_meter", ct["deviceSn"], 1)
-    assert entity.device_info["identifiers"] == {(DOMAIN, f"{_DEVICE_ID}_{meter_key}")}
+    assert _device_info_as_dict(entity.device_info)["identifiers"] == {
+        (DOMAIN, f"{_DEVICE_ID}_{meter_key}")
+    }
     assert entity.unique_id == f"{_DEVICE_ID}_ct_input_day_energy"
     meter = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry_id,
-        identifiers=entity.device_info["identifiers"],
+        identifiers=_device_info_as_dict(entity.device_info)["identifiers"],
     )
     assert entity.unique_id is not None
     er.async_get(hass).async_get_or_create(
@@ -181,7 +186,9 @@ def test_ct_statistics_join_existing_smart_meter_device(hass: Any) -> None:
         device_id=meter.id,
     )
     entity.coordinator.data[_DEVICE_ID] = {}
-    assert entity.device_info["identifiers"] == {(DOMAIN, f"{_DEVICE_ID}_{meter_key}")}
+    assert _device_info_as_dict(entity.device_info)["identifiers"] == {
+        (DOMAIN, f"{_DEVICE_ID}_{meter_key}")
+    }
 
 
 def test_pv_channel_entities_share_child_only_when_channel_exists(hass: Any) -> None:
@@ -205,7 +212,7 @@ def test_pv_channel_entities_share_child_only_when_channel_exists(hass: Any) -> 
         )
         entity.entity_description = description
         entity._attr_unique_id = f"{_DEVICE_ID}_{description.key}"  # ruff: ignore[private-member-access]
-        info: dict[str, Any] = dict(entity.device_info)
+        info: dict[str, Any] = _device_info_as_dict(entity.device_info)
         assert info["identifiers"] == {(DOMAIN, f"{_DEVICE_ID}_pv_input_1")}
         assert info["parent_device_id"] == parent.id
         assert entity.unique_id == f"{_DEVICE_ID}_{description.key}"
@@ -225,7 +232,7 @@ def test_pv_channel_entities_share_child_only_when_channel_exists(hass: Any) -> 
     temporarily_missing.entity_description = next(
         d for d in SENSOR_DESCRIPTIONS if d.key == "pv1_power"
     )
-    assert temporarily_missing.device_info["identifiers"] == {
+    assert _device_info_as_dict(temporarily_missing.device_info)["identifiers"] == {
         (DOMAIN, f"{_DEVICE_ID}_pv_input_1")
     }
 
@@ -233,7 +240,9 @@ def test_pv_channel_entities_share_child_only_when_channel_exists(hass: Any) -> 
     absent.entity_description = next(
         d for d in SENSOR_DESCRIPTIONS if d.key == "pv2_power"
     )
-    assert absent.device_info["identifiers"] == {(DOMAIN, _DEVICE_ID)}
+    assert _device_info_as_dict(absent.device_info)["identifiers"] == {
+        (DOMAIN, _DEVICE_ID)
+    }
 
 
 def test_late_pv_channel_moves_existing_sensors_to_child(hass: Any) -> None:
@@ -344,7 +353,7 @@ def test_battery_pack_sensor_falls_back_to_jackery() -> None:
         _pack_sn=None,
         _pack_key=stable_subdevice_key("battery_pack", None, 1),
     )
-    info: dict[str, Any] = dict(entity.device_info)
+    info: dict[str, Any] = _device_info_as_dict(entity.device_info)
 
     assert info["name"].startswith(f"Jackery {_DEVICE_ID}")
     assert info["model"] == "Jackery battery pack"
@@ -383,7 +392,7 @@ def test_meter_head_sensor_base_name_falls_back_to_jackery() -> None:
         _meter_head_sn=None,
         _meter_head_key=None,
     )
-    info: dict[str, Any] = dict(entity.device_info)
+    info: dict[str, Any] = _device_info_as_dict(entity.device_info)
 
     assert info["name"].startswith(f"Jackery {_DEVICE_ID}")
     assert "SolarVault" not in info["name"]
@@ -392,7 +401,7 @@ def test_meter_head_sensor_base_name_falls_back_to_jackery() -> None:
 def test_smart_meter_sensor_base_name_falls_back_to_jackery() -> None:
     """A HomePower CT/smart-meter with blank name fields is never "SolarVault"."""
     entity = _bound(JackerySmartMeterSensor, {})
-    info: dict[str, Any] = dict(entity.device_info)
+    info: dict[str, Any] = _device_info_as_dict(entity.device_info)
 
     assert info["name"].startswith(f"Jackery {_DEVICE_ID}")
     assert "SolarVault" not in info["name"]
@@ -405,7 +414,7 @@ def test_smart_meter_device_info_exposes_mac_connection() -> None:
         {PAYLOAD_CT_METER: {FIELD_MAC: "AABBCC445566"}},
     )
 
-    assert dict(entity.device_info)["connections"] == {
+    assert _device_info_as_dict(entity.device_info)["connections"] == {
         (dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:44:55:66")
     }
 
@@ -417,7 +426,7 @@ def test_smart_meter_device_info_uses_device_sn_as_mac_fallback() -> None:
         {PAYLOAD_CT_METER: {FIELD_DEVICE_SN: "5c013b048e3c"}},
     )
 
-    assert dict(entity.device_info)["connections"] == {
+    assert _device_info_as_dict(entity.device_info)["connections"] == {
         (dr.CONNECTION_NETWORK_MAC, "5c:01:3b:04:8e:3c")
     }
 
@@ -430,7 +439,7 @@ def test_smart_meter_device_info_uses_dev_id_as_mac_fallback() -> None:
         {PAYLOAD_CT_METER: {FIELD_DEV_ID: dev_id}},
     )
 
-    assert dict(entity.device_info)["connections"] == {
+    assert _device_info_as_dict(entity.device_info)["connections"] == {
         (dr.CONNECTION_NETWORK_MAC, "5c:01:3b:04:8e:3c")
     }
     # The identifier is keyed on the accessory identity and must match the
@@ -438,7 +447,7 @@ def test_smart_meter_device_info_uses_dev_id_as_mac_fallback() -> None:
     # ``_smart_meter`` suffix is the legacy form that migration deletes, so
     # emitting it here would drop and re-create the device on every start.
     expected_key = stable_subdevice_key("smart_meter", dev_id, 1)
-    assert entity.device_info["identifiers"] == {
+    assert _device_info_as_dict(entity.device_info)["identifiers"] == {
         (DOMAIN, f"{_DEVICE_ID}_{expected_key}")
     }
 

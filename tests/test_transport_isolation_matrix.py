@@ -104,7 +104,7 @@ class TestTransportIsolationMatrix:
         ],
     )
     @pytest.mark.asyncio()
-    async def test_transport_isolation(  # ruff: ignore[no-self-use]
+    async def test_transport_isolation(  # ruff: ignore[unused-self]
         self,
         enabled_path: str,
         disabled_paths: list[str],
@@ -167,7 +167,7 @@ class TestTransportIsolationMatrix:
             }
 
     @pytest.mark.asyncio()
-    async def test_all_paths_concurrent_updates_provenance_reconnect_unload(  # ruff: ignore[no-self-use]
+    async def test_all_paths_concurrent_updates_provenance_reconnect_unload(  # ruff: ignore[unused-self]
         self,
     ) -> None:
         """All paths enabled: concurrent updates, provenance, reconnect, unload."""
@@ -232,7 +232,7 @@ class TestProvenanceIsolation:
         [DataSource.HTTP, DataSource.CLOUD_MQTT, DataSource.LOCAL_MQTT, DataSource.BLE],
     )
     @pytest.mark.asyncio()
-    async def test_first_observation_from_every_transport_accepted(  # ruff: ignore[no-self-use]
+    async def test_first_observation_from_every_transport_accepted(  # ruff: ignore[unused-self]
         self, source: DataSource
     ) -> None:
         """Every supported transport can independently populate live properties."""
@@ -261,7 +261,7 @@ class TestProvenanceIsolation:
         assert result.accepted_fields == frozenset({FIELD})
         assert result.provenance[FIELD].source is source
 
-    def test_provenance_metadata_never_leaks_into_entity_payload(self) -> None:  # ruff: ignore[no-self-use]
+    def test_provenance_metadata_never_leaks_into_entity_payload(self) -> None:  # ruff: ignore[unused-self]
         """Source timestamps stay outside coordinator/entity-visible state."""
         from datetime import UTC, datetime  # ruff: ignore[import-outside-top-level]
 
@@ -286,7 +286,7 @@ class TestProvenanceIsolation:
         assert "request_id" not in result.payload
         assert result.provenance["pvPw"].request_id == "mqtt-42"
 
-    def test_same_field_different_sections_independent_provenance(self) -> None:  # ruff: ignore[no-self-use]
+    def test_same_field_different_sections_independent_provenance(self) -> None:  # ruff: ignore[unused-self]
         """One section's timestamp must never block another section."""
         from datetime import UTC, datetime  # ruff: ignore[import-outside-top-level]
 
@@ -329,7 +329,7 @@ class TestReconnectIndependence:
     """Test that reconnect loops are bounded and independent."""
 
     @pytest.mark.asyncio()
-    async def test_ble_reconnect_does_not_block_http(self) -> None:  # ruff: ignore[no-self-use]
+    async def test_ble_reconnect_does_not_block_http(self) -> None:  # ruff: ignore[unused-self]
         """BLE reconnect retry doesn't stall HTTP coordinator."""
         coordinator = _coordinator()
         coordinator._ble_listener = None  # ruff: ignore[private-member-access]
@@ -341,7 +341,7 @@ class TestReconnectIndependence:
         async def failing_ble_start() -> None:  # ruff: ignore[unused-async]
             nonlocal call_count
             call_count += 1
-            raise RuntimeError("BLE unavailable")  # ruff: ignore[raise-vanilla-args]
+            raise RuntimeError("BLE unavailable")  # ruff: ignore[raise-exception-with-message]
 
         # HTTP should still be able to run
         coordinator.api.async_get_device_property = AsyncMock(
@@ -353,7 +353,7 @@ class TestReconnectIndependence:
         assert result == {"soc": 73, "batState": 1}
 
     @pytest.mark.asyncio()
-    async def test_mqtt_reconnect_does_not_block_ble(self) -> None:  # ruff: ignore[no-self-use]
+    async def test_mqtt_reconnect_does_not_block_ble(self) -> None:  # ruff: ignore[unused-self]
         """MQTT reconnect retry doesn't stall BLE."""
         coordinator = _coordinator()
         coordinator._mqtt = None  # ruff: ignore[private-member-access]
@@ -361,7 +361,7 @@ class TestReconnectIndependence:
 
         # MQTT start fails
         async def failing_mqtt_start() -> None:  # ruff: ignore[unused-async]
-            raise RuntimeError("MQTT unavailable")  # ruff: ignore[raise-vanilla-args]
+            raise RuntimeError("MQTT unavailable")  # ruff: ignore[raise-exception-with-message]
 
         coordinator.async_start_mqtt = failing_mqtt_start
 
@@ -393,7 +393,7 @@ class TestCommandRoutingIsolation:
             ["set_peaks_troughs", "ble"],
         ],
     )
-    def test_command_transport_mapping(  # ruff: ignore[no-self-use]
+    def test_command_transport_mapping(  # ruff: ignore[unused-self]
         self, command: str, expected_transport: str
     ) -> None:
         """Commands only route through their proven transport."""

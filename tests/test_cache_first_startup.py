@@ -133,7 +133,7 @@ class TestTransportSupervisor:
         async def mock_start() -> None:
             nonlocal call_count
             call_count += 1
-            if call_count < 2:
+            if call_count < 3:
                 raise RuntimeError("simulated failure")
 
         config = SupervisorConfig(
@@ -161,7 +161,7 @@ class TestTransportSupervisor:
 
         # Should have retried and succeeded
         assert supervisor.state == SupervisorState.RUNNING
-        assert call_count >= 2
+        assert call_count >= 3
 
         await supervisor.async_stop()
 
@@ -441,3 +441,58 @@ class TestCacheFirstStartup:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+async def test_supervisor_stop_failure_releases_state(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A failed stop is reported while the supervisor reaches STOPPED."""
+    stop = AsyncMock(side_effect=RuntimeError("transport stop failed"))
+    supervisor = TransportSupervisor(
+        hass,
+        Mock(),
+        Mock(),
+        SupervisorConfig(
+            name="test-transport",
+            enabled_check=lambda _entry: True,
+            start_fn=AsyncMock(),
+            stop_fn=stop,
+        ),
+    )
+    await supervisor.async_start()
+
+    await supervisor.async_stop()
+
+    stop.assert_awaited_once_with()
+    assert supervisor.state is SupervisorState.STOPPED
+    assert "transport stop failed" in caplog.text
+
+
+async def test_supervisor_health_exception_does_not_end_monitor(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An exceptional probe cannot stop a subsequent unhealthy probe."""
+    health = Mock(side_effect=[RuntimeError("probe failed"), False])
+    supervisor = TransportSupervisor(
+        hass,
+        Mock(),
+        Mock(),
+        SupervisorConfig(
+            name="test-transport",
+            enabled_check=lambda _entry: True,
+            start_fn=AsyncMock(),
+            stop_fn=AsyncMock(),
+            health_check_fn=health,
+        ),
+    )
+    supervisor._state = SupervisorState.RUNNING
+    reconnect = Mock()
+    monkeypatch.setattr(supervisor, "_schedule_reconnect", reconnect)
+    with patch(
+        "custom_components.jackery_solarvault.client.transport_supervisor.asyncio",
+        SimpleNamespace(sleep=AsyncMock(), CancelledError=asyncio.CancelledError),
+    ):
+        await supervisor._health_monitor()
+
+    assert supervisor.state is SupervisorState.DEGRADED
+    reconnect.assert_called_once_with()
+    assert health.call_count == 2  # ruff: ignore[magic-value-comparison]

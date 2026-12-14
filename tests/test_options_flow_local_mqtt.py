@@ -20,7 +20,7 @@ These tests pin:
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.jackery_solarvault.config_flow import JackeryOptionsFlow
 from custom_components.jackery_solarvault.const import (

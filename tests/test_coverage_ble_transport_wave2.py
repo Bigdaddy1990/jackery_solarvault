@@ -40,7 +40,7 @@ class _HassStub:
         """The active event loop."""
         return asyncio.get_running_loop()
 
-    def async_create_background_task(  # ruff: ignore[no-self-use]
+    def async_create_background_task(  # ruff: ignore[unused-self]
         self,
         target: Coroutine[Any, Any, None],
         *,
@@ -88,7 +88,7 @@ def _attach_session(
     )
 
 
-def _frame(  # ruff: ignore[too-many-arguments]
+def _frame(  # ruff: ignore[too-many-parameters]
     *,
     index: int = 1,
     count: int = 1,
@@ -432,7 +432,7 @@ async def test_new_client_is_disconnected_when_session_installation_fails(
         _client: object,
         _generation: int,
     ) -> _GattSession:
-        raise RuntimeError("retained session still owns the device")  # ruff: ignore[raise-vanilla-args]
+        raise RuntimeError("retained session still owns the device")  # ruff: ignore[raise-exception-with-message]
 
     monkeypatch.setattr(listener, "_install_session", _reject_install)
 
@@ -450,7 +450,7 @@ async def test_connection_task_factory_rejection_closes_runner_and_stays_local()
     rejected: Coroutine[Any, Any, None] | None = None
 
     class _RejectingHass(_HassStub):
-        def async_create_background_task(  # ruff: ignore[no-self-use]
+        def async_create_background_task(  # ruff: ignore[unused-self]
             self,
             target: Coroutine[Any, Any, None],
             *,
@@ -459,7 +459,7 @@ async def test_connection_task_factory_rejection_closes_runner_and_stays_local()
             del name
             nonlocal rejected
             rejected = target
-            raise RuntimeError("task factory rejected")  # ruff: ignore[raise-vanilla-args]
+            raise RuntimeError("task factory rejected")  # ruff: ignore[raise-exception-with-message]
 
     listener = _listener()
     listener._hass = cast("Any", _RejectingHass())  # ruff: ignore[private-member-access]
@@ -567,7 +567,7 @@ async def test_sink_failure_is_recorded_and_successful_frame_clears_it() -> None
         await asyncio.sleep(0)
         attempts += 1
         if attempts == 1:
-            raise RuntimeError("merge failed")  # ruff: ignore[raise-vanilla-args]
+            raise RuntimeError("merge failed")  # ruff: ignore[raise-exception-with-message]
         return True
 
     key = b"k" * 16
@@ -636,7 +636,7 @@ async def test_write_timeout_becomes_transport_error_without_stranding_ack() -> 
     class _Client:
         is_connected = True
 
-        async def write_gatt_char(  # ruff: ignore[no-self-use]
+        async def write_gatt_char(  # ruff: ignore[unused-self]
             self,
             _uuid: str,
             _blob: bytes,
@@ -850,3 +850,42 @@ async def test_expired_ble_prefix_does_not_capture_a_complete_page() -> None:
         )
     decode = JackerySolarVaultCoordinator._decode_ble_payload  # ruff: ignore[private-member-access]
     assert decode("dev", observations[-1]) == {"pvPw": 123}
+
+
+async def test_ble_stop_notify_error_uses_disconnect_fallback() -> None:
+    """A failed notification unsubscribe still quiesces and releases the session."""
+    listener = _listener()
+    client = SimpleNamespace(
+        is_connected=True,
+        stop_notify=AsyncMock(side_effect=RuntimeError("unsubscribe failed")),
+        disconnect=AsyncMock(),
+    )
+    session = _attach_session(listener, "dev", client)
+    session.notify_started = True
+
+    await listener.async_stop()
+
+    client.stop_notify.assert_awaited_once_with(ble.BLE_NOTIFY_CHAR_UUID)
+    client.disconnect.assert_awaited_once_with()
+    assert not session.active
+    assert not session.accepting_notifications
+    assert "dev" not in listener._sessions  # ruff: ignore[private-member-access]
+
+
+async def test_ble_stop_observes_completed_runner_failure(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Completed failures must be logged, not left as unobserved task errors."""
+    runner = asyncio.create_task(
+        AsyncMock(side_effect=RuntimeError("BLE runner failed"))(),
+        name="failed-ble-runner",
+    )
+    await asyncio.gather(runner, return_exceptions=True)
+
+    pending = await JackeryBleListener._async_stop_connection_tasks(  # ruff: ignore[private-member-access]
+        [runner]
+    )
+
+    assert pending == set()
+    assert "failed-ble-runner" in caplog.text
+    assert "BLE runner failed" in caplog.text

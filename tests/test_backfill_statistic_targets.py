@@ -9,7 +9,7 @@ documented ``fallback_sources`` of the same day sensors.
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.jackery_solarvault.const import (
     APP_DEVICE_STAT_BATTERY_TO_GRID,

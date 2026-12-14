@@ -25,22 +25,22 @@ from homeassistant.helpers.entity import EntityCategory
 class TestRoundedInt:
     """Test _rounded_int helper function."""
 
-    def test_int_returns_int(self) -> None:  # ruff: ignore[no-self-use]
+    def test_int_returns_int(self) -> None:  # ruff: ignore[unused-self]
         """Test integer input returns integer."""
         assert _rounded_int(5) == 5  # ruff: ignore[magic-value-comparison]
 
-    def test_float_rounds(self) -> None:  # ruff: ignore[no-self-use]
+    def test_float_rounds(self) -> None:  # ruff: ignore[unused-self]
         """Test float input rounds to nearest int."""
         assert _rounded_int(5.4) == 5  # ruff: ignore[magic-value-comparison]
         assert _rounded_int(5.5) == 6  # ruff: ignore[magic-value-comparison]
         assert _rounded_int(5.6) == 6  # ruff: ignore[magic-value-comparison]
 
-    def test_string_number(self) -> None:  # ruff: ignore[no-self-use]
+    def test_string_number(self) -> None:  # ruff: ignore[unused-self]
         """Test string number input."""
         assert _rounded_int("5") == 5  # ruff: ignore[magic-value-comparison]
         assert _rounded_int("5.5") == 6  # ruff: ignore[magic-value-comparison]
 
-    def test_invalid_raises(self) -> None:  # ruff: ignore[no-self-use]
+    def test_invalid_raises(self) -> None:  # ruff: ignore[unused-self]
         """Test invalid input raises HomeAssistantError."""
         from homeassistant.exceptions import HomeAssistantError  # ruff: ignore[import-outside-top-level]
 
@@ -51,15 +51,15 @@ class TestRoundedInt:
 class TestWireInt:
     """Test _wire_int helper function."""
 
-    def test_int_returns_int(self) -> None:  # ruff: ignore[no-self-use]
+    def test_int_returns_int(self) -> None:  # ruff: ignore[unused-self]
         """Test integer input returns integer."""
         assert _wire_int(5) == 5  # ruff: ignore[magic-value-comparison]
 
-    def test_string_number(self) -> None:  # ruff: ignore[no-self-use]
+    def test_string_number(self) -> None:  # ruff: ignore[unused-self]
         """Test string number input."""
         assert _wire_int("5") == 5  # ruff: ignore[magic-value-comparison]
 
-    def test_invalid_raises(self) -> None:  # ruff: ignore[no-self-use]
+    def test_invalid_raises(self) -> None:  # ruff: ignore[unused-self]
         """Test invalid input raises HomeAssistantError."""
         from homeassistant.exceptions import HomeAssistantError  # ruff: ignore[import-outside-top-level]
 
@@ -70,19 +70,19 @@ class TestWireInt:
 class TestWireFloat:
     """Test _wire_float helper function."""
 
-    def test_float_returns_float(self) -> None:  # ruff: ignore[no-self-use]
+    def test_float_returns_float(self) -> None:  # ruff: ignore[unused-self]
         """Test float input returns float."""
         assert _wire_float(5.5) == 5.5  # ruff: ignore[float-equality-comparison]  # ruff: ignore[magic-value-comparison]
 
-    def test_int_returns_float(self) -> None:  # ruff: ignore[no-self-use]
+    def test_int_returns_float(self) -> None:  # ruff: ignore[unused-self]
         """Test integer input returns float."""
         assert _wire_float(5) == 5.0  # ruff: ignore[float-equality-comparison]  # ruff: ignore[magic-value-comparison]
 
-    def test_string_number(self) -> None:  # ruff: ignore[no-self-use]
+    def test_string_number(self) -> None:  # ruff: ignore[unused-self]
         """Test string number input."""
         assert _wire_float("5.5") == 5.5  # ruff: ignore[float-equality-comparison]  # ruff: ignore[magic-value-comparison]
 
-    def test_invalid_raises(self) -> None:  # ruff: ignore[no-self-use]
+    def test_invalid_raises(self) -> None:  # ruff: ignore[unused-self]
         """Test invalid input raises HomeAssistantError."""
         from homeassistant.exceptions import HomeAssistantError  # ruff: ignore[import-outside-top-level]
 
@@ -93,29 +93,29 @@ class TestWireFloat:
 class TestMaxFeedGridDynamicMax:
     """Test _max_feed_grid_dynamic_max helper function."""
 
-    def test_feed_limit_over_800(self) -> None:  # ruff: ignore[no-self-use]
+    def test_feed_limit_over_800(self) -> None:  # ruff: ignore[unused-self]
         """Test feed limit over 800 returns 2500."""
         payload = {"properties": {"maxFeedGrid": 1000}}
         assert _max_feed_grid_dynamic_max(payload) == 2500.0  # ruff: ignore[float-equality-comparison]  # ruff: ignore[magic-value-comparison]
 
-    def test_max_grid_std_pw_over_800(self) -> None:  # ruff: ignore[no-self-use]
+    def test_max_grid_std_pw_over_800(self) -> None:  # ruff: ignore[unused-self]
         """Test maxGridStdPw over 800 returns 2500."""
         payload = {"properties": {"maxGridStdPw": 1000}}
         assert _max_feed_grid_dynamic_max(payload) == 2500.0  # ruff: ignore[float-equality-comparison]  # ruff: ignore[magic-value-comparison]
 
-    def test_max_out_pw_over_800(self) -> None:  # ruff: ignore[no-self-use]
+    def test_max_out_pw_over_800(self) -> None:  # ruff: ignore[unused-self]
         """Test maxOutPw over 800 returns 2500."""
         payload = {"properties": {"maxOutPw": 1000}}
         assert _max_feed_grid_dynamic_max(payload) == 2500.0  # ruff: ignore[float-equality-comparison]  # ruff: ignore[magic-value-comparison]
 
-    def test_all_under_800(self) -> None:  # ruff: ignore[no-self-use]
+    def test_all_under_800(self) -> None:  # ruff: ignore[unused-self]
         """Test all values under 800 returns 800."""
         payload = {
             "properties": {"maxFeedGrid": 600, "maxGridStdPw": 600, "maxOutPw": 600}
         }
         assert _max_feed_grid_dynamic_max(payload) == 800.0  # ruff: ignore[float-equality-comparison]  # ruff: ignore[magic-value-comparison]
 
-    def test_missing_values_defaults(self) -> None:  # ruff: ignore[no-self-use]
+    def test_missing_values_defaults(self) -> None:  # ruff: ignore[unused-self]
         """Test missing values use defaults."""
         payload = {"properties": {}}
         assert _max_feed_grid_dynamic_max(payload) == 2500.0  # ruff: ignore[float-equality-comparison]  # ruff: ignore[magic-value-comparison]
@@ -124,14 +124,14 @@ class TestMaxFeedGridDynamicMax:
 class TestMaxFeedGridAllowedValues:
     """Test _max_feed_grid_allowed_values helper function."""
 
-    def test_under_800_returns_single(self) -> None:  # ruff: ignore[no-self-use]
+    def test_under_800_returns_single(self) -> None:  # ruff: ignore[unused-self]
         """Test dynamic max under 800 returns single value."""
         payload = {
             "properties": {"maxFeedGrid": 600, "maxGridStdPw": 600, "maxOutPw": 600}
         }  # noqa: E501, RUF100, RUF105
         assert _max_feed_grid_allowed_values(payload) == (800.0,)
 
-    def test_over_800_returns_both(self) -> None:  # ruff: ignore[no-self-use]
+    def test_over_800_returns_both(self) -> None:  # ruff: ignore[unused-self]
         """Test dynamic max over 800 returns both values."""
         payload = {"properties": {"maxFeedGrid": 1000}}
         assert _max_feed_grid_allowed_values(payload) == (800.0, 2500.0)
@@ -140,27 +140,27 @@ class TestMaxFeedGridAllowedValues:
 class TestSingleTariffDynamicUnit:
     """Test _single_tariff_dynamic_unit helper function."""
 
-    def test_single_currency(self) -> None:  # ruff: ignore[no-self-use]
+    def test_single_currency(self) -> None:  # ruff: ignore[unused-self]
         """Test single currency from price section."""
         payload = {"price": {"singleCurrency": "$"}}
         assert _single_tariff_dynamic_unit(payload) == "$"
 
-    def test_currency(self) -> None:  # ruff: ignore[no-self-use]
+    def test_currency(self) -> None:  # ruff: ignore[unused-self]
         """Test currency from price section."""
         payload = {"price": {"currency": "€"}}
         assert _single_tariff_dynamic_unit(payload) == "€"
 
-    def test_single_currency_code(self) -> None:  # ruff: ignore[no-self-use]
+    def test_single_currency_code(self) -> None:  # ruff: ignore[unused-self]
         """Test single currency code from price section."""
         payload = {"price": {"singleCurrencyCode": "USD"}}
         assert _single_tariff_dynamic_unit(payload) == "USD"
 
-    def test_currency_code(self) -> None:  # ruff: ignore[no-self-use]
+    def test_currency_code(self) -> None:  # ruff: ignore[unused-self]
         """Test currency code from price section."""
         payload = {"price": {"currencyCode": "EUR"}}
         assert _single_tariff_dynamic_unit(payload) == "EUR"
 
-    def test_default_euro(self) -> None:  # ruff: ignore[no-self-use]
+    def test_default_euro(self) -> None:  # ruff: ignore[unused-self]
         """Test default euro when no currency found."""
         payload = {"price": {}}
         assert _single_tariff_dynamic_unit(payload) == "€"
@@ -169,7 +169,7 @@ class TestSingleTariffDynamicUnit:
 class TestJackeryNumber:
     """Test JackeryNumber class."""
 
-    def _create_coordinator(self, data=None) -> MagicMock:  # ruff: ignore[no-self-use]  # ruff: ignore[missing-type-function-argument]
+    def _create_coordinator(self, data=None) -> MagicMock:  # ruff: ignore[unused-self]  # ruff: ignore[unannotated-parameter]
         """Create a mock coordinator."""
         coordinator = MagicMock()
         coordinator.data = data or {}
@@ -187,10 +187,10 @@ class TestJackeryNumber:
         coordinator.async_portable_set_custom_use_battery = AsyncMock()
         return coordinator
 
-    def _create_number(  # ruff: ignore[no-self-use]
+    def _create_number(  # ruff: ignore[unused-self]
         self,
         coordinator: MagicMock,
-        key="soc_charge_limit_set",  # ruff: ignore[missing-type-function-argument]
+        key="soc_charge_limit_set",  # ruff: ignore[unannotated-parameter]
     ) -> JackeryNumber:
         """Create a number instance for testing."""
         description = JackeryNumberDescription(
@@ -342,20 +342,21 @@ class TestJackeryNumber:
     @pytest.mark.asyncio()
     async def test_async_set_native_value_invalid_range(self) -> None:
         """Test async_set_native_value with invalid range."""
-        from homeassistant.exceptions import HomeAssistantError  # ruff: ignore[import-outside-top-level]
+        from homeassistant.exceptions import ServiceValidationError  # ruff: ignore[import-outside-top-level]
 
         coordinator = self._create_coordinator()
         sensor = self._create_number(coordinator)
 
-        with pytest.raises(HomeAssistantError, match="invalid_number_range"):
+        with pytest.raises(ServiceValidationError) as exc_info:
             await sensor.async_set_native_value(150)
+        assert exc_info.value.translation_key == "invalid_number_range"
 
 
 class TestAsyncSetupEntry:
     """Test async_setup_entry function."""
 
     @pytest.mark.asyncio()
-    async def test_async_setup_entry(self) -> None:  # ruff: ignore[no-self-use]
+    async def test_async_setup_entry(self) -> None:  # ruff: ignore[unused-self]
         """Test async_setup_entry creates number entities."""
         hass = MagicMock()
         config_entry = MagicMock()

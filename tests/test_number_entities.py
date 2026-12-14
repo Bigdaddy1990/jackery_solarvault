@@ -34,7 +34,11 @@ from custom_components.jackery_solarvault.number import (
     JackeryNumber,
     async_setup_entry,
 )
-from homeassistant.exceptions import ConfigEntryAuthFailed, ServiceValidationError
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    HomeAssistantError,
+    ServiceValidationError,
+)
 
 _DEVICE_ID = "dev-1"
 
@@ -375,3 +379,20 @@ async def test_setup_entry_creates_portable_family_for_legacy_device() -> None:
     keys = {ent.entity_description.key for ent in added}
     assert keys
     assert all(k.startswith("portable_") for k in keys)
+
+
+async def test_unexpected_setter_failure_is_translated_and_refreshes() -> None:
+    """Unknown transport errors cannot bypass the entity's refresh contract."""
+    entity = _number(
+        "soc_charge_limit_set",
+        {_DEVICE_ID: {PAYLOAD_PROPERTIES: {FIELD_SOC_CHG_LIMIT: 50}}},
+    )
+    coordinator = cast("MagicMock", entity.coordinator)
+    coordinator.async_set_soc_limits.side_effect = RuntimeError("setter failed")
+    coordinator.async_request_refresh = AsyncMock()
+
+    with pytest.raises(HomeAssistantError) as error:
+        await entity.async_set_native_value(75.0)
+
+    assert error.value.translation_key == "setter_failed"
+    coordinator.async_request_refresh.assert_awaited_once_with()

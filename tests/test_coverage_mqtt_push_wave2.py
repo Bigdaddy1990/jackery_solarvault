@@ -5,7 +5,7 @@ import contextlib
 import ssl
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Self, cast, override
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 from aiomqtt import MqttError
 import pytest
@@ -294,7 +294,7 @@ async def test_publish_error_invalidates_only_current_cloud_session(
         async def publish(
             self, topic: str, payload: str, *, qos: int, retain: bool
         ) -> None:
-            raise MqttError("socket lost")  # ruff: ignore[raise-vanilla-args]
+            raise MqttError("socket lost")  # ruff: ignore[raise-exception-with-message]
 
     client = _client(hass)
     client._client = cast("Any", _FailingPublisher())  # ruff: ignore[private-member-access]
@@ -513,3 +513,46 @@ async def test_stop_cancels_lifecycle_but_drains_messages_and_clears_cloud_state
     for task in (runner, message_task, lifecycle_task):
         with contextlib.suppress(asyncio.CancelledError):
             await task
+
+
+async def test_unexpected_cloud_setup_failure_notifies_connection_waiters(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An unexpected setup exception becomes a visible connection failure."""
+    client = _client(hass)
+    monkeypatch.setattr(
+        mqtt_push.aiomqtt,
+        "Client",
+        MagicMock(side_effect=RuntimeError("cloud broker setup failed")),
+    )
+
+    await _run_owned_session(client, topics=())
+
+    assert not client.is_connected
+    assert client._connected_event.is_set()  # ruff: ignore[private-member-access]
+    assert (
+        client.diagnostics_snapshot()["last_error"]
+        == "connect failed: RuntimeError: **REDACTED**"
+    )
+
+
+async def test_cloud_stop_reaps_failed_owned_runner(
+    hass: HomeAssistant,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A failed runner is observed and its handle is released on shutdown."""
+    client = _client(hass)
+    runner = asyncio.create_task(
+        AsyncMock(side_effect=RuntimeError("runner failed"))(),
+        name="failed-cloud-runner",
+    )
+    client._runner_task = runner  # ruff: ignore[private-member-access]
+    await asyncio.gather(runner, return_exceptions=True)
+
+    await client.async_stop()
+
+    assert client._runner_task is None  # ruff: ignore[private-member-access]
+    assert not client.is_connected
+    assert "failed-cloud-runner" in caplog.text
+    assert "runner failed" in caplog.text

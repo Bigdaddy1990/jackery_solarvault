@@ -60,7 +60,7 @@ class SyncRequirementsTests(unittest.TestCase):
         updated = updated.replace(
             self.requirement_line(updated, "hypothesis"), "hypothesis>=999.0.0\n"
         )
-        for name in ("coverage[toml]", "pytest-homeassistant-custom-component"):
+        for name in ("coverage[toml]", "pytest-homeassistant"):
             updated = updated.replace(
                 self.requirement_line(updated, name), f"{name}>=999.0.0\n"
             )

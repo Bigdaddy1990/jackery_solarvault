@@ -14,11 +14,10 @@ updates:
       prefix: "deps"
       prefix-development: "deps"
       include: "scope"
-    # HA 2026.9.4 uses pytest plugin 0.13.367, which pins coverage==7.15.4.
-    # Revisit with an explicitly reviewed HA minimum / pytest-stack upgrade.
+    # HA 2026.12.2 still pins PyYAML 6.0.3; see #568.
     ignore:
-      - dependency-name: "coverage"
-        versions: [">7.15.4"]
+      - dependency-name: "pyyaml"
+        versions: [">6.0.3"]
     groups:
       security:
         applies-to: "security-updates"
