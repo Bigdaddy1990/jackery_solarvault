@@ -82,20 +82,20 @@ async def test_stat_refresh_failure_does_not_strand_peer(
         else:
             scoped.setattr(getattr(bad, failing_methods[stage]), "side_effect", error)
             if stage == "recover":
-                scoped.setattr(bad._refresh_cache, "side_effect", error)
+                scoped.setattr(bad._refresh_cache, "side_effect", error)  # ruff: ignore[private-member-access]
         batch.request(bad, write_state=True)
         batch.request(peer, write_state=True)
         await _finish_batch(batch)
 
-    peer._write_cached_state.assert_called_once_with()
+    peer._write_cached_state.assert_called_once_with()  # ruff: ignore[private-member-access]
     assert failure_log in caplog.text
     assert "bad-device" in caplog.text
-    bad._write_cached_state.reset_mock()
+    bad._write_cached_state.reset_mock()  # ruff: ignore[private-member-access]
 
     batch.request(bad, write_state=True)
     await _finish_batch(batch)
 
-    bad._write_cached_state.assert_called_once_with()
+    bad._write_cached_state.assert_called_once_with()  # ruff: ignore[private-member-access]
     assert not batch._failure_signatures  # ruff: ignore[private-member-access]
 
 
@@ -126,7 +126,7 @@ async def test_failed_batch_can_be_restarted(
             await _finish_batch(batch)
         assert "execute statistic refresh batch" in caplog.text
 
-    entity._write_cached_state.assert_not_called()
+    entity._write_cached_state.assert_not_called()  # ruff: ignore[private-member-access]
     batch.request(entity, write_state=True)
     await _finish_batch(batch)
-    entity._write_cached_state.assert_called_once_with()
+    entity._write_cached_state.assert_called_once_with()  # ruff: ignore[private-member-access]
