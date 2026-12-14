@@ -549,3 +549,58 @@ async def test_parallel_local_mqtt_reconcile_starts_only_one_subscriber(hass) ->
             await asyncio.gather(*pending, return_exceptions=True)
 
     assert starts == 1
+
+async def test_partial_platform_rollback_reports_unexpected_failure(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Rollback failure is visible without escaping the cleanup boundary."""
+    hass = MagicMock()
+    entry = MagicMock()
+    hass.config_entries.async_unload_platforms = AsyncMock(
+        side_effect=RuntimeError("platform rollback failed")
+    )
+
+    assert not await integration._async_unload_partial_platforms(  # ruff: ignore[private-member-access]
+        hass, entry
+    )
+    assert "platform rollback failed" in caplog.text
+
+
+async def test_failed_entry_background_task_is_reaped(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A failed task cannot keep a stale entry-owned runtime slot."""
+    hass = MagicMock()
+    hass.data = {}
+    entry = MagicMock(entry_id="entry-test")
+    task = asyncio.create_task(
+        AsyncMock(side_effect=RuntimeError("entry task failed"))(),
+        name="failed-entry-task",
+    )
+    integration._store_entry_runtime_task(  # ruff: ignore[private-member-access]
+        hass, entry, "worker", task
+    )
+    await asyncio.gather(task, return_exceptions=True)
+
+    assert "worker" not in hass.data[DOMAIN][entry.entry_id]
+    assert "entry task failed" in caplog.text
+
+
+async def test_shutdown_wait_observes_failed_entry_task(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A failed task's result is consumed at the entry shutdown boundary."""
+    hass = MagicMock()
+    entry = MagicMock(entry_id="entry-test")
+    task = asyncio.create_task(
+        AsyncMock(side_effect=RuntimeError("shutdown task failed"))()
+    )
+    await asyncio.gather(task, return_exceptions=True)
+
+    with caplog.at_level(logging.DEBUG):
+        await integration._async_await_cancelled_runtime_task(  # ruff: ignore[private-member-access]
+            hass, entry, task, label="entry shutdown"
+        )
+
+    assert "shutdown task failed" in caplog.text
+

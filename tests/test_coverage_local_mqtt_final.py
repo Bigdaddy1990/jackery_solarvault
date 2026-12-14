@@ -2,7 +2,7 @@
 
 import asyncio
 from typing import TYPE_CHECKING, Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -145,3 +145,36 @@ async def test_oversized_payload_is_dropped_before_decoding(
 def cast_str(value: object) -> str:
     """Return a diagnostic value as text for an explicit substring assertion."""
     return str(value)
+
+async def test_unexpected_broker_setup_failure_releases_connection(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Non-MQTT setup failures leave the client disconnected and diagnosable."""
+    client = JackeryLocalMqttClient(hass, host="localhost")
+    monkeypatch.setattr(
+        local_mqtt,
+        "MqttClient",
+        MagicMock(side_effect=RuntimeError("broker setup failed")),
+    )
+
+    assert not await client._async_run_session()  # ruff: ignore[private-member-access]
+    assert not client.is_connected
+    assert "broker setup failed" in client.diagnostics_snapshot()["last_error"]
+
+
+async def test_snapshot_failure_is_visible_without_losing_connection(
+    hass: HomeAssistant,
+) -> None:
+    """Snapshot failure must not disconnect an otherwise healthy broker."""
+    requester = AsyncMock(side_effect=RuntimeError("snapshot failed"))
+    client = JackeryLocalMqttClient(hass, host="localhost")
+    client.set_snapshot_requester(requester, interval_sec=60)
+    client._connected = True  # ruff: ignore[private-member-access]
+
+    await client._async_request_snapshot()  # ruff: ignore[private-member-access]
+
+    requester.assert_awaited_once_with()
+    assert client.is_connected
+    assert "snapshot failed" in client.diagnostics_snapshot()["last_error"]
+

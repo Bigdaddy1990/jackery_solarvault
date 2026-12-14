@@ -394,3 +394,90 @@ async def test_layer5_stop_task_factory_failure_keeps_transport_retryable() -> N
     assert transport.operation is not None
     # pyrefly: ignore [missing-attribute]
     assert transport.operation.cr_frame is None
+
+async def test_completed_http_failure_is_observed_during_shutdown(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An already failed HTTP task must be logged and removed from tracking."""
+    coordinator = _bare_coordinator(hass)
+    task = asyncio.create_task(
+        AsyncMock(side_effect=RuntimeError("HTTP task failed"))(),
+        name="failed-http-update",
+    )
+    await asyncio.gather(task, return_exceptions=True)
+    coordinator._active_http_update_tasks = {task}  # ruff: ignore[private-member-access]
+
+    await coordinator._async_cancel_active_http_updates_for_shutdown()  # ruff: ignore[private-member-access]
+
+    assert not coordinator._active_http_update_tasks  # ruff: ignore[private-member-access]
+    assert "HTTP task failed" in caplog.text
+
+
+async def test_supplemental_cleanup_observes_failed_task(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Failed supplemental work cannot prevent other transport cleanup."""
+    coordinator = _bare_coordinator(hass)
+    task = asyncio.create_task(
+        AsyncMock(side_effect=RuntimeError("supplemental task failed"))(),
+        name="failed-supplemental-task",
+    )
+    await asyncio.gather(task, return_exceptions=True)
+    coordinator._async_flush_payload_debug_events = AsyncMock()  # ruff: ignore[private-member-access]
+    coordinator._supplemental_transport_tasks = MagicMock(return_value={task})  # ruff: ignore[private-member-access]
+    retain = MagicMock()
+    coordinator._retain_pending_supplemental_tasks = retain  # ruff: ignore[private-member-access]
+    stop = AsyncMock(return_value=[])
+    coordinator._async_stop_layer5_transports = stop  # ruff: ignore[private-member-access]
+
+    await coordinator.async_stop_supplemental_transports()
+
+    retain.assert_called_once_with(set())
+    stop.assert_awaited_once_with()
+    assert "supplemental task failed" in caplog.text
+
+
+async def test_layer5_sync_and_async_stop_failures_retain_exact_owner(
+    hass: HomeAssistant,
+) -> None:
+    """Both immediate and deferred stop errors preserve retryable ownership."""
+    coordinator = _bare_coordinator(hass)
+    mqtt = SimpleNamespace(
+        async_stop=MagicMock(side_effect=RuntimeError("MQTT stop failed"))
+    )
+    ble = SimpleNamespace(
+        async_stop=AsyncMock(side_effect=RuntimeError("BLE stop failed"))
+    )
+    vars(coordinator)["_mqtt"] = mqtt
+    vars(coordinator)["_ble_listener"] = ble
+
+    errors = await coordinator._async_stop_layer5_transports()  # ruff: ignore[private-member-access]
+
+    assert set(errors) == {
+        "MQTT stop failed: MQTT stop failed",
+        "BLE stop failed: BLE stop failed",
+    }
+    assert coordinator._mqtt is mqtt  # ruff: ignore[private-member-access]
+    assert coordinator._ble_listener is ble  # ruff: ignore[private-member-access]
+
+
+async def test_ble_reconcile_failure_keeps_owner_and_http_independent(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A failed optional BLE restart must not replace its current owner."""
+    coordinator = _bare_coordinator(hass)
+    coordinator._shutdown_started = False  # ruff: ignore[private-member-access]
+    listener = SimpleNamespace(
+        async_stop=AsyncMock(side_effect=RuntimeError("BLE stop failed"))
+    )
+    vars(coordinator)["_ble_listener"] = listener
+    start = AsyncMock()
+    coordinator.async_start_ble_transport = start
+
+    await coordinator.async_reconcile_ble_transport()
+
+    listener.async_stop.assert_awaited_once_with()
+    assert coordinator._ble_listener is listener  # ruff: ignore[private-member-access]
+    start.assert_not_awaited()
+    assert "HTTP remains active" in caplog.text
+

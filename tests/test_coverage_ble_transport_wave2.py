@@ -850,3 +850,42 @@ async def test_expired_ble_prefix_does_not_capture_a_complete_page() -> None:
         )
     decode = JackerySolarVaultCoordinator._decode_ble_payload  # ruff: ignore[private-member-access]
     assert decode("dev", observations[-1]) == {"pvPw": 123}
+
+async def test_ble_stop_notify_error_uses_disconnect_fallback() -> None:
+    """A failed notification unsubscribe still quiesces and releases the session."""
+    listener = _listener()
+    client = SimpleNamespace(
+        is_connected=True,
+        stop_notify=AsyncMock(side_effect=RuntimeError("unsubscribe failed")),
+        disconnect=AsyncMock(),
+    )
+    session = _attach_session(listener, "dev", client)
+    session.notify_started = True
+
+    await listener.async_stop()
+
+    client.stop_notify.assert_awaited_once_with(ble.BLE_NOTIFY_CHAR_UUID)
+    client.disconnect.assert_awaited_once_with()
+    assert not session.active
+    assert not session.accepting_notifications
+    assert "dev" not in listener._sessions  # ruff: ignore[private-member-access]
+
+
+async def test_ble_stop_observes_completed_runner_failure(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Completed failures must be logged, not left as unobserved task errors."""
+    runner = asyncio.create_task(
+        AsyncMock(side_effect=RuntimeError("BLE runner failed"))(),
+        name="failed-ble-runner",
+    )
+    await asyncio.gather(runner, return_exceptions=True)
+
+    pending = await JackeryBleListener._async_stop_connection_tasks(  # ruff: ignore[private-member-access]
+        [runner]
+    )
+
+    assert pending == set()
+    assert "failed-ble-runner" in caplog.text
+    assert "BLE runner failed" in caplog.text
+
