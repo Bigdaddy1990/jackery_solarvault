@@ -136,8 +136,7 @@ def test_coverage_xml_rejects_entity_expansion(tmp_path: Path) -> None:
     index.write_text("report")
     xml = tmp_path / "coverage.xml"
     xml.write_text(
-        '<!DOCTYPE coverage [<!ENTITY rate "0.99">]>'
-        '<coverage line-rate="&rate;"/>'
+        '<!DOCTYPE coverage [<!ENTITY rate "0.99">]><coverage line-rate="&rate;"/>'
     )
     out = tmp_path / "out"
     with pytest.raises(DefusedXmlException):
