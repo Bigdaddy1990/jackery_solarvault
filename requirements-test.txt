@@ -9,6 +9,7 @@ attrs>=26.1.0
 autotyping>=24.9.0
 coverage[toml]>=7.15.4
 cryptography  # Core constrains the version; tests import it directly
+defusedxml>=0.7.1
 homeassistant==2026.12.2
 hypothesis>=6.170.32
 ifaddr>=0.2.0

@@ -192,6 +192,7 @@ ALWAYS_TEST: list[str] = [
     'autotyping',
     'coverage[toml]',
     'cryptography',
+    'defusedxml',
     'homeassistant',
     'hypothesis',
     'ifaddr',

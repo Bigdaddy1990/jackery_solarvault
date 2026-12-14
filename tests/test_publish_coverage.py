@@ -5,6 +5,7 @@ import tarfile
 from typing import TYPE_CHECKING
 from unittest.mock import Mock
 
+from defusedxml.common import DefusedXmlException
 import pytest
 from scripts.publish_coverage import build_bundle, publish_bundle
 
@@ -97,7 +98,7 @@ def test_publish_preserves_other_paths_and_requests_build(tmp_path: Path) -> Non
 def test_wrong_pages_target_never_writes(tmp_path: Path, branch: str) -> None:
     """The configured Pages branch, not the integration branch, is writable."""
     bundle, api = _publication_fixture(tmp_path)
-    with pytest.raises(ValueError, match="Pages|branch"):
+    with pytest.raises(ValueError, match=r"Pages|branch"):
         publish_bundle(bundle, "owner/repo", branch, "coverage", "refs/heads/main", api)
     assert all(call.args[0] == "GET" for call in api.call_args_list)
 
@@ -125,3 +126,19 @@ def test_failed_nonforce_update_does_not_request_build(tmp_path: Path) -> None:
     assert not any(
         call.args[1].endswith("/pages/builds") for call in api.call_args_list
     )
+
+def test_coverage_xml_rejects_entity_expansion(tmp_path: Path) -> None:
+    """Reject entity declarations before creating a publishable report."""
+    html = tmp_path / "html"
+    html.mkdir()
+    index = html / "index.html"
+    index.write_text("report")
+    xml = tmp_path / "coverage.xml"
+    xml.write_text(
+        '<!DOCTYPE coverage [<!ENTITY rate "0.99">]>'
+        '<coverage line-rate="&rate;"/>'
+    )
+    out = tmp_path / "out"
+    with pytest.raises(DefusedXmlException):
+        build_bundle(xml, index, out, "coverage", {})
+    assert not out.exists()
