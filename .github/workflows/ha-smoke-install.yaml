@@ -2,16 +2,15 @@ name: HA pip smoke test (py3.14)
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/ha-smoke-install.yaml"
+      - ".HA_VERSION"
   schedule:
     - cron: "0 5 * * *"
 
 permissions:
-  contents: write # for actions/checkout, if you're in a private repo
-  pull-requests: write
-  actions: write
-  checks: write
-  id-token: write # for Trusted Publishing + attest-action
-  issues: write
+  contents: read
 
 jobs:
   smoke:
@@ -20,9 +19,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.head_ref }}
-          # Value already defaults to true, but `persist-credentials` is required to push new commits to the repository.
-          persist-credentials: true
+          persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
@@ -33,20 +30,20 @@ jobs:
             requirements-test.txt
             pyproject.toml
 
-      - name: Show Python environment
-        run: python --version && pip --version
-
-      - name: Upgrade pip
-        run: python -m pip install --upgrade pip
+      - name: Create isolated Home Assistant environment
+        run: |
+          python -m venv "$RUNNER_TEMP/ha-smoke-venv"
+          "$RUNNER_TEMP/ha-smoke-venv/bin/python" --version
+          "$RUNNER_TEMP/ha-smoke-venv/bin/python" -m pip install --upgrade pip
 
       - name: Install Home Assistant and jackery_solarvault
         run: |
-          python -m pip install --no-cache-dir "homeassistant==$(cat .HA_VERSION)"
+          "$RUNNER_TEMP/ha-smoke-venv/bin/python" -m pip install --no-cache-dir "homeassistant==$(cat .HA_VERSION)"
           # `hass --script check_config` imports colorlog directly on Python 3.14.
           # Install it eagerly so the smoke gate does not rely on runtime auto-install.
-          python -m pip install --no-cache-dir "colorlog==6.10.1"
-          python -m pip install --no-cache-dir -e .
-          python -m pip check
+          "$RUNNER_TEMP/ha-smoke-venv/bin/python" -m pip install --no-cache-dir "colorlog==6.10.1"
+          "$RUNNER_TEMP/ha-smoke-venv/bin/python" -m pip install --no-cache-dir -e .
+          "$RUNNER_TEMP/ha-smoke-venv/bin/python" -m pip check
 
       - name: Prepare Home Assistant config
         run: |
@@ -60,4 +57,4 @@ jobs:
 
       - name: Validate installation with hass --script check_config
         run: |
-          hass --script check_config --config smoke-config
+          "$RUNNER_TEMP/ha-smoke-venv/bin/hass" --script check_config --config smoke-config
