@@ -30,7 +30,7 @@ pytest-homeassistant[bluetooth]==2026.12.2
 pytest-mock
 pytest-socket
 python-dateutil
-python_discovery>=1.9.14
+python_discovery>=1.9.15
 pyyaml>=6.0.3  # Home Assistant constrains PyYAML; security follow-up #568
 ruff==0.17.7
 serialx==1.15.1
