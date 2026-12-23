@@ -414,12 +414,12 @@ hass = "homeassistant.__main__:main"
 
 [dependency-groups]
 dev = [
-    "homeassistant==2026.12.2",
+    "homeassistant==2026.12.3",
     "pyrefly",
     "pytest",
     "pytest-asyncio",
     "pytest-cov",
-    "pytest-homeassistant[bluetooth]==2026.12.2",
+    "pytest-homeassistant[bluetooth]==2026.12.3",
     "pytest-mock",
     "ruff",
 ]
