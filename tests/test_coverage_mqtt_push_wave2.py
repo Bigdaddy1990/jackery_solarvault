@@ -80,9 +80,7 @@ class _BrokerClient:
     async def __aexit__(self, *_args: object) -> None:
         return None
 
-    async def subscribe(
-        self, topic: str, *, qos: int, **options: float
-    ) -> None:
+    async def subscribe(self, topic: str, *, qos: int, **options: float) -> None:
         assert options == {"timeout": float("inf")}
         self.subscriptions.append((topic, qos))
         if self.subscribe_error is not None:
@@ -211,9 +209,7 @@ async def test_stop_does_not_cancel_pending_cloud_subscription(
 
     class _SlowBroker(_BrokerClient):
         @override
-        async def subscribe(
-            self, topic: str, *, qos: int, **options: float
-        ) -> None:
+        async def subscribe(self, topic: str, *, qos: int, **options: float) -> None:
             assert options == {"timeout": float("inf")}
             subscribe_started.set()
             try:

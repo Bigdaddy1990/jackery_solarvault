@@ -50,9 +50,7 @@ class _FakeMqttClient:
     async def __aexit__(self, *_args: object) -> None:
         return None
 
-    async def subscribe(
-        self, topic: str, *, qos: int, **options: float
-    ) -> None:
+    async def subscribe(self, topic: str, *, qos: int, **options: float) -> None:
         assert options == {"timeout": float("inf")}
         self.subscriptions.append((topic, qos))
 
