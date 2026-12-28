@@ -189,7 +189,7 @@ async def async_setup_entry(  # ruff: ignore[unused-async, complex-structure]  #
     coordinator: JackerySolarVaultCoordinator = entry.runtime_data
     seen_unique_ids: set[str] = set()
 
-    def _collect_entities() -> list[ButtonEntity]:  # ruff: ignore[complex-structure, too-many-branches]
+    def _collect_entities() -> list[ButtonEntity]:  # ruff: ignore[too-many-branches]
         """Collect reboot button entities for devices managed by the coordinator.
 
         Create a JackeryRebootButton for each device that either supports advanced

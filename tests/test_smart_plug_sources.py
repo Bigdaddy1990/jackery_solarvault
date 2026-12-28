@@ -1,8 +1,8 @@
 """Smart-plug entities keep their physical identity across payload sources."""
 
-import hashlib
 from copy import deepcopy
 from datetime import date
+import hashlib
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock

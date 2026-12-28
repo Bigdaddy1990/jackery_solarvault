@@ -52,7 +52,7 @@ from homeassistant.components.recorder.history import get_significant_states
 from homeassistant.components.recorder.statistics import (
     statistics_during_period,  # compatibility export
 )
-from homeassistant.core import CoreState, callback
+from homeassistant.core import CoreState, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import (
     device_registry as dr,
@@ -747,7 +747,6 @@ if TYPE_CHECKING:
     from datetime import tzinfo
 
     from homeassistant.config_entries import ConfigEntry
-    from homeassistant.core import HomeAssistant
 
     from .client.api import JackeryApi, MqttSessionSnapshot
     from .client.ble_transport import BleFrameObservation
@@ -19343,7 +19342,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             and ((subdevice_serial(plug) or "").strip().casefold() or None) == serial
         )
 
-    async def _async_enrich_smart_plug_statistics(  # ruff: ignore[too-many-branches, too-many-locals]
+    async def _async_enrich_smart_plug_statistics(  # ruff: ignore[too-many-branches]
         self,
         device_id: str,
         entry: dict[str, Any],
