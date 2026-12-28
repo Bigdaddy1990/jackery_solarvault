@@ -80,7 +80,7 @@ def _listener(
 def _home_decoder() -> Callable[[str, BleFrameObservation], dict[str, Any] | None]:
     """Bind the Home frame decoder without starting a coordinator."""
     coordinator = object.__new__(JackerySolarVaultCoordinator)
-    return coordinator._decode_ble_payload  # ruff: ignore[private-member-access]
+    return coordinator._decode_ble_payload
 
 
 def _attach_session(
