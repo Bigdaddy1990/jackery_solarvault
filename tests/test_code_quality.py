@@ -681,8 +681,10 @@ def test_coordinator_interval_seconds_use_safe_int_parser() -> None:
         and any(ast.unparse(target) == "interval_sec" for target in node.targets)
     ]
     assert assignments == [
-        "max(MIN_SCAN_INTERVAL_SEC, safe_int(update_interval.total_seconds()) "
-        "or DEFAULT_SCAN_INTERVAL_SEC)"
+        (
+            "max(MIN_SCAN_INTERVAL_SEC, safe_int(update_interval.total_seconds()) "
+            "or DEFAULT_SCAN_INTERVAL_SEC)"
+        )
     ]
     assert not any(
         isinstance(node, ast.Call) and ast.unparse(node.func) == "int"
@@ -1252,9 +1254,9 @@ def test_ota_info_selects_requested_device_from_multi_item_response() -> None:
     """Reject foreign firmware details even in a single-item response."""
     methods = _class_methods(API_IMPLEMENTATION, "JackeryApi")
     selector = methods["_select_ota_item"]
-    request, search, fallback, missing = [
+    request, search, fallback, missing = (
         node for node in selector.body if not isinstance(node, ast.Expr)
-    ]
+    )
     assert ast.unparse(request) == "requested_sn = str(device_sn)"
     assert ast.unparse(search) == (
         "for item in items:\n"
@@ -1528,11 +1530,7 @@ def _publish_options(method: ast.AST, publisher: str) -> dict[str, str]:
     ]
     (call,) = calls
     assert ast.unparse(call.func) == f"self.{publisher}"
-    return {
-        kw.arg: ast.unparse(kw.value)
-        for kw in call.keywords
-        if kw.arg is not None
-    }
+    return {kw.arg: ast.unparse(kw.value) for kw in call.keywords if kw.arg is not None}
 
 
 def _home_ble_pairs(path: pathlib.Path) -> set[tuple[int, int]]:
@@ -1605,7 +1603,7 @@ def test_third_party_mqtt_config_uses_one_identity_guarded_transport() -> None:
     )
     setter = methods["async_set_third_party_mqtt_config"]
     locked = methods["_async_set_third_party_mqtt_config_locked"]
-    (transaction,) = [node for node in setter.body if isinstance(node, ast.AsyncWith)]
+    (transaction,) = (node for node in setter.body if isinstance(node, ast.AsyncWith))
     assert ast.unparse(transaction.items[0].context_expr) == (
         "self._third_party_mqtt_transaction_lock(device_id)"
     )
@@ -1635,8 +1633,10 @@ def test_third_party_mqtt_logs_do_not_emit_warning_noise() -> None:
             [
                 "device_id",
                 "bool(expected[FIELD_THIRD_PARTY_MQTT_ENABLE])",
-                "bool(expected[FIELD_THIRD_PARTY_MQTT_IP]) and "
-                "int(expected[FIELD_THIRD_PARTY_MQTT_PORT]) > 0",
+                (
+                    "bool(expected[FIELD_THIRD_PARTY_MQTT_IP]) and "
+                    "int(expected[FIELD_THIRD_PARTY_MQTT_PORT]) > 0"
+                ),
                 "bool(expected[FIELD_THIRD_PARTY_MQTT_USERNAME])",
                 "bool(expected[FIELD_THIRD_PARTY_MQTT_TOKEN])",
             ],
