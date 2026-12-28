@@ -13,6 +13,10 @@ from unittest.mock import AsyncMock
 import pytest
 
 from custom_components.jackery_solarvault import coordinator as coordinator_module
+from custom_components.jackery_solarvault.client.recorder_reconcile import (
+    _HttpDayBackfillCandidate,  # ruff: ignore[import-private-name]
+    _HttpDayBackfillProgress,  # ruff: ignore[import-private-name]
+)
 from custom_components.jackery_solarvault.const import (
     APP_SECTION_BATTERY_STAT,
     APP_STAT_TOTAL_CHARGE,
@@ -21,8 +25,6 @@ from custom_components.jackery_solarvault.const import (
 from custom_components.jackery_solarvault.coordinator import (
     JackerySolarVaultCoordinator,
     JackeryStatisticHistoryPendingError,
-    _HttpDayBackfillCandidate,  # ruff: ignore[import-private-name]
-    _HttpDayBackfillProgress,  # ruff: ignore[import-private-name]
 )
 
 _DEVICE = "dev-1"

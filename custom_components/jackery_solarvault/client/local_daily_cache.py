@@ -5,7 +5,7 @@ property frame: ``pvEgy``, ``batChgEgy``, ``batDisChgEgy``, ``inOngridEgy``,
 ``outOngridEgy``, ``batOtGridEgy``, ``pvOtBatEgy``, ``pvOtOngridEgy``, plus
 the per-MPPT ``pv1Egy``..``pv4Egy``. Third-party CT counters in this cache use
 Wh. These counters are reliable even when the Jackery cloud is offline,
-because they ride the same local payload that already mergedinto
+because they ride the same local payload that already merged into
 ``coordinator.data[device_id][PAYLOAD_PROPERTIES]``.
 
 This module snapshots each counter at 00:00 local time and exposes
@@ -21,15 +21,14 @@ reset the midnight anchor. The cache key is ``DOMAIN.local_daily_cache``
 and is stored under HA's standard :class:`Store`.
 """
 
-
 import asyncio
 from datetime import date, timedelta
 import json
 import logging
 from typing import TYPE_CHECKING, Any, Final
 
-from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
+
 from ..const import (
     CACHE_ENTRIES_KEY,
     CACHE_STORAGE_VERSION,
@@ -50,6 +49,8 @@ from ..const import (
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from homeassistant.core import HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
 _STORAGE_VERSION: Final = CACHE_STORAGE_VERSION

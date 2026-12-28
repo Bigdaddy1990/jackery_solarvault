@@ -1269,6 +1269,11 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
         ) -> None:
             raise NotImplementedError
 
+        def _apply_local_smart_plug_patch(
+            self, device_id: str, plug_sn: str, updates: dict[str, Any]
+        ) -> None:
+            raise NotImplementedError
+
         def _apply_local_system_name_patch(self, system_id: str, new_name: str) -> None:
             raise NotImplementedError
 
@@ -7155,7 +7160,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
         plug_sn: str,
         on: bool,
         *,
-        requested_at: float,
+        requested_at: float | None = None,
     ) -> None:
         """Preview a successful command only until actual switch feedback arrives."""
         entry = (self.data or {}).get(device_id) or {}
@@ -7170,7 +7175,8 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
             for field in tuple(updates):
                 feedback = state.provenance.get(field) if state else None
                 if (
-                    feedback is not None
+                    requested_at is not None
+                    and feedback is not None
                     and feedback.received_at_monotonic >= requested_at
                 ):
                     del updates[field]
@@ -7203,39 +7209,6 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
                 updated_circuits.append(breaker)
         if touched:
             payload[PAYLOAD_CIRCUIT_PROPERTY] = updated_circuits
-            new_data = dict(self.data)
-            new_data[device_id] = payload
-            self._push_partial_update(new_data)
-
-    def _apply_local_smart_plug_patch(
-        self,
-        device_id: str,
-        plug_sn: str,
-        updates: dict[str, Any],
-    ) -> None:
-        """Mirror requested smart-plug fields into ``smart_plugs`` immediately."""
-        if not self.data or device_id not in self.data:
-            return
-        payload = dict(self.data[device_id])
-        plugs = payload.get(PAYLOAD_SMART_PLUGS)
-        if not isinstance(plugs, list):
-            return
-        updated_plugs = []
-        touched = False
-        for plug in plugs:
-            if not isinstance(plug, dict):
-                updated_plugs.append(plug)
-                continue
-            plug_ids = self._subdevice_identity_values(plug)
-            if str(plug_sn) in plug_ids:
-                next_plug = dict(plug)
-                next_plug.update(updates)
-                updated_plugs.append(next_plug)
-                touched = True
-            else:
-                updated_plugs.append(plug)
-        if touched:
-            payload[PAYLOAD_SMART_PLUGS] = updated_plugs
             new_data = dict(self.data)
             new_data[device_id] = payload
             self._push_partial_update(new_data)

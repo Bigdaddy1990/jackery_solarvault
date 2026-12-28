@@ -2817,6 +2817,9 @@
     "report_device_timezone_failed": {
       "message": "Zeitzone für Gerät {device_id} konnte nicht gemeldet werden: {error}"
     },
+    "save_device_max_power_failed": {
+      "message": "Maximalleistung für Gerät {device_id} konnte nicht gespeichert werden: {error}"
+    },
     "save_dynamic_price_contract_auth_failed": {
       "message": "Dynamic-Price-Vertragsfreigabe für Gerät {device_id} konnte nicht gespeichert werden: {error}"
     },
@@ -3746,6 +3749,20 @@
         }
       },
       "name": "Gerätezeitzone melden"
+    },
+    "save_device_max_power": {
+      "description": "Speichert den dokumentierten Maximalleistungsdatensatz ueber die Jackery-HTTP-API und aktualisiert danach den Coordinator.",
+      "fields": {
+        "device_id": {
+          "description": "Jackery-Gerät auswaehlen. Automationen koennen auch direkt die numerische Jackery-Geräte-ID uebergeben.",
+          "name": "Geräte-ID"
+        },
+        "max_power": {
+          "description": "Maximalleistung, die als maxPower gesendet wird.",
+          "name": "Maximalleistung"
+        }
+      },
+      "name": "Geräte-Maximalleistung speichern"
     },
     "save_dynamic_price_contract_auth": {
       "description": "Speichert die Dynamic-Price-Vertragsfreigabe ueber die Jackery-HTTP-API und aktualisiert danach den Coordinator.",

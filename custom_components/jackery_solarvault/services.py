@@ -124,6 +124,7 @@ from .const import (
     SERVICE_FIELD_LATITUDE,
     SERVICE_FIELD_LEVEL,
     SERVICE_FIELD_LONGITUDE,
+    SERVICE_FIELD_MAX_POWER,
     SERVICE_FIELD_NEW_NAME,
     SERVICE_FIELD_NICKNAME,
     SERVICE_FIELD_PAGE_INDEX,
@@ -192,6 +193,7 @@ from .const import (
     SERVICE_REPORT_DEVICE_TIMEZONE,
     SERVICE_RESPONSE_QR_CODE_ID,
     SERVICE_RESPONSE_USER_ID,
+    SERVICE_SAVE_DEVICE_MAX_POWER,
     SERVICE_SAVE_DYNAMIC_PRICE_CONTRACT_AUTH,
     SERVICE_SAVE_DYNAMIC_PRICE_LOCATION_ID,
     SERVICE_SAVE_TOU_PLAN,
@@ -608,6 +610,16 @@ CHECK_SYSTEM_BOUND_SCHEMA = vol.Schema({
         cv.string,
         vol.Match(SERVICE_NON_EMPTY_TEXT_PATTERN),
         vol.Length(max=128),
+    ),
+})
+SAVE_DEVICE_MAX_POWER_SCHEMA = vol.Schema({
+    vol.Required(SERVICE_FIELD_DEVICE_ID): vol.All(
+        cv.string,
+        vol.Match(SERVICE_NON_EMPTY_TEXT_PATTERN),
+    ),
+    vol.Required(SERVICE_FIELD_MAX_POWER): vol.All(
+        _coerce_service_int,
+        vol.Range(min=0, max=1000000),
     ),
 })
 GET_ALARM_DETAIL_SCHEMA = vol.Schema({
@@ -4273,6 +4285,11 @@ def _service_registrations() -> tuple[_ServiceRegistration, ...]:
             SupportsResponse.ONLY,
         ),
         _ServiceRegistration(
+            SERVICE_SAVE_DEVICE_MAX_POWER,
+            _async_handle_save_device_max_power,
+            SAVE_DEVICE_MAX_POWER_SCHEMA,
+        ),
+        _ServiceRegistration(
             SERVICE_GET_ALARM_DETAIL,
             _async_handle_get_alarm_detail,
             GET_ALARM_DETAIL_SCHEMA,
@@ -5800,6 +5817,61 @@ async def _async_handle_get_fault_log(
             entry=getattr(coordinator, "entry", None),
         ) from err
     return {"fault_log": cast("JsonValueType", result)}
+
+
+async def _async_handle_save_device_max_power(
+    hass: HomeAssistant,
+    call: ServiceCall,
+) -> None:
+    """Save a device max-power record through the Jackery HTTP API."""
+    device_id = _device_id_from_service(
+        hass,
+        call.data[SERVICE_FIELD_DEVICE_ID],
+        translation_key="save_device_max_power_failed",
+    )
+    coordinator = _coordinator_for_device(hass, device_id)
+    if coordinator is None:
+        msg = "save_device_max_power_failed"
+        raise _service_validation_error(
+            msg,
+            device_id=device_id,
+            error="no Jackery entry owns this device id",
+        )
+    _raise_if_portable_home_service(
+        coordinator,
+        device_id,
+        translation_key="save_device_max_power_failed",
+        service_name=SERVICE_SAVE_DEVICE_MAX_POWER,
+    )
+    max_power = _service_int(
+        call.data[SERVICE_FIELD_MAX_POWER],
+        field_name=SERVICE_FIELD_MAX_POWER,
+        translation_key="save_device_max_power_failed",
+        device_id=device_id,
+        bounds=(0, 1000000),
+    )
+    try:
+        await coordinator.async_save_device_max_power(device_id, max_power)
+    except JackeryAuthError as err:
+        msg = (
+            "Jackery credentials were rejected while saving max power. "
+            "Re-authentication is required."
+        )
+        raise ConfigEntryAuthFailed(msg) from err
+    except (
+        HomeAssistantError,
+        JackeryError,
+        LookupError,
+        RuntimeError,
+        ValueError,
+    ) as err:
+        msg = "save_device_max_power_failed"
+        raise _service_action_error(
+            msg,
+            device_id=device_id,
+            error=err,
+            entry=getattr(coordinator, "entry", None),
+        ) from err
 
 
 async def _async_handle_get_alarm_detail(

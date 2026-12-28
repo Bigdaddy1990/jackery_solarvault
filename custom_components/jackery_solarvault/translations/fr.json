@@ -2817,6 +2817,9 @@
     "report_device_timezone_failed": {
       "message": "Impossible de signaler le fuseau horaire pour l'appareil {device_id} : {error}"
     },
+    "save_device_max_power_failed": {
+      "message": "Impossible d'enregistrer la puissance maximale pour l'appareil {device_id} : {error}"
+    },
     "save_dynamic_price_contract_auth_failed": {
       "message": "Impossible d'enregistrer l'autorisation de contrat de prix dynamique pour l'appareil {device_id} : {error}"
     },
@@ -3746,6 +3749,20 @@
         }
       },
       "name": "Signaler le fuseau horaire de l'appareil"
+    },
+    "save_device_max_power": {
+      "description": "Enregistre l'enregistrement documente de puissance maximale via l'API HTTP Jackery, puis actualise le coordinateur.",
+      "fields": {
+        "device_id": {
+          "description": "Choisissez un appareil Jackery. Les automatisations peuvent aussi transmettre directement l'ID numérique de l'appareil Jackery.",
+          "name": "ID de l'appareil"
+        },
+        "max_power": {
+          "description": "Valeur de puissance maximale envoyee comme maxPower.",
+          "name": "Puissance maximale"
+        }
+      },
+      "name": "Enregistrer la puissance maximale"
     },
     "save_dynamic_price_contract_auth": {
       "description": "Enregistre l'autorisation de contrat de prix dynamique via l'API HTTP Jackery, puis actualise le coordinateur.",

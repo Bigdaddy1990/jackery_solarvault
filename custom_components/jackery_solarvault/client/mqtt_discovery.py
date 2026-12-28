@@ -285,33 +285,18 @@ def _reset_timestamp(entity: _EntityDeviceLike) -> str | None:
     return reset.isoformat() if isinstance(reset, datetime) else None
 
 
-def _device_info_mapping(raw: object) -> dict[str, Any]:
-    """Normalize legacy mappings and modern HA device-info dataclasses."""
-    if isinstance(raw, Mapping):
-        return dict(raw)
-    if isinstance(raw, dr.DeviceInfo | dr.ChildDeviceInfo):
-        # HA 2026.11 returns dataclasses whose absent fields are UNDEFINED.
-        # Keep only supported MQTT metadata; never stringify the sentinel.
-        return {
-            key: value
-            for key in (
-                "identifiers",
-                "name",
-                "manufacturer",
-                "model",
-                "sw_version",
-                "hw_version",
-                "serial_number",
-                "via_device",
-            )
-            if (value := getattr(raw, key, UNDEFINED)) is not UNDEFINED
-        }
-    return {}
+def _device_info_as_dict(raw: object | None) -> dict[str, Any]:
+    """Normalize legacy mappings and the HA 2026.11 DeviceInfo dataclass."""
+    as_dict = getattr(raw, "as_dict", None)
+    values = as_dict() if callable(as_dict) else raw
+    if not isinstance(values, Mapping):
+        return {}
+    return {key: value for key, value in values.items() if value is not UNDEFINED}
 
 
 def _device_config(entity: _EntityDeviceLike) -> tuple[str, dict[str, Any]]:
     """Build a JSON-safe MQTT device block and return its stable identifier."""
-    info = _device_info_mapping(getattr(entity, "device_info", None))
+    info = _device_info_as_dict(getattr(entity, "device_info", None))
     registered = getattr(entity, "device_entry", None)
     if isinstance(registered, dr.BaseDeviceEntry):
         # The registered device is stable; device_info follows the payload (a CT

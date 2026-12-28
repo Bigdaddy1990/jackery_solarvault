@@ -2817,6 +2817,9 @@
     "report_device_timezone_failed": {
       "message": "Could not report the timezone for device {device_id}: {error}"
     },
+    "save_device_max_power_failed": {
+      "message": "Could not save max power for device {device_id}: {error}"
+    },
     "save_dynamic_price_contract_auth_failed": {
       "message": "Could not save dynamic price contract auth for device {device_id}: {error}"
     },
@@ -3746,6 +3749,20 @@
         }
       },
       "name": "Report device timezone"
+    },
+    "save_device_max_power": {
+      "description": "Save the documented device max-power record through the Jackery HTTP API, then refresh the coordinator.",
+      "fields": {
+        "device_id": {
+          "description": "Pick a Jackery device. Automations may also pass the numeric Jackery device ID directly.",
+          "name": "Device ID"
+        },
+        "max_power": {
+          "description": "Maximum power value sent as maxPower.",
+          "name": "Max power"
+        }
+      },
+      "name": "Save device max power"
     },
     "save_dynamic_price_contract_auth": {
       "description": "Save dynamic-price contract authorization through the Jackery HTTP API, then refresh the coordinator.",

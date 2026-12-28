@@ -41,11 +41,9 @@ from .const import (
     MQTT_MESSAGE_QUERY_WEATHER_PLAN,
     MQTT_PORT,
     PAYLOAD_BATTERY_PACKS,
-    PAYLOAD_SMART_PLUGS,
     PAYLOAD_WEATHER_PLAN,
     PORTABLE_BLE_MSG_TYPE_BY_ACTION_ID,
     SUBDEVICE_DEV_TYPE_BATTERY_PACK,
-    SUBDEVICE_DEV_TYPE_SOCKET,
     TIMER_TASK_TYPE_CUSTOM_MODE,
     TIMER_TASK_TYPE_SMART_PLUG,
     TIMER_TASK_TYPE_TIME_ELEC,
@@ -53,6 +51,7 @@ from .const import (
 from .coordinator import (
     ACTION_WRITE_ERRORS,
     battery_pack_serial,
+    smart_plug_payloads,
     sorted_battery_pack_payloads,
     subdevice_accessories,
 )
@@ -67,7 +66,6 @@ from .entity import (
 from .util import (
     append_unique_entity,
     coordinator_entity_signature,
-    sorted_smart_plugs,
     stable_subdevice_key,
 )
 
@@ -339,14 +337,7 @@ async def async_setup_entry(  # ruff: ignore[unused-async, complex-structure]  #
                 append_unique_entity(
                     entities, seen_unique_ids, JackeryRebootButton(coordinator, dev_id)
                 )
-            valid_plugs = sorted_smart_plugs(payload.get(PAYLOAD_SMART_PLUGS))
-            if not valid_plugs:
-                valid_plugs = sorted_smart_plugs(
-                    subdevice_accessories(
-                        payload,
-                        dev_type=SUBDEVICE_DEV_TYPE_SOCKET,
-                    )
-                )
+            valid_plugs = smart_plug_payloads(payload)
             for plug in valid_plugs:
                 plug_sn = _smart_plug_device_sn(plug)
                 if plug_sn is None:
@@ -969,11 +960,7 @@ class JackeryTransportReadScheduleButton(JackeryReadScheduleButton):
                 raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
                     "The selected smart plug identity is not current"
                 )
-            plugs = sorted_smart_plugs(payload.get(PAYLOAD_SMART_PLUGS))
-            if not plugs:
-                plugs = sorted_smart_plugs(
-                    subdevice_accessories(payload, dev_type=SUBDEVICE_DEV_TYPE_SOCKET)
-                )
+            plugs = smart_plug_payloads(payload)
             if sum(_smart_plug_device_sn(plug) == self._plug_sn for plug in plugs) != 1:
                 raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
                     "The selected smart plug identity is not current"

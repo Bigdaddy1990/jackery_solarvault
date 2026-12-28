@@ -44,7 +44,7 @@ dependencies = [
     "pip>=26.2.1",
     "pre-commit>=4.6.1",
     "pyrefly>=1.3.0.dev4",
-    "ruff==0.17.7",
+    "ruff==0.17.8",
     "mypy>=2.3.0",
     "uv>=0.5.1",
 ]
@@ -414,12 +414,12 @@ hass = "homeassistant.__main__:main"
 
 [dependency-groups]
 dev = [
-    "homeassistant==2026.12.2",
+    "homeassistant==2026.12.3",
     "pyrefly",
     "pytest",
     "pytest-asyncio",
     "pytest-cov",
-    "pytest-homeassistant[bluetooth]==2026.12.2",
+    "pytest-homeassistant[bluetooth]==2026.12.3",
     "pytest-mock",
     "ruff",
 ]

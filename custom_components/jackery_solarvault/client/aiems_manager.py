@@ -5,6 +5,7 @@ Provides auxiliary coordinator capabilities for JackerySolarVaultCoordinator.
 
 from typing import TYPE_CHECKING, Any
 
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
 if TYPE_CHECKING:
@@ -337,6 +338,19 @@ class JackeryAiemsManagerMixin:  # ruff: ignore[too-many-public-methods]
             device_sn=device_sn,
             guid=guid,
         )
+
+    async def async_save_device_max_power(
+        self,
+        device_id: str,
+        max_power: int,
+    ) -> None:
+        """Save the documented max-power record for a device and refresh."""
+        self._require_home_config_context(device_id, "save device max power")
+        accepted = await self.api.async_set_max_power(device_id, max_power)
+        if not accepted:
+            msg = f"Cannot save max power for {device_id}: API rejected value"
+            raise HomeAssistantError(msg)
+        await self.async_request_refresh()
 
     async def async_get_alarm_detail(
         self,

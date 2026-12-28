@@ -12,7 +12,7 @@ the modelCode, the literal integer is) must be:
 2. discovered into ``_device_index`` with the same shape ``async_discover``
    produces for any system/list device;
 3. classified as a Home (non-portable) payload by ``has_home_payload_evidence``
-   (util.py) / ``_is_portable_payload`` (sensor.py);
+   (util.py) / ``is_portable_payload`` (util.py);
 4. eligible for the same Home-only sensor description
    (``SMART_MODE_SENSOR_DESCRIPTIONS``) SolarVault gets — proven by
    constructing the real ``JackerySensor`` entity class against it.
@@ -61,9 +61,11 @@ from custom_components.jackery_solarvault.entity import payload_properties_for_s
 from custom_components.jackery_solarvault.sensor import (
     SMART_MODE_SENSOR_DESCRIPTIONS,
     JackerySensor,
-    _is_portable_payload,  # test drives the module-private Home/Portable classifier  # ruff: ignore[import-private-name]
 )
-from custom_components.jackery_solarvault.util import has_home_payload_evidence
+from custom_components.jackery_solarvault.util import (
+    has_home_payload_evidence,
+    is_portable_payload,
+)
 
 if TYPE_CHECKING:
     from custom_components.jackery_solarvault.descriptions import (
@@ -278,7 +280,7 @@ def test_home_modelcode_payload_classified_as_home(model_code: int) -> None:
     props = payload_properties_for_sources(payload)
 
     assert has_home_payload_evidence(props) is True
-    assert _is_portable_payload(payload, props) is False
+    assert is_portable_payload(payload, props) is False
 
 
 def test_property_resolution_keeps_http_fields_missing_from_live_frame() -> None:
@@ -302,7 +304,7 @@ def test_home_modelcode_surfaces_home_only_sensor_description(
     """A Home-only sensor description constructs against every Home SKU.
 
     ``_collect_entities`` (sensor.py:4715-4717) only appends
-    ``SMART_MODE_SENSOR_DESCRIPTIONS`` entities when ``_is_portable_payload``
+    ``SMART_MODE_SENSOR_DESCRIPTIONS`` entities when ``is_portable_payload``
     is False — this builds the same ``JackerySensor`` entity class that loop
     constructs and proves it resolves against a HomePower payload exactly as
     it would for SolarVault.
@@ -310,7 +312,7 @@ def test_home_modelcode_surfaces_home_only_sensor_description(
     dev_id = _home_power_dev_id(model_code)
     payload = _home_power_property_payload(dev_id, model_code)
     props = payload_properties_for_sources(payload)
-    assert _is_portable_payload(payload, props) is False
+    assert is_portable_payload(payload, props) is False
 
     description = SMART_MODE_SENSOR_DESCRIPTIONS[0]
     entity = _home_power_sensor(dev_id, payload, description)

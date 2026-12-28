@@ -455,6 +455,7 @@ FAULT_LOG_MAX_PAGE_SIZE: Final = 100
 OTA_LIST_PATH: Final = "/v1/device/ota/list"  # ?deviceSnList=<sn>
 LOCATION_PATH: Final = "/v1/device/location"  # ?deviceId=<id>
 SYSTEM_NAME_PATH: Final = "/v1/device/system/name"  # PUT {systemName,id}
+MAX_POWER_SAVE_PATH: Final = "/v1/device/deviceMaxPowerRecord/saveRecord"
 
 # Legacy endpoint used by Explorer portables — kept as fallback only
 DEVICE_LIST_PATH: Final = "/v1/device/bind/list"
@@ -959,6 +960,7 @@ FIELD_UPDATE_STATUS: Final = "updateStatus"
 FIELD_EC: Final = "ec"
 FIELD_IT: Final = "it"
 FIELD_OT: Final = "ot"
+FIELD_MAX_POWER: Final = "maxPower"
 FIELD_CURRENCY_CODE: Final = "currencyCode"
 FIELD_SINGLE_CURRENCY: Final = "singleCurrency"
 FIELD_SINGLE_CURRENCY_CODE: Final = "singleCurrencyCode"
@@ -2241,6 +2243,7 @@ SERVICE_QUERY_SOCKET_STAT: Final = "query_socket_stat"
 SERVICE_LIST_COUNTRY_ZONES: Final = "list_country_zones"
 SERVICE_LIST_GRID_STANDARDS: Final = "list_grid_standards"
 SERVICE_CHECK_SYSTEM_BOUND: Final = "check_system_bound"
+SERVICE_SAVE_DEVICE_MAX_POWER: Final = "save_device_max_power"
 # Device-operation services on an already-configured device (runtime ops).
 SERVICE_SET_DEVICE_NICKNAME: Final = "set_device_nickname"
 SERVICE_SET_ACCOUNT_NICKNAME: Final = "set_account_nickname"
@@ -2339,6 +2342,7 @@ SERVICE_FIELD_BEGIN_DATE: Final = "begin_date"
 SERVICE_FIELD_END_DATE: Final = "end_date"
 SERVICE_FIELD_DEVICE_SN: Final = "device_sn"
 SERVICE_FIELD_COUNTRY: Final = "country"
+SERVICE_FIELD_MAX_POWER: Final = "max_power"
 SERVICE_FIELD_ALARM_KEY: Final = "alarm_key"
 SERVICE_FIELD_CURRENT_TIME: Final = "current_time"
 SERVICE_FIELD_PAGE_NO: Final = "page_no"

@@ -26,7 +26,6 @@ from custom_components.jackery_solarvault.models import (
 from custom_components.jackery_solarvault.number import (
     JackeryNumber,
     JackeryNumberDescription,
-    _is_portable_payload as number_is_portable_payload,  # ruff: ignore[import-private-name]
     _set_max_feed_grid,  # ruff: ignore[import-private-name]
     _wire_float,  # ruff: ignore[import-private-name]
     _wire_int,  # ruff: ignore[import-private-name]
@@ -38,6 +37,7 @@ from custom_components.jackery_solarvault.text import (
     JackeryThirdPartyMqttText,
 )
 from custom_components.jackery_solarvault.util import (
+    is_portable_payload,
     payload_has_home_payload_evidence as number_has_home_evidence,
 )
 from homeassistant.components.text import TextMode
@@ -146,9 +146,9 @@ def test_number_portable_detection_checks_device_and_rejects_home_evidence() -> 
             PAYLOAD_DISCOVERY_SOURCE: DISCOVERY_SOURCE_LEGACY_BIND_LIST,
         },
     }
-    assert number_is_portable_payload(portable) is True
-    assert number_is_portable_payload(portable, {"batSoc": 20}) is False
-    assert number_is_portable_payload({PAYLOAD_DEVICE: "invalid"}) is False
+    assert is_portable_payload(portable) is True
+    assert is_portable_payload(portable, {"batSoc": 20}) is False
+    assert is_portable_payload({PAYLOAD_DEVICE: "invalid"}) is False
 
 
 def test_number_description_resolves_smali_and_explicit_capabilities() -> None:

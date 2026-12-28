@@ -2817,6 +2817,9 @@
     "report_device_timezone_failed": {
       "message": "No se pudo informar la zona horaria del dispositivo {device_id}: {error}"
     },
+    "save_device_max_power_failed": {
+      "message": "No se pudo guardar la potencia maxima del dispositivo {device_id}: {error}"
+    },
     "save_dynamic_price_contract_auth_failed": {
       "message": "No se pudo guardar la autorizacion del contrato de precio dinamico del dispositivo {device_id}: {error}"
     },
@@ -3746,6 +3749,20 @@
         }
       },
       "name": "Informar zona horaria del dispositivo"
+    },
+    "save_device_max_power": {
+      "description": "Guarda el registro documentado de potencia maxima mediante la API HTTP de Jackery y despues actualiza el coordinador.",
+      "fields": {
+        "device_id": {
+          "description": "Elige un dispositivo Jackery. Las automatizaciones tambien pueden pasar directamente el ID numerico del dispositivo Jackery.",
+          "name": "ID del dispositivo"
+        },
+        "max_power": {
+          "description": "Valor de potencia maxima enviado como maxPower.",
+          "name": "Potencia maxima"
+        }
+      },
+      "name": "Guardar potencia maxima"
     },
     "save_dynamic_price_contract_auth": {
       "description": "Guarda la autorizacion del contrato de precio dinamico mediante la API HTTP de Jackery y despues actualiza el coordinador.",

@@ -1246,6 +1246,9 @@
     "report_device_timezone": {
       "service": "mdi:map-clock"
     },
+    "save_device_max_power": {
+      "service": "mdi:flash"
+    },
     "save_dynamic_price_contract_auth": {
       "service": "mdi:file-check"
     },

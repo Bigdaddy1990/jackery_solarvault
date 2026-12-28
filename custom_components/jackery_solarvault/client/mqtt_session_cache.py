@@ -15,7 +15,6 @@ or right after a Home Assistant restart, before the first login round-trip
 has succeeded.
 """
 
-
 import asyncio
 import base64
 import binascii
@@ -25,6 +24,7 @@ import time
 from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.helpers.storage import Store
+
 from ..const import (
     CACHE_ENTRIES_KEY,
     CACHE_STORAGE_VERSION,

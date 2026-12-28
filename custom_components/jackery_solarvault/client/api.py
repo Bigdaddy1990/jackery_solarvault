@@ -166,6 +166,7 @@ from ..const import (
     FIELD_LIST,
     FIELD_LOGIN_TYPE,
     FIELD_MAC_ID,
+    FIELD_MAX_POWER,
     FIELD_MODEL,
     FIELD_MQTT_PASSWORD,
     FIELD_MSG,
@@ -213,6 +214,7 @@ from ..const import (
     LOGIN_PATH,
     LOGIN_TIMEOUT_SEC,
     LOGOUT_PATH,
+    MAX_POWER_SAVE_PATH,
     MODIFY_INFO_PATH,
     MQTT_CLIENT_ID_SUFFIX,
     MQTT_CREDENTIAL_CLIENT_ID,
@@ -5565,6 +5567,34 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
                 else None
             ),
         )
+
+    async def async_set_max_power(self, device_id: str | int, max_power: int) -> bool:
+        """Set device maximum power through the experimental endpoint.
+
+        Validates that `max_power` is an integer greater than or equal to 0 before
+        sending the request.
+
+        Parameters:
+            device_id (str | int): Device identifier (serial or numeric id) used by the
+            backend.
+            max_power (int): Desired maximum power in watts; must be an integer greater
+            than or equal to 0.
+
+        Returns:
+            bool: `True` if the backend acknowledged success (truthy `FIELD_DATA`),
+            `False` otherwise.
+
+        Raises:
+            JackeryApiError: If `max_power` is invalid or the API call fails.
+        """
+        if not isinstance(max_power, int) or max_power < 0:
+            msg = "max_power must be a non-negative integer"
+            raise JackeryApiError(msg)
+        data = await self._post_form(
+            MAX_POWER_SAVE_PATH,
+            {FIELD_MAX_POWER: max_power, FIELD_DEVICE_ID: str(device_id)},
+        )
+        return bool(data.get(FIELD_DATA))
 
     def diagnostics_snapshot(self) -> dict[str, Any]:
         """Provide in-memory transport counters for the HTTP API diagnostic sensor.

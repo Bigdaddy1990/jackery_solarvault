@@ -20,7 +20,10 @@ from custom_components.jackery_solarvault.descriptions.sensor import (
     JackerySensorDescription,
 )
 from custom_components.jackery_solarvault.guards import guard_total_increasing_jitter
-from custom_components.jackery_solarvault.util import payload_has_home_payload_evidence
+from custom_components.jackery_solarvault.util import (
+    is_portable_payload,
+    payload_has_home_payload_evidence,
+)
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntityDescription,
@@ -60,7 +63,7 @@ def test_payload_family_detection_uses_positive_protocol_evidence(
 ) -> None:
     """Home evidence wins; only legacy-bind metadata identifies portable payloads."""
     assert payload_has_home_payload_evidence(payload, props) is expected_home
-    assert sensor_module._is_portable_payload(payload, props) is expected_portable  # ruff: ignore[private-member-access]
+    assert is_portable_payload(payload, props) is expected_portable
 
 
 def test_payload_value_helpers_cover_invalid_and_fallback_shapes() -> None:

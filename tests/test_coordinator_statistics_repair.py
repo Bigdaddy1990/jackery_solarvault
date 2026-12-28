@@ -20,6 +20,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from custom_components.jackery_solarvault import coordinator as co
+from custom_components.jackery_solarvault.client import recorder_reconcile as recorder
 from custom_components.jackery_solarvault.const import (
     APP_SECTION_HOME_STAT,
     APP_SECTION_PV_STAT,
@@ -224,7 +225,7 @@ def test_invalid_cached_channel_total_does_not_stop_verification(
         "verified_totals_rule": vars(co)["_STATISTICS_HTTP_VERIFIED_TOTALS_RULE"],
         "verified_totals": {**totals, "pv2Egy": invalid_value},
     }
-    candidate = vars(co)["_HttpDayBackfillCandidate"](
+    candidate = vars(recorder)["_HttpDayBackfillCandidate"](
         priority=1,
         attempted=0,
         last_attempt="",
@@ -236,7 +237,7 @@ def test_invalid_cached_channel_total_does_not_stop_verification(
         day_state=state,
         days_state={},
     )
-    progress = vars(co)["_HttpDayBackfillProgress"](
+    progress = vars(recorder)["_HttpDayBackfillProgress"](
         target_days=[candidate.target_day],
         force=True,
         window_days=1,
@@ -294,7 +295,7 @@ def test_incomplete_verified_totals_retry_same_day(complete: bool) -> None:
         "verified_totals": totals,
     }
     days["2026-07-08"] = deepcopy(state)
-    progress = co._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]
+    progress = recorder._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]
         target_days=[date(2026, 7, 8)],
         force=True,
         window_days=1,
@@ -334,7 +335,7 @@ async def test_imported_day_totals_recovery_never_reimports(samples: int) -> Non
         "completed_at": "2026-07-08T23:00:00+00:00",
     }
     days["2026-07-08"] = deepcopy(original)
-    progress = co._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]
+    progress = recorder._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]
         target_days=[date(2026, 7, 8)],
         force=True,
         window_days=1,
@@ -425,7 +426,7 @@ def test_day_verification_queue_uses_its_own_attempt_clock(
         "last_attempt_at": "2026-07-09T23:00:00+00:00",
     }
     original = deepcopy(days)
-    progress = co._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]
+    progress = recorder._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]
         target_days=[date(2026, 7, 8), date(2026, 7, 9)],
         force=True,
         window_days=2,
@@ -571,7 +572,7 @@ def test_fill_preserves_history_and_idempotent_completion() -> None:
         "2026-01-01": {"status": "imported", "imported_rows": 24},
         "2026-07-08": {"status": "imported", "imported_rows": 0},
     })
-    progress = co._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]  # behavior test uses private queue API and hand-checked expected values
+    progress = recorder._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]  # behavior test uses private queue API and hand-checked expected values
         target_days=[date(2026, 7, 8)],
         force=False,
         window_days=1,
@@ -599,7 +600,7 @@ def test_fill_does_not_honor_legacy_week_long_empty_cooldown() -> None:
         "retry_after_epoch": 9999999999.0,
         "empty_deferrals": 3,
     }
-    progress = co._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]  # behavior test uses private queue API and hand-checked expected values
+    progress = recorder._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]  # behavior test uses private queue API and hand-checked expected values
         target_days=[date(2026, 4, 15)],
         force=True,
         window_days=120,
@@ -631,7 +632,7 @@ def test_previous_day_backfill_waits_until_recorder_window_closes() -> None:
         "last_attempt_at": datetime.fromtimestamp(ready - 3600, UTC).isoformat(),
         "unimported_source": {"unit": "W", "y": [500] * 288},
     }
-    progress = co._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]
+    progress = recorder._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]
         target_days=[target],
         force=True,
         window_days=1,
@@ -639,7 +640,7 @@ def test_previous_day_backfill_waits_until_recorder_window_closes() -> None:
         now_monotonic=0.0,
     )
 
-    def candidates(now_epoch: float) -> list[co._HttpDayBackfillCandidate]:
+    def candidates(now_epoch: float) -> list[recorder._HttpDayBackfillCandidate]:
         return coordinator._collect_http_day_backfill_candidates(  # ruff: ignore[private-member-access]
             {_DEV: {}},
             [target],
@@ -780,7 +781,7 @@ def test_day_queue_preserves_imports_and_retry_deadlines_without_version_reset()
     })
     before = deepcopy(days_state)
     targets = [date.fromisoformat(key) for key in days_state]
-    progress = co._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]
+    progress = recorder._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]
         target_days=targets,
         force=True,
         window_days=120,
@@ -816,7 +817,7 @@ def test_startup_preserves_imported_and_checked_empty_days() -> None:
     source["curve_rule"] = co._HTTP_DAY_CURVE_IMPORT_RULE  # ruff: ignore[private-member-access]
     days["2026-07-07"] = {"status": "imported"}
     days["2026-07-08"] = {"status": "empty", "checked_date": "2026-07-09"}
-    progress = co._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]
+    progress = recorder._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]
         target_days=[date(2026, 7, 7), date(2026, 7, 8)],
         force=True,
         window_days=2,
@@ -968,7 +969,7 @@ async def test_unimportable_payload_is_retained_without_false_import() -> None:
     """No usable points is distinct from an idempotent successful Recorder write."""
     coordinator = _coordinator()
     day_state: dict[str, Any] = {"status": co.BackfillStatus.PENDING.value}
-    candidate = co._HttpDayBackfillCandidate(  # ruff: ignore[private-member-access]
+    candidate = recorder._HttpDayBackfillCandidate(  # ruff: ignore[private-member-access]
         priority=1,
         attempted=0,
         last_attempt="",
@@ -980,7 +981,7 @@ async def test_unimportable_payload_is_retained_without_false_import() -> None:
         day_state=day_state,
         days_state={"2026-05-01": day_state},
     )
-    progress = co._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]
+    progress = recorder._HttpDayBackfillProgress(  # ruff: ignore[private-member-access]
         target_days=[date(2026, 5, 1)],
         force=True,
         window_days=120,
