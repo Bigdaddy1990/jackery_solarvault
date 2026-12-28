@@ -709,7 +709,9 @@ async def test_service_forwards_to_owning_coordinator(
     getattr(coordinator, case.method).assert_awaited_once()
     if case.name == SERVICE_BIND_SMART_PART:
         getattr(coordinator, case.method).assert_awaited_once_with(
-            _DEVICE_ID, case.extra[SERVICE_FIELD_ACCESSORY_SN], smart=case.extra["smart"]
+            _DEVICE_ID,
+            case.extra[SERVICE_FIELD_ACCESSORY_SN],
+            smart=case.extra["smart"],
         )
     if case.name == SERVICE_SYNC_OFFLINE_STATISTICS:
         assert response == {"synced": True}
