@@ -527,7 +527,266 @@ def _observed_pv_total_bound(
     return max(bound, bucket_sum)
 
 
-def observed_period_energy_total(  # ruff: ignore[complex-structure, too-many-branches, too-many-parameters, too-many-locals, too-many-statements]
+class _ObservedPeriod(NamedTuple):
+    """Calendar bounds and source identity shared by daily and coarse evidence."""
+
+    prefix: str
+    period: str
+    begin: date
+    stop: date
+    today: date
+    is_pv_channel: bool
+
+
+def _observed_day_intervals(  # ruff: ignore[too-many-branches]
+    payload: dict[str, Any],
+    stat_key: str,
+    ctx: _ObservedPeriod,
+    local_day_kwh: float | None,
+) -> list[tuple[date, date, float, dict[str, Any]]]:
+    """Choose one observation per day, giving certified days priority."""
+    # date -> (energy, provenance). A certified full day overrides partials.
+    days: dict[date, tuple[float, dict[str, Any]]] = {}
+    zero_charts: dict[date, set[str]] = {}
+
+    def add_day(  # ruff: ignore[too-many-parameters]
+        day: date,
+        value: object,
+        source: str,
+        *,
+        certified: bool = False,
+        samples: int = 0,
+        complete: bool = False,
+    ) -> None:
+        parsed = _observed_energy_number(value)
+        if parsed is None or not ctx.begin <= day < ctx.stop:
+            return
+        previous = days.get(day)
+        metadata = {
+            "source": source,
+            "certified": certified,
+            "samples": samples,
+            "complete": complete,
+        }
+        if (
+            previous is None
+            or (certified and not previous[1]["certified"])
+            or (not previous[1]["certified"] and parsed > previous[0])
+        ):
+            days[day] = parsed, metadata
+
+    source_periods = (
+        (DATE_TYPE_WEEK, DATE_TYPE_MONTH)
+        if ctx.period == DATE_TYPE_DAY
+        else (DATE_TYPE_WEEK,)
+        if ctx.period == DATE_TYPE_WEEK
+        else (DATE_TYPE_MONTH,)
+        if ctx.period in {DATE_TYPE_MONTH, DATE_TYPE_YEAR}
+        else ()
+    )
+    for source_period in source_periods:
+        source_section = f"{ctx.prefix}_{source_period}"
+        source = payload.get(source_section)
+        if isinstance(source, dict):
+            total = (
+                _observed_pv_total_bound(source, source_section, today=ctx.today)
+                if ctx.is_pv_channel
+                else None
+            )
+            for day, value in dated_daily_chart_values(
+                source, source_section, stat_key
+            ).items():
+                if total is not None and pv_channel_scalar_is_lifetime_offset(
+                    {stat_key: value, APP_STAT_TOTAL_SOLAR_ENERGY: total},
+                    source_section,
+                    stat_key,
+                ):
+                    continue
+                if value == 0:
+                    zero_charts.setdefault(day, set()).add(source_section)
+                else:
+                    add_day(day, value, source_section, complete=day < ctx.today)
+
+    for payload_key in (
+        PAYLOAD_OBSERVED_DAY_STATISTICS,
+        PAYLOAD_VERIFIED_DAY_STATISTICS,
+    ):
+        history = payload.get(payload_key)
+        if not isinstance(history, dict):
+            continue
+        for day_text, families in history.items():
+            if not isinstance(day_text, str) or not isinstance(families, dict):
+                continue
+            try:
+                day = date.fromisoformat(day_text)
+            except ValueError:
+                continue
+            family = families.get(ctx.prefix)
+            if not isinstance(family, dict):
+                continue
+            evidence = family.get(stat_key)
+            if payload_key == PAYLOAD_VERIFIED_DAY_STATISTICS and day < ctx.today:
+                add_day(
+                    day,
+                    evidence,
+                    payload_key,
+                    certified=True,
+                    samples=288,
+                    complete=True,
+                )
+            elif payload_key == PAYLOAD_OBSERVED_DAY_STATISTICS and isinstance(
+                evidence, dict
+            ):
+                samples = evidence.get("observed_samples")
+                if (
+                    type(samples) is not int
+                    or not 0 < samples <= 288  # ruff: ignore[magic-value-comparison]
+                    or evidence.get("expected_samples") != 288  # ruff: ignore[magic-value-comparison]
+                    or evidence.get("source") != "five_minute_power_curve"
+                    or str(evidence.get("unit", APP_UNIT_KWH)).strip().lower()
+                    != APP_UNIT_KWH
+                ):
+                    continue
+                add_day(
+                    day,
+                    evidence.get("value"),
+                    payload_key,
+                    samples=samples,
+                    complete=evidence.get("complete") is True
+                    and samples == 288  # ruff: ignore[magic-value-comparison]
+                    and day < ctx.today,
+                )
+    add_day(ctx.today, local_day_kwh, PAYLOAD_LOCAL_DAILY_ENERGY)
+    # A lone zero in an HTTP chart can be a padded bucket. Preserve the
+    # existing two-source zero contract; explicit measured samples/counters
+    # and certified zeroes above already constitute their own real evidence.
+    for day, sources in zero_charts.items():
+        if len(sources) >= 2:  # ruff: ignore[magic-value-comparison]
+            add_day(day, 0, "+".join(sorted(sources)), complete=day < ctx.today)
+
+    return [
+        (day, day + timedelta(days=1), value, {**metadata, "day": day})
+        for day, (value, metadata) in days.items()
+    ]
+
+
+def _observed_period_intervals(
+    payload: dict[str, Any],
+    stat_key: str,
+    ctx: _ObservedPeriod,
+) -> list[tuple[date, date, float, dict[str, Any]]]:
+    """Keep only dated buckets and whole-period scalars within the target."""
+    candidates: list[tuple[date, date, float, dict[str, Any]]] = []
+    if ctx.period == DATE_TYPE_YEAR:
+        source_section = f"{ctx.prefix}_{DATE_TYPE_YEAR}"
+        source = payload.get(source_section)
+        if isinstance(source, dict) and (
+            window := _dated_energy_chart_window(source, DATE_TYPE_YEAR)
+        ):
+            values = effective_trend_series_values(source, source_section, stat_key)
+            scale = app_energy_unit_scale(source)
+            bound = (
+                _observed_pv_total_bound(source, source_section, today=ctx.today)
+                if ctx.is_pv_channel
+                else None
+            )
+            if isinstance(values, list) and scale is not None:
+                for index, raw_year_value in enumerate(values[:12]):
+                    month_begin = date(window[0].year, index + 1, 1)
+                    month_end = date(
+                        window[0].year + (index + 1 == calendar.DECEMBER),
+                        (index + 1) % 12 + 1,
+                        1,
+                    )
+                    parsed = _observed_energy_number(raw_year_value)
+                    if (
+                        parsed is None
+                        or parsed == 0
+                        or month_begin < ctx.begin
+                        or month_begin >= ctx.stop
+                        or month_begin > window[1]
+                    ):
+                        continue
+                    if bound is not None and pv_channel_scalar_is_lifetime_offset(
+                        {
+                            stat_key: parsed * scale,
+                            APP_STAT_TOTAL_SOLAR_ENERGY: bound,
+                        },
+                        source_section,
+                        stat_key,
+                    ):
+                        continue
+                    candidates.append((
+                        month_begin,
+                        min(month_end, ctx.stop, window[1] + timedelta(days=1)),
+                        parsed * scale,
+                        {
+                            "source": source_section,
+                            "complete": month_end
+                            <= min(ctx.stop, window[1] + timedelta(days=1)),
+                        },
+                    ))
+    # Never clip a longer period's scalar to a shorter calendar interval.
+    # Only explicit same-endpoint months may guard a broken annual value.
+    scalar_periods = (
+        (DATE_TYPE_WEEK,)
+        if ctx.period == DATE_TYPE_WEEK
+        else (DATE_TYPE_MONTH,)
+        if ctx.period == DATE_TYPE_MONTH
+        else (DATE_TYPE_MONTH, DATE_TYPE_YEAR)
+        if ctx.period == DATE_TYPE_YEAR
+        else ()
+    )
+    for source_period in scalar_periods:
+        source_section = f"{ctx.prefix}_{source_period}"
+        source = payload.get(source_section)
+        if not isinstance(source, dict):
+            continue
+        window = _dated_energy_chart_window(source, source_period)
+        if window is None or window != app_period_range(source_period, today=window[0]):
+            continue
+        interval_begin, interval_end = window
+        # A cross-boundary week must be represented by its own dated buckets.
+        if (
+            not ctx.begin <= interval_begin < ctx.stop
+            or (ctx.period == DATE_TYPE_MONTH and interval_end.month != ctx.begin.month)
+            or (ctx.period == DATE_TYPE_YEAR and interval_end.year != ctx.begin.year)
+        ):
+            continue
+        scale = app_energy_unit_scale(source)
+        period_value = _observed_energy_number(source.get(stat_key))
+        if scale is None or period_value is None or period_value == 0:
+            continue
+        bound = (
+            _observed_pv_total_bound(source, source_section, today=ctx.today)
+            if ctx.is_pv_channel
+            else None
+        )
+        if (
+            not ctx.is_pv_channel
+            and pv_channel_scalar_is_lifetime_offset(source, source_section, stat_key)
+        ) or (
+            bound is not None
+            and pv_channel_scalar_is_lifetime_offset(
+                {
+                    stat_key: period_value * scale,
+                    APP_STAT_TOTAL_SOLAR_ENERGY: bound,
+                },
+                source_section,
+                stat_key,
+            )
+        ):
+            continue
+        candidates.append((
+            interval_begin,
+            min(interval_end + timedelta(days=1), ctx.stop),
+            period_value * scale,
+            {"source": source_section, "complete": interval_end < ctx.today},
+        ))
+    return candidates
+
+
+def observed_period_energy_total(  # ruff: ignore[too-many-parameters, too-many-locals]
     payload: dict[str, Any],
     section: str,
     stat_key: str,
@@ -556,138 +815,16 @@ def observed_period_energy_total(  # ruff: ignore[complex-structure, too-many-br
         return None
     begin = date.min if period == "total" else app_period_range(period, today=today)[0]
     stop = today + timedelta(days=1)
-    # date -> (energy, provenance). A certified full day overrides partials.
-    days: dict[date, tuple[float, dict[str, Any]]] = {}
-    zero_charts: dict[date, set[str]] = {}
     is_pv_channel = prefix == APP_SECTION_PV_STAT and stat_key in {
         APP_STAT_PV1_ENERGY,
         APP_STAT_PV2_ENERGY,
         APP_STAT_PV3_ENERGY,
         APP_STAT_PV4_ENERGY,
     }
-
-    def add_day(  # ruff: ignore[too-many-parameters]
-        day: date,
-        value: object,
-        source: str,
-        *,
-        certified: bool = False,
-        samples: int = 0,
-        complete: bool = False,
-    ) -> None:
-        parsed = _observed_energy_number(value)
-        if parsed is None or not begin <= day < stop:
-            return
-        previous = days.get(day)
-        metadata = {
-            "source": source,
-            "certified": certified,
-            "samples": samples,
-            "complete": complete,
-        }
-        if (
-            previous is None
-            or (certified and not previous[1]["certified"])
-            or (not previous[1]["certified"] and parsed > previous[0])
-        ):
-            days[day] = parsed, metadata
-
-    source_periods = (
-        (DATE_TYPE_WEEK, DATE_TYPE_MONTH)
-        if period == DATE_TYPE_DAY
-        else (DATE_TYPE_WEEK,)
-        if period == DATE_TYPE_WEEK
-        else (DATE_TYPE_MONTH,)
-        if period in {DATE_TYPE_MONTH, DATE_TYPE_YEAR}
-        else ()
-    )
-    for source_period in source_periods:
-        source_section = f"{prefix}_{source_period}"
-        source = payload.get(source_section)
-        if isinstance(source, dict):
-            total = (
-                _observed_pv_total_bound(source, source_section, today=today)
-                if is_pv_channel
-                else None
-            )
-            for day, value in dated_daily_chart_values(
-                source, source_section, stat_key
-            ).items():
-                if total is not None and pv_channel_scalar_is_lifetime_offset(
-                    {stat_key: value, APP_STAT_TOTAL_SOLAR_ENERGY: total},
-                    source_section,
-                    stat_key,
-                ):
-                    continue
-                if value == 0:
-                    zero_charts.setdefault(day, set()).add(source_section)
-                else:
-                    add_day(day, value, source_section, complete=day < today)
-
-    for payload_key in (
-        PAYLOAD_OBSERVED_DAY_STATISTICS,
-        PAYLOAD_VERIFIED_DAY_STATISTICS,
-    ):
-        history = payload.get(payload_key)
-        if not isinstance(history, dict):
-            continue
-        for day_text, families in history.items():
-            if not isinstance(day_text, str) or not isinstance(families, dict):
-                continue
-            try:
-                day = date.fromisoformat(day_text)
-            except ValueError:
-                continue
-            family = families.get(prefix)
-            if not isinstance(family, dict):
-                continue
-            evidence = family.get(stat_key)
-            if payload_key == PAYLOAD_VERIFIED_DAY_STATISTICS:
-                if day < today:
-                    add_day(
-                        day,
-                        evidence,
-                        payload_key,
-                        certified=True,
-                        samples=288,
-                        complete=True,
-                    )
-                continue
-            if not isinstance(evidence, dict):
-                continue
-            samples = evidence.get("observed_samples")
-            if (
-                type(samples) is not int
-                or not 0 < samples <= 288  # ruff: ignore[magic-value-comparison]
-                or evidence.get("expected_samples") != 288  # ruff: ignore[magic-value-comparison]
-                or evidence.get("source") != "five_minute_power_curve"
-                or str(evidence.get("unit", APP_UNIT_KWH)).strip().lower()
-                != APP_UNIT_KWH
-            ):
-                continue
-            add_day(
-                day,
-                evidence.get("value"),
-                payload_key,
-                samples=samples,
-                complete=evidence.get("complete") is True
-                and samples == 288  # ruff: ignore[magic-value-comparison]
-                and day < today,
-            )
-    add_day(today, local_day_kwh, PAYLOAD_LOCAL_DAILY_ENERGY)
-    # A lone zero in an HTTP chart can be a padded bucket. Preserve the
-    # existing two-source zero contract; explicit measured samples/counters
-    # and certified zeroes above already constitute their own real evidence.
-    for day, sources in zero_charts.items():
-        if len(sources) >= 2:  # ruff: ignore[magic-value-comparison]
-            add_day(day, 0, "+".join(sorted(sources)), complete=day < today)
-
+    ctx = _ObservedPeriod(prefix, period, begin, stop, today, is_pv_channel)
     # (start, exclusive end, value, metadata). Coarse buckets never get fake
     # five-minute coverage and cannot cross the target calendar boundary.
-    candidates: list[tuple[date, date, float, dict[str, Any]]] = [
-        (day, day + timedelta(days=1), value, {**metadata, "day": day})
-        for day, (value, metadata) in days.items()
-    ]
+    candidates = _observed_day_intervals(payload, stat_key, ctx, local_day_kwh)
     counter_value = _observed_energy_number(local_period_kwh)
     attributes = local_period_attributes or {}
     if (
@@ -722,107 +859,7 @@ def observed_period_energy_total(  # ruff: ignore[complex-structure, too-many-br
                     "counter_baseline": attributes,
                 },
             ))
-    if period == DATE_TYPE_YEAR:
-        source_section = f"{prefix}_{DATE_TYPE_YEAR}"
-        source = payload.get(source_section)
-        if isinstance(source, dict) and (
-            window := _dated_energy_chart_window(source, DATE_TYPE_YEAR)
-        ):
-            values = effective_trend_series_values(source, source_section, stat_key)
-            year_scale = app_energy_unit_scale(source)
-            total = (
-                _observed_pv_total_bound(source, source_section, today=today)
-                if is_pv_channel
-                else None
-            )
-            if isinstance(values, list) and year_scale is not None:
-                for index, raw_year_value in enumerate(values[:12]):
-                    month_begin = date(window[0].year, index + 1, 1)
-                    month_end = date(
-                        window[0].year + (index + 1 == calendar.DECEMBER),
-                        (index + 1) % 12 + 1,
-                        1,
-                    )
-                    parsed = _observed_energy_number(raw_year_value)
-                    if (
-                        parsed is None
-                        or parsed == 0
-                        or month_begin < begin
-                        or month_begin >= stop
-                        or month_begin > window[1]
-                    ):
-                        continue
-                    if total is not None and pv_channel_scalar_is_lifetime_offset(
-                        {
-                            stat_key: parsed * year_scale,
-                            APP_STAT_TOTAL_SOLAR_ENERGY: total,
-                        },
-                        source_section,
-                        stat_key,
-                    ):
-                        continue
-                    candidates.append((
-                        month_begin,
-                        min(month_end, stop, window[1] + timedelta(days=1)),
-                        parsed * year_scale,
-                        {
-                            "source": source_section,
-                            "complete": month_end
-                            <= min(stop, window[1] + timedelta(days=1)),
-                        },
-                    ))
-    # Never clip a longer period's scalar to a shorter calendar interval.
-    # Only explicit same-endpoint months may guard a broken annual value.
-    scalar_periods = (
-        (DATE_TYPE_WEEK,)
-        if period == DATE_TYPE_WEEK
-        else (DATE_TYPE_MONTH,)
-        if period == DATE_TYPE_MONTH
-        else (DATE_TYPE_MONTH, DATE_TYPE_YEAR)
-        if period == DATE_TYPE_YEAR
-        else ()
-    )
-    for source_period in scalar_periods:
-        source_section = f"{prefix}_{source_period}"
-        source = payload.get(source_section)
-        if not isinstance(source, dict):
-            continue
-        window = _dated_energy_chart_window(source, source_period)
-        if window is None or window != app_period_range(source_period, today=window[0]):
-            continue
-        interval_begin, interval_end = window
-        if interval_begin < begin or interval_begin >= stop:
-            continue
-        # A cross-boundary week must be represented by its own dated buckets.
-        if period == DATE_TYPE_MONTH and interval_end.month != begin.month:
-            continue
-        if period == DATE_TYPE_YEAR and interval_end.year != begin.year:
-            continue
-        period_scale = app_energy_unit_scale(source)
-        period_value = _observed_energy_number(source.get(stat_key))
-        if period_scale is None or period_value is None or period_value == 0:
-            continue
-        bound = (
-            _observed_pv_total_bound(source, source_section, today=today)
-            if is_pv_channel
-            else None
-        )
-        if not is_pv_channel and pv_channel_scalar_is_lifetime_offset(
-            source, source_section, stat_key
-        ):
-            continue
-        if bound is not None and pv_channel_scalar_is_lifetime_offset(
-            {stat_key: period_value * period_scale, APP_STAT_TOTAL_SOLAR_ENERGY: bound},
-            source_section,
-            stat_key,
-        ):
-            continue
-        candidates.append((
-            interval_begin,
-            min(interval_end + timedelta(days=1), stop),
-            period_value * period_scale,
-            {"source": source_section, "complete": interval_end < today},
-        ))
+    candidates.extend(_observed_period_intervals(payload, stat_key, ctx))
     if not candidates:
         return None
     candidates.sort(key=operator.itemgetter(1, 0))
@@ -1426,11 +1463,12 @@ def coordinator_entity_signature(  # ruff: ignore[too-many-locals] - one field p
             if not isinstance(section, dict):
                 continue
             items = section.get(FIELD_ACCESSORIES)
-            for plug in sorted_smart_plugs(items):
-                if str(plug.get(FIELD_DEV_TYPE) or plug.get(FIELD_DEVICE_TYPE)) == str(
-                    SUBDEVICE_DEV_TYPE_SOCKET
-                ):
-                    plugs.append(plug)
+            plugs.extend(
+                plug
+                for plug in sorted_smart_plugs(items)
+                if str(plug.get(FIELD_DEV_TYPE) or plug.get(FIELD_DEVICE_TYPE))
+                == str(SUBDEVICE_DEV_TYPE_SOCKET)
+            )
         plug_fields: dict[str, set[str]] = {}
         for plug in plugs:
             serial = cast("str", smart_plug_serial(plug))

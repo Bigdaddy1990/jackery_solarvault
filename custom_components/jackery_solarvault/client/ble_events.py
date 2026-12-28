@@ -2299,22 +2299,15 @@ class JackeryBleEventAdapterMixin:
             self.async_update_listeners()
         return result
 
-    async def _async_ingest_ble_observation_once_impl(  # ruff: ignore[complex-structure, too-many-locals, too-many-branches, too-many-return-statements, too-many-statements]
+    def _invalidate_ble_ota_evidence(
         self,
         device_id: str,
         observation: BleFrameObservation,
+        payload: dict[str, Any] | None,
         *,
-        on_stage: Callable[[], None] | None = None,
-        on_commit: Callable[[], None] | None = None,
-    ) -> BleProcessDisposition:
-        """Decode and merge one requested or unsolicited BLE frame."""
-        payload = self._decode_ble_payload(device_id, observation)
-        blocked_session = observation.session_generation is not None and getattr(
-            self, "_box_strategy_blocked_generation", {}
-        ).get(device_id) == (
-            getattr(self, "_ble_listener", None),
-            observation.session_generation,
-        )
+        blocked_session: bool,
+    ) -> None:
+        """Invalidate battery and fault samples only in the matching session."""
         home_battery = self._ble_ota_battery.get(device_id)
         home_frame = observation.parsed or observation.rejected_frame
         if (
@@ -2366,6 +2359,252 @@ class JackeryBleEventAdapterMixin:
                 False,
                 observation.key_fingerprint,
             )
+
+    def _merge_ble_strategy_payload(
+        self,
+        device_id: str,
+        observation: BleFrameObservation,
+        current_device: dict[str, Any],
+        updated: dict[str, Any],
+        payload: dict[str, Any],
+    ) -> tuple[dict[str, Any], bool | None]:
+        """Return the residual payload and whether a plan was selected.
+
+        A None status confirms a stale plan with no other fields to process.
+        """
+        parsed = observation.parsed
+        assert parsed is not None
+        action_id, cmd = parsed.flags, parsed.cmd
+        box_strategy_touched = False
+        box_plan_key = (
+            {(12, 15): "cds", (18, 21): "cep"}.get((action_id, cmd))
+            if self.device_ble_profile(device_id) == "box_fixed"
+            else {
+                (26, 15): "cds",
+                (27, 16): "cds",
+                (28, 17): "cds",
+                (29, 18): "cds",
+                (30, 21): "cep",
+            }.get((action_id, cmd))
+            if self.device_ble_profile(device_id) in {"rc4", "aes_fixed", "aes_random"}
+            else None
+        )
+        if box_plan_key is not None and box_plan_key in payload:
+            value = payload[box_plan_key]
+            existing = current_device.get(PAYLOAD_ELECTRICITY_STRATEGY)
+            if (
+                isinstance(existing, Mapping)
+                and box_plan_key in existing
+                and max(0.0, (utc_now() - observation.received_at).total_seconds())
+                > self._transport_source_freshness_window()
+            ):
+                payload = {
+                    key: item for key, item in payload.items() if key != box_plan_key
+                }
+                if not payload:
+                    return payload, None
+                box_plan_key = None
+            if (box_plan_key == "cds" and isinstance(value, list)) or (
+                box_plan_key == "cep" and (isinstance(value, dict) or value is None)
+            ):
+                selected = self._merge_partial_device_update(
+                    device_id,
+                    current_device,
+                    {PAYLOAD_ELECTRICITY_STRATEGY: {box_plan_key: value}},
+                    source=TransportSource.BLE,
+                    observed_at=observation.received_at,
+                    request_id=observation.delivery_id or f"ble:{id(observation)}",
+                )
+                updated[PAYLOAD_ELECTRICITY_STRATEGY] = selected[
+                    PAYLOAD_ELECTRICITY_STRATEGY
+                ]
+                box_strategy_touched = True
+                payload = {
+                    key: item for key, item in payload.items() if key != box_plan_key
+                }
+        return payload, box_strategy_touched
+
+    def _map_ble_power_fields(
+        self,
+        device_id: str,
+        payload: dict[str, Any],
+        action_id: int,
+        cmd: int,
+    ) -> tuple[dict[str, Any], bool, bool]:
+        """Map power only for device-info frames of the matching BLE profile."""
+        portable_property = (
+            action_id == ACTION_ID_PORTABLE_READ_DEVICE_INFO
+            and cmd
+            == PORTABLE_BLE_MSG_TYPE_BY_ACTION_ID[ACTION_ID_PORTABLE_READ_DEVICE_INFO]
+            and self.device_ble_profile(device_id) in {"rc4", "aes_fixed", "aes_random"}
+        )
+        box_property = (action_id, cmd) == (
+            ACTION_ID_BOX_READ_DEVICE_INFO,
+            BLE_CMD_BOX_READ_DEVICE_INFO,
+        ) and self.device_ble_profile(device_id) == "box_fixed"
+        if portable_property or box_property:
+            power_fields = (
+                (FIELD_IP, FIELD_BLE_BOX_MAINS_POWER, FIELD_BLE_PORTABLE_INPUT_POWER),
+                (FIELD_OP, FIELD_BLE_BOX_HOUSE_POWER, FIELD_BLE_PORTABLE_OUTPUT_POWER),
+            )
+            for source_field, box_field, portable_field in power_fields:
+                value = payload.get(source_field)
+                if (
+                    isinstance(value, (int, float))
+                    and not isinstance(value, bool)
+                    and safe_float(value) is not None
+                ):
+                    payload = {
+                        **payload,
+                        (box_field if box_property else portable_field): value,
+                    }
+        return payload, portable_property, box_property
+
+    def _prepare_ble_weather_update(
+        self,
+        device_id: str,
+        observation: BleFrameObservation,
+        current_device: dict[str, Any],
+        route_update: dict[str, Any],
+        on_commit: Callable[[], None] | None,
+    ) -> tuple[list[Any] | None, Callable[[], None] | None]:
+        """Stage weather rows and keep the previous plan on an invalid update."""
+        weather_rows = None
+        weather = route_update.get(PAYLOAD_WEATHER_PLAN)
+        if (
+            self.device_family(device_id) in {"home", "portable"}
+            and isinstance(weather, dict)
+            and is_weather_plan_event(weather)
+        ):
+            state = self._prepare_weather_plan_event(
+                device_id,
+                weather,
+                TransportSource.BLE,
+                observed_at=observation.received_at,
+                received_at_monotonic=observation.received_at_monotonic,
+                request_id=observation.delivery_id,
+            )
+            if state is None:
+                previous = current_device.get(PAYLOAD_WEATHER_PLAN)
+                if isinstance(previous, dict):
+                    route_update[PAYLOAD_WEATHER_PLAN] = previous
+                else:
+                    route_update.pop(PAYLOAD_WEATHER_PLAN, None)
+            else:
+                route_update[PAYLOAD_WEATHER_PLAN] = self._weather_plan_payload(
+                    device_id, weather, state
+                )
+                weather_rows = state.rows
+                on_commit = self._weather_plan_commit_callback(
+                    device_id, state, on_commit
+                )
+        return weather_rows, on_commit
+
+    def _record_ble_ota_battery(
+        self,
+        device_id: str,
+        observation: BleFrameObservation,
+        parsed: BleBinaryFrame,
+        original_body: object,
+        result: BleProcessDisposition,
+    ) -> None:
+        """Retain the newest confirmed battery sample for the active profile."""
+        action_id, cmd = parsed.flags, parsed.cmd
+        ota_profile = self.device_ble_profile(device_id)
+        if (
+            result is BleProcessDisposition.CONFIRMED  # ruff: ignore[too-many-boolean-expressions]
+            and (
+                (ota_profile is None and (action_id, cmd) == (3011, 106))
+                or (
+                    ota_profile in {"rc4", "aes_fixed", "aes_random"}
+                    and (action_id, cmd) == (6, 3)
+                )
+            )
+            and observation.protocol_status == 0
+            and parsed.checksum_valid is True
+            and observation.session_generation is not None
+            and observation.notify_sequence is not None
+            and isinstance(original_body, dict)
+        ):
+            previous = self._ble_ota_battery.get(device_id)
+            if previous is None or observation.received_at >= previous[0]:
+                value = original_body.get(
+                    FIELD_BAT_SOC if ota_profile is None else FIELD_RB
+                )
+                self._ble_ota_battery[device_id] = (
+                    observation.received_at,
+                    observation.session_generation,
+                    observation.notify_sequence,
+                    isinstance(value, int)
+                    and not isinstance(value, bool)
+                    and _HOME_OTA_MIN_SOC < value <= _HOME_OTA_MAX_SOC,
+                    observation.key_fingerprint,
+                    ota_profile,
+                )
+
+    def _finalize_ble_box_observation(
+        self,
+        device_id: str,
+        observation: BleFrameObservation,
+        original_body: object,
+        finalize: Callable[[], BleProcessDisposition],
+    ) -> BleProcessDisposition:
+        """Roll back staged box faults if finalization fails before publication."""
+        assert observation.session_generation is not None
+        assert observation.notify_sequence is not None
+        previous_data = self.data
+        previous_fault = self._ble_box_ota_faults.get(device_id)
+        fault_updated = False
+        fault = original_body.get("fz") if isinstance(original_body, dict) else None
+        gs = fault.get("gs") if isinstance(fault, dict) else None
+        if previous_fault is None or observation.received_at >= previous_fault[0]:
+            self._ble_box_ota_faults[device_id] = (
+                observation.received_at,
+                observation.session_generation,
+                observation.notify_sequence,
+                isinstance(gs, int) and not isinstance(gs, bool) and gs == 0,
+                observation.key_fingerprint,
+            )
+            fault_updated = True
+        try:
+            result = finalize()
+        except BaseException:
+            if fault_updated and self.data is previous_data:
+                if previous_fault is None:
+                    self._ble_box_ota_faults.pop(device_id, None)
+                else:
+                    self._ble_box_ota_faults[device_id] = previous_fault
+            raise
+        if (
+            fault_updated
+            and result is not BleProcessDisposition.CONFIRMED
+            and self.data is previous_data
+        ):
+            if previous_fault is None:
+                self._ble_box_ota_faults.pop(device_id, None)
+            else:
+                self._ble_box_ota_faults[device_id] = previous_fault
+        return result
+
+    async def _async_ingest_ble_observation_once_impl(  # ruff: ignore[too-many-locals, too-many-branches, too-many-return-statements, too-many-statements]
+        self,
+        device_id: str,
+        observation: BleFrameObservation,
+        *,
+        on_stage: Callable[[], None] | None = None,
+        on_commit: Callable[[], None] | None = None,
+    ) -> BleProcessDisposition:
+        """Decode and merge one requested or unsolicited BLE frame."""
+        payload = self._decode_ble_payload(device_id, observation)
+        blocked_session = observation.session_generation is not None and getattr(
+            self, "_box_strategy_blocked_generation", {}
+        ).get(device_id) == (
+            getattr(self, "_ble_listener", None),
+            observation.session_generation,
+        )
+        self._invalidate_ble_ota_evidence(
+            device_id, observation, payload, blocked_session=blocked_session
+        )
         parsed = observation.parsed
         event_frame = parsed or observation.rejected_frame
         cmd = event_frame.cmd if event_frame is not None else None
@@ -2466,79 +2705,14 @@ class JackeryBleEventAdapterMixin:
                 current_device,
                 payload[PAYLOAD_BLE_OTA_VERSIONS],
             )
-        box_strategy_touched = False
-        box_plan_key = (
-            {(12, 15): "cds", (18, 21): "cep"}.get((action_id, cmd))
-            if self.device_ble_profile(device_id) == "box_fixed"
-            else {
-                (26, 15): "cds",
-                (27, 16): "cds",
-                (28, 17): "cds",
-                (29, 18): "cds",
-                (30, 21): "cep",
-            }.get((action_id, cmd))
-            if self.device_ble_profile(device_id) in {"rc4", "aes_fixed", "aes_random"}
-            else None
+        payload, box_strategy_touched = self._merge_ble_strategy_payload(
+            device_id, observation, current_device, updated, payload
         )
-        if box_plan_key is not None and box_plan_key in payload:
-            value = payload[box_plan_key]
-            existing = current_device.get(PAYLOAD_ELECTRICITY_STRATEGY)
-            if (
-                isinstance(existing, Mapping)
-                and box_plan_key in existing
-                and max(0.0, (utc_now() - observation.received_at).total_seconds())
-                > self._transport_source_freshness_window()
-            ):
-                payload = {
-                    key: item for key, item in payload.items() if key != box_plan_key
-                }
-                if not payload:
-                    return BleProcessDisposition.CONFIRMED
-                box_plan_key = None
-            if (box_plan_key == "cds" and isinstance(value, list)) or (
-                box_plan_key == "cep" and (isinstance(value, dict) or value is None)
-            ):
-                selected = self._merge_partial_device_update(
-                    device_id,
-                    current_device,
-                    {PAYLOAD_ELECTRICITY_STRATEGY: {box_plan_key: value}},
-                    source=TransportSource.BLE,
-                    observed_at=observation.received_at,
-                    request_id=observation.delivery_id or f"ble:{id(observation)}",
-                )
-                updated[PAYLOAD_ELECTRICITY_STRATEGY] = selected[
-                    PAYLOAD_ELECTRICITY_STRATEGY
-                ]
-                box_strategy_touched = True
-                payload = {
-                    key: item for key, item in payload.items() if key != box_plan_key
-                }
-        portable_property = (
-            action_id == ACTION_ID_PORTABLE_READ_DEVICE_INFO
-            and cmd
-            == PORTABLE_BLE_MSG_TYPE_BY_ACTION_ID[ACTION_ID_PORTABLE_READ_DEVICE_INFO]
-            and self.device_ble_profile(device_id) in {"rc4", "aes_fixed", "aes_random"}
+        if box_strategy_touched is None:
+            return BleProcessDisposition.CONFIRMED
+        payload, portable_property, box_property = self._map_ble_power_fields(
+            device_id, payload, action_id, cmd
         )
-        box_property = (action_id, cmd) == (
-            ACTION_ID_BOX_READ_DEVICE_INFO,
-            BLE_CMD_BOX_READ_DEVICE_INFO,
-        ) and self.device_ble_profile(device_id) == "box_fixed"
-        if portable_property or box_property:
-            power_fields = (
-                (FIELD_IP, FIELD_BLE_BOX_MAINS_POWER, FIELD_BLE_PORTABLE_INPUT_POWER),
-                (FIELD_OP, FIELD_BLE_BOX_HOUSE_POWER, FIELD_BLE_PORTABLE_OUTPUT_POWER),
-            )
-            for source_field, box_field, portable_field in power_fields:
-                value = payload.get(source_field)
-                if (
-                    isinstance(value, (int, float))
-                    and not isinstance(value, bool)
-                    and safe_float(value) is not None
-                ):
-                    payload = {
-                        **payload,
-                        (box_field if box_property else portable_field): value,
-                    }
         route_update = (
             {}
             if not payload and box_strategy_touched
@@ -2581,34 +2755,9 @@ class JackeryBleEventAdapterMixin:
                         if key not in {"cds", "cep"}
                     },
                 )
-            weather = route_update.get(PAYLOAD_WEATHER_PLAN)
-            if (
-                self.device_family(device_id) in {"home", "portable"}
-                and isinstance(weather, dict)
-                and is_weather_plan_event(weather)
-            ):
-                state = self._prepare_weather_plan_event(
-                    device_id,
-                    weather,
-                    TransportSource.BLE,
-                    observed_at=observation.received_at,
-                    received_at_monotonic=observation.received_at_monotonic,
-                    request_id=observation.delivery_id,
-                )
-                if state is None:
-                    previous = current_device.get(PAYLOAD_WEATHER_PLAN)
-                    if isinstance(previous, dict):
-                        route_update[PAYLOAD_WEATHER_PLAN] = previous
-                    else:
-                        route_update.pop(PAYLOAD_WEATHER_PLAN, None)
-                else:
-                    route_update[PAYLOAD_WEATHER_PLAN] = self._weather_plan_payload(
-                        device_id, weather, state
-                    )
-                    weather_rows = state.rows
-                    on_commit = self._weather_plan_commit_callback(
-                        device_id, state, on_commit
-                    )
+            weather_rows, on_commit = self._prepare_ble_weather_update(
+                device_id, observation, current_device, route_update, on_commit
+            )
             updated.update(route_update)
             touched = True
 
@@ -2628,54 +2777,13 @@ class JackeryBleEventAdapterMixin:
                 on_commit=on_commit,
                 weather_plan_rows=weather_rows,
             )
-            ota_profile = self.device_ble_profile(device_id)
-            if (
-                result is BleProcessDisposition.CONFIRMED  # ruff: ignore[too-many-boolean-expressions]
-                and (
-                    (ota_profile is None and (action_id, cmd) == (3011, 106))
-                    or (
-                        ota_profile in {"rc4", "aes_fixed", "aes_random"}
-                        and (action_id, cmd) == (6, 3)
-                    )
-                )
-                and observation.protocol_status == 0
-                and parsed.checksum_valid is True
-                and observation.session_generation is not None
-                and observation.notify_sequence is not None
-                and isinstance(original_body, dict)
-            ):
-                previous = self._ble_ota_battery.get(device_id)
-                if previous is None or observation.received_at >= previous[0]:
-                    value = original_body.get(
-                        FIELD_BAT_SOC if ota_profile is None else FIELD_RB
-                    )
-                    self._ble_ota_battery[device_id] = (
-                        observation.received_at,
-                        observation.session_generation,
-                        observation.notify_sequence,
-                        isinstance(value, int)
-                        and not isinstance(value, bool)
-                        and _HOME_OTA_MIN_SOC < value <= _HOME_OTA_MAX_SOC,
-                        observation.key_fingerprint,
-                        ota_profile,
-                    )
-            return result
-        previous_data = self.data
-        previous_fault = self._ble_box_ota_faults.get(device_id)
-        fault_updated = False
-        fault = original_body.get("fz") if isinstance(original_body, dict) else None
-        gs = fault.get("gs") if isinstance(fault, dict) else None
-        if previous_fault is None or observation.received_at >= previous_fault[0]:
-            self._ble_box_ota_faults[device_id] = (
-                observation.received_at,
-                observation.session_generation,
-                observation.notify_sequence,
-                isinstance(gs, int) and not isinstance(gs, bool) and gs == 0,
-                observation.key_fingerprint,
+            self._record_ble_ota_battery(
+                device_id, observation, parsed, original_body, result
             )
-            fault_updated = True
-        try:
-            result = self._finalize_ble_observation_route(
+            return result
+
+        def finalize_box() -> BleProcessDisposition:
+            return self._finalize_ble_observation_route(
                 device_id,
                 observation,
                 current_device,
@@ -2684,23 +2792,10 @@ class JackeryBleEventAdapterMixin:
                 on_stage=on_stage,
                 on_commit=on_commit,
             )
-        except BaseException:
-            if fault_updated and self.data is previous_data:
-                if previous_fault is None:
-                    self._ble_box_ota_faults.pop(device_id, None)
-                else:
-                    self._ble_box_ota_faults[device_id] = previous_fault
-            raise
-        if (
-            fault_updated
-            and result is not BleProcessDisposition.CONFIRMED
-            and self.data is previous_data
-        ):
-            if previous_fault is None:
-                self._ble_box_ota_faults.pop(device_id, None)
-            else:
-                self._ble_box_ota_faults[device_id] = previous_fault
-        return result
+
+        return self._finalize_ble_box_observation(
+            device_id, observation, original_body, finalize_box
+        )
 
     def _ble_ota_model_evidence(self, device_id: str) -> tuple[Any, ...]:
         entry = self._device_index.get(device_id) or {}

@@ -54,6 +54,36 @@ _CACHE_CLOCK_SKEW_SEC: Final = MQTT_SESSION_CACHE_CLOCK_SKEW_SEC
 _MQTT_SEED_LEN: Final = MQTT_SESSION_SEED_LEN
 
 
+def _session_times_valid(raw: dict[str, Any], current_time: float) -> bool:
+    """Reject future, malformed or expired session timestamps."""
+    cached_at = raw.get(_KEY_CACHED_AT)
+    if cached_at is not None:
+        if isinstance(cached_at, bool) or not isinstance(cached_at, int | float):
+            return False
+        if (
+            not math.isfinite(cached_at)
+            or cached_at < 0
+            or cached_at > current_time + _CACHE_CLOCK_SKEW_SEC
+        ):
+            return False
+    expires_at = raw.get(_KEY_EXPIRES_AT)
+    if expires_at is not None:
+        if isinstance(expires_at, bool) or not isinstance(expires_at, int | float):
+            return False
+        if not math.isfinite(expires_at) or expires_at <= current_time:
+            return False
+    return True
+
+
+def _valid_session_seed(seed_b64: str) -> bool:
+    """Validate the original base64 text and its decoded length."""
+    try:
+        seed = base64.b64decode(seed_b64, validate=True)
+    except (binascii.Error, ValueError):
+        return False
+    return len(seed) == _MQTT_SEED_LEN
+
+
 def normalize_mqtt_session_snapshot(
     raw: object,
     *,
@@ -63,36 +93,16 @@ def normalize_mqtt_session_snapshot(
     if not isinstance(raw, dict):
         return None
     current_time = time.time() if now is None else now
-    cached_at = raw.get(_KEY_CACHED_AT)
-    if cached_at is not None:
-        if isinstance(cached_at, bool) or not isinstance(cached_at, int | float):
-            return None
-        if (
-            not math.isfinite(cached_at)
-            or cached_at < 0
-            or cached_at > current_time + _CACHE_CLOCK_SKEW_SEC
-        ):
-            return None
-    expires_at = raw.get(_KEY_EXPIRES_AT)
-    if expires_at is not None:
-        if isinstance(expires_at, bool) or not isinstance(expires_at, int | float):
-            return None
-        if not math.isfinite(expires_at) or expires_at <= current_time:
-            return None
+    if not _session_times_valid(raw, current_time):
+        return None
     user_id = raw.get(MQTT_SESSION_USER_ID)
     seed_b64 = raw.get(MQTT_SESSION_SEED_B64)
     mac_id = raw.get(MQTT_SESSION_MAC_ID)
     if not (isinstance(user_id, str) and user_id.strip()):
         return None
-    if not (isinstance(seed_b64, str) and seed_b64.strip()):
-        return None
     if not (isinstance(mac_id, str) and mac_id.strip()):
         return None
-    try:
-        seed = base64.b64decode(seed_b64, validate=True)
-    except (binascii.Error, ValueError):
-        return None
-    if len(seed) != _MQTT_SEED_LEN:
+    if not (isinstance(seed_b64, str) and _valid_session_seed(seed_b64)):
         return None
     result = {
         MQTT_SESSION_USER_ID: user_id.strip(),

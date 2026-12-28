@@ -5479,6 +5479,20 @@ def ct_serial_key(item: object) -> str | None:
     return serial.replace(":", "").replace("-", "").casefold()
 
 
+def _ct_field_present(obj: Mapping[str, Any], field: str) -> bool:
+    """Check for a declared field, including zero and invalid serial types."""
+    value = obj.get(field)
+    return value is not None and (not isinstance(value, str) or bool(value))
+
+
+def _ct_serial_declared(obj: Mapping[str, Any]) -> bool:
+    """Return whether any physical serial field has been supplied."""
+    return any(
+        _ct_field_present(obj, field)
+        for field in (FIELD_DEVICE_SN, FIELD_DEV_SN, FIELD_SN)
+    )
+
+
 def _ct_l2_serial(item: object) -> str | None:
     """Require one valid, unambiguous serial for an L2-only CT observation."""
     if not isinstance(item, Mapping):
@@ -15095,17 +15109,12 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             output.append(combined)
         return output
 
-    def _merge_ct_accessory_update(  # ruff: ignore[complex-structure, too-many-return-statements, too-many-branches, too-many-locals, too-many-statements]
+    def _ct_accessory_candidates(
         self,
         context: _SubdeviceMergeContext,
         source: dict[str, Any],
-    ) -> None:
-        """Merge CT data with transport-specific units and freshness.
-
-        Every row of a ``cts`` array is prepared on its own. The row of the
-        currently bound CT (else the first row) feeds ``ct_meter``; with more
-        than one row all rows are also kept per serial in ``ct_meters``.
-        """
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """Identify usable CT rows and remember ambiguous multi-row frames."""
         existing_cts = context.updated.get(PAYLOAD_CT_METERS)
         known_ct_rows = [
             context.updated.get(PAYLOAD_CT_METER),
@@ -15136,7 +15145,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
         )
         rows = self._ct_rows(source, known_serials)
         if not rows:
-            return
+            return [], ambiguous_cts
         rows = [
             row
             for row in rows
@@ -15148,7 +15157,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             )
         ]
         if not rows:
-            return
+            return [], ambiguous_cts
         rows = [
             row
             for row in rows
@@ -15164,8 +15173,198 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                 and _ct_l2_serial(row) is None
             )
         ]
+        return rows, ambiguous_cts
+
+    def _ct_excluded_serials(
+        self, context: _SubdeviceMergeContext, *, include_discovery: bool
+    ) -> set[str]:
+        """Keep head units and battery packs out of serial-owned CT updates."""
+        excluded = {
+            serial.replace(":", "").replace("-", "").casefold()
+            for serial in self._head_unit_serials(context.device_id, context.updated)
+        }
+        packs = context.updated.get(PAYLOAD_BATTERY_PACKS)
+        known_packs = list(packs) if isinstance(packs, list) else []
+        if include_discovery:
+            known_packs.extend(
+                subdevice_accessories(
+                    context.updated, dev_type=SUBDEVICE_DEV_TYPE_BATTERY_PACK
+                )
+            )
+        excluded.update(
+            serial
+            for pack in known_packs
+            if (serial := _ct_l2_serial(pack)) is not None
+        )
+        excluded.update(
+            serial.replace(":", "").replace("-", "").casefold()
+            for (parent, _index), serial in getattr(
+                self, "_battery_pack_identity_overrides", {}
+            ).items()
+            if parent == context.device_id and isinstance(serial, str) and serial
+        )
+        return excluded
+
+    def _retain_acc_ct_fields(
+        self,
+        row: dict[str, Any],
+        nested: dict[str, Any],
+        outer_serial: str | None,
+        excluded: set[str],
+    ) -> bool:
+        """Prune unowned L2 data and report whether this CT row remains usable."""
+
+        def unsupported_model(obj: Mapping[str, Any]) -> bool:
+            return (
+                _ct_field_present(obj, FIELD_MODEL_CODE)
+                and safe_int(obj[FIELD_MODEL_CODE]) != 4008  # ruff: ignore[magic-value-comparison]
+            ) or any(
+                str(obj.get(field) or "").strip().upper()
+                in {"HTO907A", "ACC_CT_907", "ACC_CT_907A"}
+                for field in (FIELD_SCAN_NAME, "model")
+            )
+
+        acc_l2_fields = ACC_CT_L2_POWER_FIELDS | ACC_CT_L2_RAW_FIELDS
+        outer_l2 = any(field in row for field in acc_l2_fields)
+        nested_l2 = any(field in nested for field in acc_l2_fields)
+        if not outer_l2 and not nested_l2:
+            return True
+        inner_serial = _ct_l2_serial(nested)
+        owner = outer_serial or inner_serial
+        if owner in excluded:
+            return False
+        bad_owner = (
+            owner is None
+            or (_ct_serial_declared(row) and outer_serial is None)
+            or (_ct_serial_declared(nested) and inner_serial is None)
+        )
+        bad_nested_owner = (
+            (_ct_serial_declared(nested) and inner_serial is None)
+            or (
+                inner_serial is not None
+                and outer_serial is not None
+                and inner_serial != outer_serial
+            )
+            or any(
+                _ct_field_present(nested, field)
+                and safe_int(nested[field]) != SUBDEVICE_DEV_TYPE_CT
+                for field in (FIELD_DEV_TYPE, FIELD_DEVICE_TYPE)
+            )
+        )
+        bad_outer_model = unsupported_model(row)
+        bad_inner_model = unsupported_model(nested)
+        if outer_l2 and (outer_serial is None or bad_outer_model):
+            for field in acc_l2_fields:
+                row.pop(field, None)
+        if (
+            bad_nested_owner  # ruff: ignore[too-many-boolean-expressions]
+            or (nested_l2 and (bad_owner or bad_outer_model or bad_inner_model))
+            or (outer_l2 and bad_inner_model)
+        ):
+            row.pop(FIELD_ACC_CT_BODY, None)
+        return (
+            find_dict_with_any_key(row, self._CT_METER_KEYS) is not None
+            or any(field in row for field in acc_l2_fields)
+            or (
+                isinstance(row.get(FIELD_ACC_CT_BODY), dict)
+                and any(field in row[FIELD_ACC_CT_BODY] for field in acc_l2_fields)
+            )
+        )
+
+    def _clean_acc_ct_rows(
+        self,
+        context: _SubdeviceMergeContext,
+        rows: list[dict[str, Any]],
+        model_evidence_rows: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Collect model evidence before filtering copied ACC CT payloads."""
+        excluded = self._ct_excluded_serials(context, include_discovery=True)
+        clean_rows: list[dict[str, Any]] = []
+        for original in rows:
+            row = dict(original)
+            nested = row.get(FIELD_ACC_CT_BODY)
+            nested = dict(nested) if isinstance(nested, dict) else {}
+            outer_serial = _ct_l2_serial(row)
+            if (
+                _ct_serial_declared(row) and outer_serial is None
+            ) or outer_serial in excluded:
+                continue
+            if any(
+                _ct_field_present(row, field)
+                and safe_int(row[field]) != SUBDEVICE_DEV_TYPE_CT
+                for field in (FIELD_DEV_TYPE, FIELD_DEVICE_TYPE)
+            ):
+                continue
+            if outer_serial is not None:
+                model_evidence_rows.append({
+                    field: row[field]
+                    for field in (
+                        FIELD_DEVICE_SN,
+                        FIELD_DEV_SN,
+                        FIELD_SN,
+                        FIELD_MODEL_CODE,
+                        FIELD_SCAN_NAME,
+                        "model",
+                    )
+                    if field in row
+                })
+            for item in (row, nested):
+                for field in (
+                    FIELD_ID,
+                    FIELD_DEVICE_ID,
+                    FIELD_DEV_ID,
+                    FIELD_BIND_ID,
+                    FIELD_DEVICE_CODE,
+                ):
+                    value = item.get(field)
+                    if value is not None and (
+                        isinstance(value, bool) or not isinstance(value, (str, int))
+                    ):
+                        item.pop(field, None)
+            if isinstance(row.get(FIELD_ACC_CT_BODY), dict):
+                row[FIELD_ACC_CT_BODY] = nested
+            if self._retain_acc_ct_fields(row, nested, outer_serial, excluded):
+                clean_rows.append(row)
+        return clean_rows
+
+    def _filter_home_ct_rows(
+        self, context: _SubdeviceMergeContext, rows: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """Reject Home L2 rows owned by a parent or a known pack."""
+
+        def has_home_l2(row: dict[str, Any]) -> bool:
+            nested = row.get(FIELD_ACC_CT_BODY)
+            return any(
+                field in row or (isinstance(nested, dict) and field in nested)
+                for field in CT_THIRD_PV_POWER_FIELDS
+            )
+
+        if any(
+            find_dict_with_any_key(row, self._CT_METER_KEYS) is None or has_home_l2(row)
+            for row in rows
+        ):
+            excluded_serials = self._ct_excluded_serials(
+                context, include_discovery=False
+            )
+            rows = [
+                row
+                for row in rows
+                if (_ct_l2_serial(row) or _ct_l2_serial(row.get(FIELD_ACC_CT_BODY)))
+                not in excluded_serials
+                or (
+                    find_dict_with_any_key(row, self._CT_METER_KEYS) is not None
+                    and not has_home_l2(row)
+                )
+            ]
+        return rows
+
+    def _prepare_ct_accessory_rows(
+        self, context: _SubdeviceMergeContext, source: dict[str, Any]
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], bool, bool] | None:
+        """Validate ownership before applying units, timestamps and model checks."""
+        rows, ambiguous_cts = self._ct_accessory_candidates(context, source)
         if not rows:
-            return
+            return None
         acc_l2_fields = ACC_CT_L2_POWER_FIELDS | ACC_CT_L2_RAW_FIELDS
         existing_meters = context.updated.get(PAYLOAD_CT_METERS)
         existing_rows = (
@@ -15189,199 +15388,153 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             )
             for row in rows
         ):
-            excluded = {
-                serial.replace(":", "").replace("-", "").casefold()
-                for serial in self._head_unit_serials(
-                    context.device_id, context.updated
-                )
-            }
-            packs = context.updated.get(PAYLOAD_BATTERY_PACKS)
-            known_packs = list(packs) if isinstance(packs, list) else []
-            known_packs.extend(
-                subdevice_accessories(
-                    context.updated, dev_type=SUBDEVICE_DEV_TYPE_BATTERY_PACK
-                )
-            )
-            excluded.update(
-                serial
-                for pack in known_packs
-                if (serial := _ct_l2_serial(pack)) is not None
-            )
-            excluded.update(
-                serial.replace(":", "").replace("-", "").casefold()
-                for (parent, _index), serial in getattr(
-                    self, "_battery_pack_identity_overrides", {}
-                ).items()
-                if parent == context.device_id and isinstance(serial, str) and serial
-            )
-
-            def present(obj: Mapping[str, Any], field: str) -> bool:
-                value = obj.get(field)
-                return value is not None and (not isinstance(value, str) or bool(value))
-
-            def declared(obj: Mapping[str, Any]) -> bool:
-                return any(
-                    present(obj, field)
-                    for field in (FIELD_DEVICE_SN, FIELD_DEV_SN, FIELD_SN)
-                )
-
-            def unsupported_model(obj: Mapping[str, Any]) -> bool:
-                return (
-                    present(obj, FIELD_MODEL_CODE)
-                    and safe_int(obj[FIELD_MODEL_CODE]) != 4008  # ruff: ignore[magic-value-comparison]
-                ) or any(
-                    str(obj.get(field) or "").strip().upper()
-                    in {"HTO907A", "ACC_CT_907", "ACC_CT_907A"}
-                    for field in (FIELD_SCAN_NAME, "model")
-                )
-
-            clean_rows: list[dict[str, Any]] = []
-            for original in rows:
-                row = dict(original)
-                nested = row.get(FIELD_ACC_CT_BODY)
-                nested = dict(nested) if isinstance(nested, dict) else {}
-                outer_serial = _ct_l2_serial(row)
-                if (declared(row) and outer_serial is None) or outer_serial in excluded:
-                    continue
-                if any(
-                    present(row, field)
-                    and safe_int(row[field]) != SUBDEVICE_DEV_TYPE_CT
-                    for field in (FIELD_DEV_TYPE, FIELD_DEVICE_TYPE)
-                ):
-                    continue
-                if outer_serial is not None:
-                    model_evidence_rows.append({
-                        field: row[field]
-                        for field in (
-                            FIELD_DEVICE_SN,
-                            FIELD_DEV_SN,
-                            FIELD_SN,
-                            FIELD_MODEL_CODE,
-                            FIELD_SCAN_NAME,
-                            "model",
-                        )
-                        if field in row
-                    })
-                for item in (row, nested):
-                    for field in (
-                        FIELD_ID,
-                        FIELD_DEVICE_ID,
-                        FIELD_DEV_ID,
-                        FIELD_BIND_ID,
-                        FIELD_DEVICE_CODE,
-                    ):
-                        value = item.get(field)
-                        if value is not None and (
-                            isinstance(value, bool) or not isinstance(value, (str, int))
-                        ):
-                            item.pop(field, None)
-                if isinstance(row.get(FIELD_ACC_CT_BODY), dict):
-                    row[FIELD_ACC_CT_BODY] = nested
-                outer_l2 = any(field in row for field in acc_l2_fields)
-                nested_l2 = any(field in nested for field in acc_l2_fields)
-                if not outer_l2 and not nested_l2:
-                    clean_rows.append(row)
-                    continue
-                inner_serial = _ct_l2_serial(nested)
-                owner = outer_serial or inner_serial
-                if owner in excluded:
-                    continue
-                bad_owner = (
-                    owner is None
-                    or (declared(row) and outer_serial is None)
-                    or (declared(nested) and inner_serial is None)
-                )
-                bad_nested_owner = (
-                    (declared(nested) and inner_serial is None)
-                    or (
-                        inner_serial is not None
-                        and outer_serial is not None
-                        and inner_serial != outer_serial
-                    )
-                    or any(
-                        present(nested, field)
-                        and safe_int(nested[field]) != SUBDEVICE_DEV_TYPE_CT
-                        for field in (FIELD_DEV_TYPE, FIELD_DEVICE_TYPE)
-                    )
-                )
-                bad_outer_model = unsupported_model(row)
-                bad_inner_model = unsupported_model(nested)
-                if outer_l2 and (outer_serial is None or bad_outer_model):
-                    for field in acc_l2_fields:
-                        row.pop(field, None)
-                if (
-                    bad_nested_owner  # ruff: ignore[too-many-boolean-expressions]
-                    or (nested_l2 and (bad_owner or bad_outer_model or bad_inner_model))
-                    or (outer_l2 and bad_inner_model)
-                ):
-                    row.pop(FIELD_ACC_CT_BODY, None)
-                if (
-                    find_dict_with_any_key(row, self._CT_METER_KEYS) is not None
-                    or any(field in row for field in acc_l2_fields)
-                    or (
-                        isinstance(row.get(FIELD_ACC_CT_BODY), dict)
-                        and any(
-                            field in row[FIELD_ACC_CT_BODY] for field in acc_l2_fields
-                        )
-                    )
-                ):
-                    clean_rows.append(row)
-            rows = clean_rows
+            rows = self._clean_acc_ct_rows(context, rows, model_evidence_rows)
         if not rows:
-            return
-
-        def has_home_l2(row: dict[str, Any]) -> bool:
-            nested = row.get(FIELD_ACC_CT_BODY)
-            return any(
-                field in row or (isinstance(nested, dict) and field in nested)
-                for field in CT_THIRD_PV_POWER_FIELDS
-            )
-
-        if any(
-            find_dict_with_any_key(row, self._CT_METER_KEYS) is None or has_home_l2(row)
-            for row in rows
-        ):
-            excluded_serials = {
-                serial.replace(":", "").replace("-", "").casefold()
-                for serial in self._head_unit_serials(
-                    context.device_id, context.updated
-                )
-            }
-            packs = context.updated.get(PAYLOAD_BATTERY_PACKS)
-            if isinstance(packs, list):
-                excluded_serials.update(
-                    serial
-                    for pack in packs
-                    if (serial := _ct_l2_serial(pack)) is not None
-                )
-            excluded_serials.update(
-                serial.replace(":", "").replace("-", "").casefold()
-                for (parent, _index), serial in getattr(
-                    self, "_battery_pack_identity_overrides", {}
-                ).items()
-                if parent == context.device_id and isinstance(serial, str) and serial
-            )
-            rows = [
-                row
-                for row in rows
-                if (_ct_l2_serial(row) or _ct_l2_serial(row.get(FIELD_ACC_CT_BODY)))
-                not in excluded_serials
-                or (
-                    find_dict_with_any_key(row, self._CT_METER_KEYS) is not None
-                    and not has_home_l2(row)
-                )
-            ]
+            return None
+        rows = self._filter_home_ct_rows(context, rows)
         if not rows:
-            return
+            return None
         seen_at = datetime.now(UTC).isoformat()
         prepared = [self._prepare_ct_row(row, context, seen_at) for row in rows]
         if ambiguous_cts:
             prepared = [row for row in prepared if _ct_l2_serial(row) is not None]
             if not prepared:
-                return
+                return None
         self._record_ct_model_conflicts(
             context, [*prepared, *model_evidence_rows], known_rows
         )
+        return prepared, existing_rows, ambiguous_cts, known_acc_l2
+
+    def _coalesce_home_ct_rows(
+        self,
+        prepared: list[dict[str, Any]],
+        current: object,
+        existing_rows: list[dict[str, Any]],
+    ) -> tuple[list[dict[str, Any]], set[str]]:
+        """Preserve canonical serial spellings when coalescing Home L2 rows."""
+        home_serials = {
+            serial
+            for row in prepared
+            if any(field in row for field in CT_THIRD_PV_POWER_FIELDS)
+            and (serial := _ct_l2_serial(row)) is not None
+        }
+        prepared = self._coalesce_ct_l2_rows(prepared, current, home_only=True)
+        canonical: dict[str, dict[str, Any]] = {}
+        for candidate in [current, *existing_rows, *prepared]:
+            if (
+                isinstance(candidate, dict)
+                and (serial := _ct_l2_serial(candidate)) is not None
+                and serial in home_serials
+            ):
+                canonical.setdefault(serial, dict(candidate))
+        for row in prepared:
+            if (serial := _ct_l2_serial(row)) not in canonical:
+                continue
+            for field in (FIELD_DEVICE_SN, FIELD_DEV_SN, FIELD_SN):
+                row.pop(field, None)
+                if field in canonical[serial]:
+                    row[field] = canonical[serial][field]
+        return prepared, home_serials
+
+    def _merge_additional_ct_rows(
+        self,
+        context: _SubdeviceMergeContext,
+        prepared: list[dict[str, Any]],
+        ct: dict[str, Any],
+        home_serials: set[str],
+        *,
+        serial_mode: bool,
+    ) -> None:
+        """Merge additional serial-owned and legacy rows in source order."""
+        ct_meters: object = context.updated.get(PAYLOAD_CT_METERS)
+        if serial_mode:
+            ct_meters = self._merge_ct_serial_rows(
+                context, prepared, exclude_serial=ct_serial_key(ct)
+            )
+        else:
+            home_rows = [row for row in prepared if _ct_l2_serial(row) in home_serials]
+            if home_rows:
+                ct_meters = self._merge_ct_serial_rows(context, home_rows)
+            for row in prepared:
+                if _ct_l2_serial(row) not in home_serials:
+                    ct_meters = merge_subdevice_list_by_identity(ct_meters, row)
+        context.updated[PAYLOAD_CT_METERS] = ct_meters
+
+    def _merge_bound_ct_reading(
+        self,
+        context: _SubdeviceMergeContext,
+        current: Mapping[str, Any] | None,
+        ct: dict[str, Any],
+        existing_rows: list[dict[str, Any]],
+        *,
+        mirror_bound: bool,
+    ) -> None:
+        """Apply the bound reading with its own prior fields and provenance."""
+        identity_changed = ct_identity_changed(current, ct)
+        serial_key = ct_serial_key(ct) or ct_serial_key(current)
+        current_for_source = None if identity_changed else current
+        if existing_rows and serial_key is not None:
+            prior = next(
+                (item for item in existing_rows if _ct_l2_serial(item) == serial_key),
+                None,
+            )
+            if isinstance(prior, dict):
+                base = (
+                    dict(current_for_source)
+                    if isinstance(current_for_source, dict)
+                    else {}
+                )
+                for field in ACC_CT_L2_POWER_FIELDS | ACC_CT_L2_RAW_FIELDS:
+                    if field not in base and field in prior:
+                        base[field] = copy.deepcopy(prior[field])
+                current_for_source = base
+        ct = self._accessory_updates_for_source(
+            context.device_id,
+            PAYLOAD_CT_METER,
+            f"ct:{serial_key}" if serial_key else "ct",
+            ct,
+            source=context.source_transport,
+            current=current_for_source,
+            observed_at=context.observed_at,
+            original_frame=context.original_frame,
+            original_payload=context.original_payload,
+        )
+        if mirror_bound:
+            context.updated[PAYLOAD_CT_METERS] = _merge_ct_l2_by_serial(
+                context.updated.get(PAYLOAD_CT_METERS), ct
+            )
+        context.updated[PAYLOAD_CT_METER] = (
+            merge_present_dict_values(current, ct)
+            if isinstance(current, dict) and not identity_changed
+            else dict(ct)
+        )
+        if (
+            ct
+            and context.source_transport is not TransportSource.HTTP
+            and context.device_id is not None
+        ):
+            received = getattr(self, "_live_ct_received_monotonic", None)
+            if received is None:
+                received = self._live_ct_received_monotonic = {}
+            received[context.device_id] = time.monotonic()
+        context.touched = True
+
+    def _merge_ct_accessory_update(
+        self,
+        context: _SubdeviceMergeContext,
+        source: dict[str, Any],
+    ) -> None:
+        """Merge CT data with transport-specific units and freshness.
+
+        Every row of a ``cts`` array is prepared on its own. The row of the
+        currently bound CT (else the first row) feeds ``ct_meter``; with more
+        than one row all rows are also kept per serial in ``ct_meters``.
+        """
+        result = self._prepare_ct_accessory_rows(context, source)
+        if result is None:
+            return
+        prepared, existing_rows, ambiguous_cts, known_acc_l2 = result
+        acc_l2_fields = ACC_CT_L2_POWER_FIELDS | ACC_CT_L2_RAW_FIELDS
         current = context.updated.get(PAYLOAD_CT_METER)
         home_serials: set[str] = set()
         if known_acc_l2 or any(
@@ -15391,28 +15544,9 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
         elif any(
             any(field in row for field in CT_THIRD_PV_POWER_FIELDS) for row in prepared
         ):
-            home_serials = {
-                serial
-                for row in prepared
-                if any(field in row for field in CT_THIRD_PV_POWER_FIELDS)
-                and (serial := _ct_l2_serial(row)) is not None
-            }
-            prepared = self._coalesce_ct_l2_rows(prepared, current, home_only=True)
-            canonical: dict[str, dict[str, Any]] = {}
-            for candidate in [current, *existing_rows, *prepared]:
-                if (
-                    isinstance(candidate, dict)
-                    and (serial := _ct_l2_serial(candidate)) is not None
-                    and serial in home_serials
-                ):
-                    canonical.setdefault(serial, dict(candidate))
-            for row in prepared:
-                if (serial := _ct_l2_serial(row)) not in canonical:
-                    continue
-                for field in (FIELD_DEVICE_SN, FIELD_DEV_SN, FIELD_SN):
-                    row.pop(field, None)
-                    if field in canonical[serial]:
-                        row[field] = canonical[serial][field]
+            prepared, home_serials = self._coalesce_home_ct_rows(
+                prepared, current, existing_rows
+            )
         current_key = ct_serial_key(current)
         prepared_keys = {
             key for row in prepared if (key := ct_serial_key(row)) is not None
@@ -15442,69 +15576,16 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             prepared[0],
         )
         if len(prepared) > 1:
-            ct_meters: object = context.updated.get(PAYLOAD_CT_METERS)
-            if serial_mode:
-                ct_meters = self._merge_ct_serial_rows(
-                    context, prepared, exclude_serial=ct_serial_key(ct)
-                )
-            else:
-                home_rows = [
-                    row for row in prepared if _ct_l2_serial(row) in home_serials
-                ]
-                if home_rows:
-                    ct_meters = self._merge_ct_serial_rows(context, home_rows)
-                for row in prepared:
-                    if _ct_l2_serial(row) not in home_serials:
-                        ct_meters = merge_subdevice_list_by_identity(ct_meters, row)
-            context.updated[PAYLOAD_CT_METERS] = ct_meters
-        identity_changed = ct_identity_changed(current, ct)
-        serial_key = ct_serial_key(ct) or current_key
-        current_for_source = None if identity_changed else current
-        if serial_mode and serial_key is not None:
-            prior = next(
-                (item for item in existing_rows if _ct_l2_serial(item) == serial_key),
-                None,
+            self._merge_additional_ct_rows(
+                context, prepared, ct, home_serials, serial_mode=serial_mode
             )
-            if isinstance(prior, dict):
-                base = (
-                    dict(current_for_source)
-                    if isinstance(current_for_source, dict)
-                    else {}
-                )
-                for field in acc_l2_fields:
-                    if field not in base and field in prior:
-                        base[field] = copy.deepcopy(prior[field])
-                current_for_source = base
-        ct = self._accessory_updates_for_source(
-            context.device_id,
-            PAYLOAD_CT_METER,
-            f"ct:{serial_key}" if serial_key else "ct",
+        self._merge_bound_ct_reading(
+            context,
+            current,
             ct,
-            source=context.source_transport,
-            current=current_for_source,
-            observed_at=context.observed_at,
-            original_frame=context.original_frame,
-            original_payload=context.original_payload,
+            existing_rows if serial_mode else [],
+            mirror_bound=serial_mode and (len(prepared) > 1 or bool(existing_rows)),
         )
-        if serial_mode and (len(prepared) > 1 or existing_rows):
-            context.updated[PAYLOAD_CT_METERS] = _merge_ct_l2_by_serial(
-                context.updated.get(PAYLOAD_CT_METERS), ct
-            )
-        context.updated[PAYLOAD_CT_METER] = (
-            merge_present_dict_values(current, ct)
-            if isinstance(current, dict) and not identity_changed
-            else dict(ct)
-        )
-        if (
-            ct
-            and context.source_transport is not TransportSource.HTTP
-            and context.device_id is not None
-        ):
-            received = getattr(self, "_live_ct_received_monotonic", None)
-            if received is None:
-                received = self._live_ct_received_monotonic = {}
-            received[context.device_id] = time.monotonic()
-        context.touched = True
 
     def _valid_flat_smart_plug_update(
         self,
@@ -17678,29 +17759,13 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             "unsupported_delay_seconds": list(_ENDPOINT_BACKOFF_UNSUPPORTED_DELAYS_SEC),
         }
 
-    def _merge_partial_device_update(  # ruff: ignore[too-many-branches, too-many-parameters, too-many-locals, too-many-statements, complex-structure]
-        self,
-        device_id: str,
-        current: dict[str, Any],
-        incoming: dict[str, Any],
-        *,
-        source: TransportSource | None = None,
-        observed_at: datetime | None = None,
-        battery_packs_complete: bool = False,
-        observation_family: str | None = None,
-        request_id: str | None = None,
-        received_at_monotonic: float | None = None,
-        record_source_payload: bool = True,
-    ) -> dict[str, Any]:
-        """Merge one partial update; live BLE/MQTT values win for live keys.
-
-        AGENTS.md §1.2: local transports are preferred for live values.
-        """
-        ct_updates = incoming.get(PAYLOAD_CT_METERS)
+    @staticmethod
+    def _has_serial_ct_update(current: dict[str, Any], ct_updates: object) -> bool:
+        """Identify CT arrays requiring serial-based merging on this update."""
         acc_l2_fields = ACC_CT_L2_POWER_FIELDS | ACC_CT_L2_RAW_FIELDS
         bound_ct = current.get(PAYLOAD_CT_METER)
         current_cts = current.get(PAYLOAD_CT_METERS)
-        serial_ct_update = isinstance(ct_updates, list) and (
+        return isinstance(ct_updates, list) and (
             any(
                 isinstance(row, dict) and any(field in row for field in acc_l2_fields)
                 for row in ct_updates
@@ -17718,6 +17783,32 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                 )
             )
         )
+
+    @staticmethod
+    def _replace_http_day_receipts(
+        merged: dict[str, Any], incoming: dict[str, Any]
+    ) -> None:
+        """Keep each delivered-field map tied to the reply that supplied it."""
+        for section in (
+            PAYLOAD_STATISTIC,
+            PAYLOAD_DEVICE_STATISTIC,
+            APP_SECTION_TODAY_ENERGY,
+        ):
+            value = incoming.get(section)
+            if isinstance(value, dict) and "_http_day_receipt" in value:
+                merged[section]["_http_day_receipt"] = copy.deepcopy(
+                    value["_http_day_receipt"]
+                )
+
+    def _merge_device_sections(
+        self,
+        current: dict[str, Any],
+        incoming: dict[str, Any],
+        source: TransportSource | None,
+    ) -> dict[str, Any]:
+        """Merge ordinary deltas and replace complete HTTP and CT snapshots."""
+        ct_updates = incoming.get(PAYLOAD_CT_METERS)
+        serial_ct_update = self._has_serial_ct_update(current, ct_updates)
         excluded = set()
         if serial_ct_update:
             excluded.add(PAYLOAD_CT_METERS)
@@ -17766,33 +17857,29 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             for section in http_snapshots:
                 merged[section] = copy.deepcopy(incoming[section])
         if source in {None, TransportSource.HTTP}:
-            for section in (
-                PAYLOAD_STATISTIC,
-                PAYLOAD_DEVICE_STATISTIC,
-                APP_SECTION_TODAY_ENERGY,
-            ):
-                value = incoming.get(section)
-                if isinstance(value, dict) and "_http_day_receipt" in value:
-                    # Receipts also cross the concurrent-update replay path.
-                    # Their delivered-field map always belongs to one reply.
-                    merged[section]["_http_day_receipt"] = copy.deepcopy(
-                        value["_http_day_receipt"]
-                    )
+            self._replace_http_day_receipts(merged, incoming)
         if serial_ct_update and isinstance(ct_updates, list):
             ct_meters: object = current.get(PAYLOAD_CT_METERS)
             for row in ct_updates:
                 if isinstance(row, dict):
                     ct_meters = _merge_ct_l2_by_serial(ct_meters, row)
             merged[PAYLOAD_CT_METERS] = ct_meters
-        if source is TransportSource.BLE and isinstance(
-            incoming.get(PAYLOAD_BLE_OTA_EVENTS), dict
-        ):
+        return merged
+
+    def _merge_ble_ota_sections(
+        self,
+        current: dict[str, Any],
+        incoming: dict[str, Any],
+        merged: dict[str, Any],
+        observed_at: datetime | None,
+    ) -> None:
+        """Copy BLE OTA events and enforce the freshness window for versions."""
+        if isinstance(incoming.get(PAYLOAD_BLE_OTA_EVENTS), dict):
             merged[PAYLOAD_BLE_OTA_EVENTS] = copy.deepcopy(
                 incoming[PAYLOAD_BLE_OTA_EVENTS]
             )
         if (
-            source is TransportSource.BLE
-            and isinstance(incoming.get(PAYLOAD_BLE_OTA_VERSIONS), list)
+            isinstance(incoming.get(PAYLOAD_BLE_OTA_VERSIONS), list)
             and (
                 PAYLOAD_BLE_OTA_VERSIONS not in current
                 or observed_at is None
@@ -17803,64 +17890,16 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             merged[PAYLOAD_BLE_OTA_VERSIONS] = copy.deepcopy(
                 incoming[PAYLOAD_BLE_OTA_VERSIONS]
             )
-        incoming_strategy = incoming.get(PAYLOAD_ELECTRICITY_STRATEGY)
-        if (
-            source
-            in {
-                TransportSource.BLE,
-                TransportSource.CLOUD_MQTT,
-                TransportSource.LOCAL_MQTT,
-            }
-            and isinstance(incoming_strategy, dict)
-            and self.device_ble_profile(device_id)
-            in {"box_fixed", "rc4", "aes_fixed", "aes_random"}
-        ):
-            strategy = current.get(PAYLOAD_ELECTRICITY_STRATEGY)
-            strategy = dict(strategy) if isinstance(strategy, dict) else {}
-            fields: dict[str, bool] = {
-                key: True
-                for key in ("cds", "cep")
-                if key in incoming_strategy
-                and (
-                    (key == "cds" and isinstance(incoming_strategy[key], list))
-                    or (
-                        key == "cep"
-                        and (
-                            isinstance(incoming_strategy[key], dict)
-                            or incoming_strategy[key] is None
-                        )
-                    )
-                )
-            }
-            provenance = getattr(self, "_box_strategy_provenance", None)
-            if provenance is None:
-                self._box_strategy_provenance = {}
-                provenance = self._box_strategy_provenance
-            selection = ingest_observation(
-                Observation(
-                    source=source,
-                    device_id=device_id,
-                    section=PAYLOAD_ELECTRICITY_STRATEGY,
-                    payload=fields,
-                    observed_at=observed_at,
-                    request_id=request_id,
-                ),
-                current={key: True for key in fields if key in strategy},
-                provenance=provenance.get(device_id, {}),
-                freshness_window_seconds=self._transport_source_freshness_window(),
-            )
-            provenance[device_id] = selection.provenance
-            other_fields = {
-                key: value
-                for key, value in incoming_strategy.items()
-                if key not in {"cds", "cep"}
-            }
-            strategy = merge_present_dict_values(strategy, other_fields)
-            strategy = merge_dict_values(
-                strategy,
-                {key: incoming_strategy[key] for key in selection.accepted_fields},
-            )
-            merged[PAYLOAD_ELECTRICITY_STRATEGY] = strategy
+
+    def _merge_aiems_and_ct_sections(
+        self,
+        device_id: str,
+        current: dict[str, Any],
+        incoming: dict[str, Any],
+        merged: dict[str, Any],
+        source: TransportSource | None,
+    ) -> None:
+        """Apply AIEMS status and replace HTTP prediction and CT snapshots."""
         if isinstance(incoming.get(PAYLOAD_AIEMS_MODE_STATUS), dict):
             if source is TransportSource.HTTP and not self.aiems_status_is_current(
                 device_id
@@ -17885,12 +17924,12 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             merged[PAYLOAD_PORTABLE_CT_STATISTICS] = copy.deepcopy(
                 incoming[PAYLOAD_PORTABLE_CT_STATISTICS]
             )
-        if battery_packs_complete and isinstance(
-            incoming.get(PAYLOAD_BATTERY_PACKS), list
-        ):
-            merged[PAYLOAD_BATTERY_PACKS] = copy.deepcopy(
-                incoming[PAYLOAD_BATTERY_PACKS]
-            )
+
+    @staticmethod
+    def _merge_mqtt_sections(
+        current: dict[str, Any], incoming: dict[str, Any], merged: dict[str, Any]
+    ) -> None:
+        """Replace raw MQTT bodies atomically alongside their metadata."""
         mqtt_last = incoming.get(PAYLOAD_MQTT_LAST)
         if isinstance(mqtt_last, dict):
             merged[PAYLOAD_MQTT_LAST] = {
@@ -17904,6 +17943,14 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             merged[PAYLOAD_THIRD_PARTY_MQTT_CONFIG]["_raw_body"] = copy.deepcopy(
                 incoming[PAYLOAD_THIRD_PARTY_MQTT_CONFIG]["_raw_body"]
             )
+
+    def _merge_energy_observations(
+        self,
+        current: dict[str, Any],
+        incoming: dict[str, Any],
+        merged: dict[str, Any],
+    ) -> None:
+        """Trim verified statistics and replace owner-specific evidence maps."""
         incoming_verified_days = incoming.get(PAYLOAD_VERIFIED_DAY_STATISTICS)
         current_verified_days = current.get(PAYLOAD_VERIFIED_DAY_STATISTICS)
         merged_verified_days = merged.get(PAYLOAD_VERIFIED_DAY_STATISTICS)
@@ -17948,14 +17995,14 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                 )
             else:
                 merged.pop(PAYLOAD_MAIN_BATTERY_OBSERVED_ENERGY, None)
-        if source in {None, TransportSource.HTTP}:
-            # A cloud group that arrived while BLE was fresh can become the
-            # best still-fresh source without another group message.
-            select_cached = getattr(self, "_select_cached_unbound_pack_group", None)
-            if callable(select_cached):
-                select_cached(device_id, merged)
-        current_props = current.get(PAYLOAD_PROPERTIES)
-        incoming_props = incoming.get(PAYLOAD_PROPERTIES)
+
+    def _merge_partial_http_properties(
+        self,
+        current: dict[str, Any],
+        incoming: dict[str, Any],
+        merged: dict[str, Any],
+    ) -> None:
+        """Keep sanitized HTTP properties separate from live transport values."""
         current_http_props = current.get(PAYLOAD_HTTP_PROPERTIES)
         incoming_http_props = incoming.get(PAYLOAD_HTTP_PROPERTIES)
 
@@ -17974,6 +18021,137 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             merged[PAYLOAD_HTTP_PROPERTIES] = self._sanitize_main_properties(
                 raw_http_props,
             )
+
+    def _partial_property_source(
+        self,
+        incoming: dict[str, Any],
+        source: TransportSource | None,
+        observed_at: datetime | None,
+    ) -> tuple[TransportSource, datetime | None]:
+        """Resolve the source and observation time for changed live properties."""
+        resolved_source = source or TransportSource.CLOUD_MQTT
+        mqtt_last = incoming.get(PAYLOAD_MQTT_LAST)
+        mqtt_source = mqtt_last.get("source") if isinstance(mqtt_last, dict) else None
+        if source is None and isinstance(mqtt_source, str):
+            try:
+                resolved_source = TransportSource(mqtt_source)
+            except ValueError:
+                _LOGGER.warning(
+                    "Jackery: unknown transport source %r in mqtt_last; "
+                    "falling back to %s",
+                    mqtt_source,
+                    resolved_source.value,
+                )
+        elif source is None and isinstance(incoming.get(PAYLOAD_HTTP_PROPERTIES), dict):
+            resolved_source = TransportSource.HTTP
+        if observed_at is None and isinstance(mqtt_last, dict):
+            observed_at = mqtt_payload_observed_at(
+                mqtt_last, self.record_timestamp_skew_rejection
+            )
+        return resolved_source, observed_at
+
+    @staticmethod
+    def _box_strategy_fields(incoming_strategy: dict[str, Any]) -> dict[str, bool]:
+        """Identify independently supplied box strategy fields for ingestion."""
+        return {
+            key: True
+            for key in ("cds", "cep")
+            if key in incoming_strategy
+            and (
+                (key == "cds" and isinstance(incoming_strategy[key], list))
+                or (
+                    key == "cep"
+                    and (
+                        isinstance(incoming_strategy[key], dict)
+                        or incoming_strategy[key] is None
+                    )
+                )
+            )
+        }
+
+    def _merge_partial_device_update(  # ruff: ignore[too-many-parameters]
+        self,
+        device_id: str,
+        current: dict[str, Any],
+        incoming: dict[str, Any],
+        *,
+        source: TransportSource | None = None,
+        observed_at: datetime | None = None,
+        battery_packs_complete: bool = False,
+        observation_family: str | None = None,
+        request_id: str | None = None,
+        received_at_monotonic: float | None = None,
+        record_source_payload: bool = True,
+    ) -> dict[str, Any]:
+        """Merge one partial update; live BLE/MQTT values win for live keys.
+
+        AGENTS.md §1.2: local transports are preferred for live values.
+        """
+        merged = self._merge_device_sections(current, incoming, source)
+        if source is TransportSource.BLE:
+            self._merge_ble_ota_sections(current, incoming, merged, observed_at)
+        incoming_strategy = incoming.get(PAYLOAD_ELECTRICITY_STRATEGY)
+        if (
+            source
+            in {
+                TransportSource.BLE,
+                TransportSource.CLOUD_MQTT,
+                TransportSource.LOCAL_MQTT,
+            }
+            and isinstance(incoming_strategy, dict)
+            and self.device_ble_profile(device_id)
+            in {"box_fixed", "rc4", "aes_fixed", "aes_random"}
+        ):
+            strategy = current.get(PAYLOAD_ELECTRICITY_STRATEGY)
+            strategy = dict(strategy) if isinstance(strategy, dict) else {}
+            fields = self._box_strategy_fields(incoming_strategy)
+            provenance = getattr(self, "_box_strategy_provenance", None)
+            if provenance is None:
+                self._box_strategy_provenance = {}
+                provenance = self._box_strategy_provenance
+            selection = ingest_observation(
+                Observation(
+                    source=source,
+                    device_id=device_id,
+                    section=PAYLOAD_ELECTRICITY_STRATEGY,
+                    payload=fields,
+                    observed_at=observed_at,
+                    request_id=request_id,
+                ),
+                current={key: True for key in fields if key in strategy},
+                provenance=provenance.get(device_id, {}),
+                freshness_window_seconds=self._transport_source_freshness_window(),
+            )
+            provenance[device_id] = selection.provenance
+            other_fields = {
+                key: value
+                for key, value in incoming_strategy.items()
+                if key not in {"cds", "cep"}
+            }
+            strategy = merge_present_dict_values(strategy, other_fields)
+            strategy = merge_dict_values(
+                strategy,
+                {key: incoming_strategy[key] for key in selection.accepted_fields},
+            )
+            merged[PAYLOAD_ELECTRICITY_STRATEGY] = strategy
+        self._merge_aiems_and_ct_sections(device_id, current, incoming, merged, source)
+        if battery_packs_complete and isinstance(
+            incoming.get(PAYLOAD_BATTERY_PACKS), list
+        ):
+            merged[PAYLOAD_BATTERY_PACKS] = copy.deepcopy(
+                incoming[PAYLOAD_BATTERY_PACKS]
+            )
+        self._merge_mqtt_sections(current, incoming, merged)
+        self._merge_energy_observations(current, incoming, merged)
+        if source in {None, TransportSource.HTTP}:
+            # A cloud group that arrived while BLE was fresh can become the
+            # best still-fresh source without another group message.
+            select_cached = getattr(self, "_select_cached_unbound_pack_group", None)
+            if callable(select_cached):
+                select_cached(device_id, merged)
+        current_props = current.get(PAYLOAD_PROPERTIES)
+        incoming_props = incoming.get(PAYLOAD_PROPERTIES)
+        self._merge_partial_http_properties(current, incoming, merged)
 
         if not isinstance(current_props, dict) and not isinstance(
             incoming_props,
@@ -17998,25 +18176,9 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             # properties would relabel fresh Layer-5 provenance as HTTP.
             merged[PAYLOAD_PROPERTIES] = guarded_props
             return merged
-        resolved_source = source or TransportSource.CLOUD_MQTT
-        mqtt_last = incoming.get(PAYLOAD_MQTT_LAST)
-        mqtt_source = mqtt_last.get("source") if isinstance(mqtt_last, dict) else None
-        if source is None and isinstance(mqtt_source, str):
-            try:
-                resolved_source = TransportSource(mqtt_source)
-            except ValueError:
-                _LOGGER.warning(
-                    "Jackery: unknown transport source %r in mqtt_last; "
-                    "falling back to %s",
-                    mqtt_source,
-                    resolved_source.value,
-                )
-        elif source is None and isinstance(incoming_http_props, dict):
-            resolved_source = TransportSource.HTTP
-        if observed_at is None and isinstance(mqtt_last, dict):
-            observed_at = mqtt_payload_observed_at(
-                mqtt_last, self.record_timestamp_skew_rejection
-            )
+        resolved_source, observed_at = self._partial_property_source(
+            incoming, source, observed_at
+        )
         merged[PAYLOAD_PROPERTIES] = self._merge_main_properties_for_device(
             device_id,
             guarded_props,

@@ -453,6 +453,16 @@ async def async_save_daily_cache(
     await asyncio.shield(persist_task)
 
 
+def _delta_counter(value: float | None) -> int | None:
+    """Parse a counter for delta calculations, rejecting booleans."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return int(value)
+    except (OverflowError, TypeError, ValueError):
+        return None
+
+
 def daily_delta(
     snapshot: dict[str, Any] | None,
     metric_key: str,
@@ -474,13 +484,8 @@ def daily_delta(
         int | None: The computed delta in the metric's raw counter unit when the
         snapshot and current lifetime counter are valid; otherwise ``None``.
     """
-    if current_lifetime_value is None or isinstance(current_lifetime_value, bool):
-        return None
-    try:
-        current = int(current_lifetime_value)
-    except (OverflowError, TypeError, ValueError):
-        return None
-    if not isinstance(snapshot, dict):
+    current = _delta_counter(current_lifetime_value)
+    if current is None or not isinstance(snapshot, dict):
         return None
     day = snapshot.get(_KEY_DAY)
     if day != _isoformat_day(today):
@@ -494,119 +499,126 @@ def daily_delta(
     )
     if metric_key not in full_day_metrics:
         return None
-    anchor = values.get(metric_key)
-    if anchor is None or isinstance(anchor, bool):
+    anchor = _delta_counter(values.get(metric_key))
+    if anchor is None or current < anchor:
         return None
-    try:
-        anchor_int = int(anchor)
-    except (OverflowError, TypeError, ValueError):
-        return None
-    if current < anchor_int:
-        return None
-    return current - anchor_int
+    return current - anchor
 
 
-def refresh_snapshot(
+def _snapshot_history(
     snapshot: dict[str, Any] | None,
-    *,
-    today: date,
-    current_values: dict[str, int | float | None],
-    baseline_covers_full_day: bool = False,
-) -> dict[str, Any]:
-    """Produce today's snapshot with integer anchors for lifetime metrics.
-
-    If the snapshot is missing or belongs to another day, every usable current
-    metric becomes a new anchor. For an existing same-day snapshot, existing
-    anchors are preserved and newly available metrics are added.
-
-    Parameters:
-        snapshot (dict[str, Any] | None): Existing per-device snapshot; may be `None`.
-        today (date): Current date used as the snapshot day.
-        current_values (dict[str, int | float | None]): Current lifetime metric
-        readings; `None` or non-numeric values are ignored.
-        baseline_covers_full_day: Whether this anchor was established by a
-            continuously observed local-day rollover. Cold-start anchors must
-            leave this false because they omit energy produced before startup.
-
-    Returns:
-        dict[str, Any]: Snapshot with an ISO ``day`` and a ``values`` mapping
-        containing integer native-unit anchors. Jackery main-device counters
-        use 0.01 kWh units; CT counters use Wh.
-    """
-    today_iso = _isoformat_day(today)
+) -> tuple[dict[str, dict[str, int]], set[str]]:
+    """Read the recorded deltas and their separate full-day markers."""
     completed_days = _clean_completed_days(
         snapshot.get(_KEY_COMPLETED_DAYS) if isinstance(snapshot, dict) else None
     )
     complete_days = _clean_complete_days(
         snapshot.get(_KEY_COMPLETE_DAYS) if isinstance(snapshot, dict) else None
     )
-    if not isinstance(snapshot, dict) or snapshot.get(_KEY_DAY) != today_iso:
-        previous_day = snapshot.get(_KEY_DAY) if isinstance(snapshot, dict) else None
-        previous_values = _clean_metric_values(
-            snapshot.get(_KEY_VALUES) if isinstance(snapshot, dict) else None
-        )
-        previous_full_day_metrics = _clean_full_day_metrics(
-            (
-                snapshot.get(_KEY_FULL_DAY_METRICS)
-                if isinstance(snapshot, dict)
-                else None
-            ),
-            previous_values,
-        )
-        last_deltas = {
-            metric: value
-            for metric, value in _clean_metric_values(
-            snapshot.get(_KEY_LAST_DELTAS) if isinstance(snapshot, dict) else None
-            ).items()
-            if metric in previous_full_day_metrics
-        }
-        if (
-            baseline_covers_full_day
-            and isinstance(previous_day, str)
-            and previous_day in complete_days
-            and last_deltas
-        ):
-            try:
-                parsed_previous_day = date.fromisoformat(previous_day)
-            except ValueError:
-                parsed_previous_day = None
-            if parsed_previous_day is not None and parsed_previous_day < today:
-                completed_days[previous_day] = _merge_completed_days(
-                    {previous_day: completed_days.get(previous_day, {})},
-                    {previous_day: last_deltas},
-                )[previous_day]
-        cutoff = (today - timedelta(days=_MAX_COMPLETED_DAY_HISTORY)).isoformat()
-        completed_days = {
-            day: metrics for day, metrics in completed_days.items() if day >= cutoff
-        }
-        complete_days = {day for day in complete_days if day >= cutoff}
-        if baseline_covers_full_day:
-            complete_days.add(today_iso)
-        clean_values: dict[str, int] = {}
-        for metric, value in current_values.items():
-            if value is None:
-                continue
-            try:
-                clean_values[metric] = int(value)
-            except (OverflowError, TypeError, ValueError) as err:
-                _LOGGER.warning(
-                    "Jackery daily cache: dropping current metric %s=%r: %s",
-                    metric,
-                    value,
-                    err,
-                )
-                continue
-        refreshed: dict[str, Any] = {
-            _KEY_DAY: today_iso,
-            _KEY_VALUES: clean_values,
-        }
-        if baseline_covers_full_day and clean_values:
-            refreshed[_KEY_FULL_DAY_METRICS] = sorted(clean_values)
-        if completed_days:
-            refreshed[_KEY_COMPLETED_DAYS] = completed_days
-        if complete_days:
-            refreshed[_KEY_COMPLETE_DAYS] = sorted(complete_days)
-        return refreshed
+    return completed_days, complete_days
+
+
+def _covered_last_deltas(snapshot: dict[str, Any]) -> dict[str, int]:
+    """Return only the deltas whose anchors cover the entire previous day."""
+    previous_values = _clean_metric_values(snapshot.get(_KEY_VALUES))
+    previous_full_day_metrics = _clean_full_day_metrics(
+        snapshot.get(_KEY_FULL_DAY_METRICS),
+        previous_values,
+    )
+    last_deltas = _clean_metric_values(snapshot.get(_KEY_LAST_DELTAS))
+    return {
+        metric: value
+        for metric, value in last_deltas.items()
+        if metric in previous_full_day_metrics
+    }
+
+
+def _archive_completed_day(
+    snapshot: dict[str, Any] | None,
+    today: date,
+    completed_days: dict[str, dict[str, int]],
+    complete_days: set[str],
+    *,
+    baseline_covers_full_day: bool,
+) -> None:
+    """Merge eligible final measurements into the previous day's history."""
+    if not isinstance(snapshot, dict):
+        return
+    previous_day = snapshot.get(_KEY_DAY)
+    last_deltas = _covered_last_deltas(snapshot)
+    if (
+        baseline_covers_full_day
+        and isinstance(previous_day, str)
+        and previous_day in complete_days
+        and last_deltas
+    ):
+        try:
+            parsed_previous_day = date.fromisoformat(previous_day)
+        except ValueError:
+            parsed_previous_day = None
+        if parsed_previous_day is not None and parsed_previous_day < today:
+            completed_days[previous_day] = _merge_completed_days(
+                {previous_day: completed_days.get(previous_day, {})},
+                {previous_day: last_deltas},
+            )[previous_day]
+
+
+def _trim_daily_history(
+    today: date,
+    completed_days: dict[str, dict[str, int]],
+    complete_days: set[str],
+) -> tuple[dict[str, dict[str, int]], set[str]]:
+    """Apply the same inclusive history cutoff to readings and day markers."""
+    cutoff = (today - timedelta(days=_MAX_COMPLETED_DAY_HISTORY)).isoformat()
+    return (
+        {day: metrics for day, metrics in completed_days.items() if day >= cutoff},
+        {day for day in complete_days if day >= cutoff},
+    )
+
+
+def _new_day_snapshot(
+    today_iso: str,
+    current_values: dict[str, int | float | None],
+    completed_days: dict[str, dict[str, int]],
+    complete_days: set[str],
+    *,
+    baseline_covers_full_day: bool,
+) -> dict[str, Any]:
+    """Start a new set of anchors and retain the trimmed history."""
+    if baseline_covers_full_day:
+        complete_days.add(today_iso)
+    clean_values: dict[str, int] = {}
+    for metric, value in current_values.items():
+        if value is None:
+            continue
+        try:
+            clean_values[metric] = int(value)
+        except (OverflowError, TypeError, ValueError) as err:
+            _LOGGER.warning(
+                "Jackery daily cache: dropping current metric %s=%r: %s",
+                metric,
+                value,
+                err,
+            )
+            continue
+    refreshed: dict[str, Any] = {
+        _KEY_DAY: today_iso,
+        _KEY_VALUES: clean_values,
+    }
+    if baseline_covers_full_day and clean_values:
+        refreshed[_KEY_FULL_DAY_METRICS] = sorted(clean_values)
+    if completed_days:
+        refreshed[_KEY_COMPLETED_DAYS] = completed_days
+    if complete_days:
+        refreshed[_KEY_COMPLETE_DAYS] = sorted(complete_days)
+    return refreshed
+
+
+def _merge_daily_anchors(
+    snapshot: dict[str, Any],
+    current_values: dict[str, int | float | None],
+) -> dict[str, int]:
+    """Keep the original same-day anchors and add newly observed metrics."""
     existing_values = snapshot.get(_KEY_VALUES)
     if not isinstance(existing_values, dict):
         existing_values = {}
@@ -642,7 +654,58 @@ def refresh_snapshot(
                 err,
             )
             continue
-    refreshed = {_KEY_DAY: today_iso, _KEY_VALUES: merged}
+    return merged
+
+
+def refresh_snapshot(
+    snapshot: dict[str, Any] | None,
+    *,
+    today: date,
+    current_values: dict[str, int | float | None],
+    baseline_covers_full_day: bool = False,
+) -> dict[str, Any]:
+    """Produce today's snapshot with integer anchors for lifetime metrics.
+
+    If the snapshot is missing or belongs to another day, every usable current
+    metric becomes a new anchor. For an existing same-day snapshot, existing
+    anchors are preserved and newly available metrics are added.
+
+    Parameters:
+        snapshot (dict[str, Any] | None): Existing per-device snapshot; may be `None`.
+        today (date): Current date used as the snapshot day.
+        current_values (dict[str, int | float | None]): Current lifetime metric
+        readings; `None` or non-numeric values are ignored.
+        baseline_covers_full_day: Whether this anchor was established by a
+            continuously observed local-day rollover. Cold-start anchors must
+            leave this false because they omit energy produced before startup.
+
+    Returns:
+        dict[str, Any]: Snapshot with an ISO ``day`` and a ``values`` mapping
+        containing integer native-unit anchors. Jackery main-device counters
+        use 0.01 kWh units; CT counters use Wh.
+    """
+    today_iso = _isoformat_day(today)
+    completed_days, complete_days = _snapshot_history(snapshot)
+    if not isinstance(snapshot, dict) or snapshot.get(_KEY_DAY) != today_iso:
+        _archive_completed_day(
+            snapshot,
+            today,
+            completed_days,
+            complete_days,
+            baseline_covers_full_day=baseline_covers_full_day,
+        )
+        completed_days, complete_days = _trim_daily_history(
+            today, completed_days, complete_days
+        )
+        return _new_day_snapshot(
+            today_iso,
+            current_values,
+            completed_days,
+            complete_days,
+            baseline_covers_full_day=baseline_covers_full_day,
+        )
+    merged = _merge_daily_anchors(snapshot, current_values)
+    refreshed: dict[str, Any] = {_KEY_DAY: today_iso, _KEY_VALUES: merged}
     full_day_metrics = _clean_full_day_metrics(
         snapshot.get(_KEY_FULL_DAY_METRICS),
         merged,
@@ -693,6 +756,17 @@ def record_latest_deltas(
     return recorded
 
 
+def _period_start(today: date, period: str) -> date | None:
+    """Find the initial date for a supported multi-day period."""
+    if period == DATE_TYPE_WEEK:
+        return today - timedelta(days=today.weekday())
+    if period == DATE_TYPE_MONTH:
+        return today.replace(day=1)
+    if period == DATE_TYPE_YEAR:
+        return today.replace(month=1, day=1)
+    return None
+
+
 def period_delta(
     snapshot: dict[str, Any] | None,
     metric_key: str,
@@ -702,30 +776,15 @@ def period_delta(
     period: str,
 ) -> int | None:
     """Sum a native-unit period delta only when every elapsed day is covered."""
-    if current_day_delta is None or isinstance(current_day_delta, bool):
-        return None
-    try:
-        current_delta = int(current_day_delta)
-    except (OverflowError, TypeError, ValueError):
-        return None
-    if current_delta < 0:
+    current_delta = _delta_counter(current_day_delta)
+    if current_delta is None or current_delta < 0:
         return None
     if period == DATE_TYPE_DAY:
         return current_delta
-    if period == DATE_TYPE_WEEK:
-        period_start = today - timedelta(days=today.weekday())
-    elif period == DATE_TYPE_MONTH:
-        period_start = today.replace(day=1)
-    elif period == DATE_TYPE_YEAR:
-        period_start = today.replace(month=1, day=1)
-    else:
+    period_start = _period_start(today, period)
+    if period_start is None:
         return None
-    completed_days = _clean_completed_days(
-        snapshot.get(_KEY_COMPLETED_DAYS) if isinstance(snapshot, dict) else None
-    )
-    complete_days = _clean_complete_days(
-        snapshot.get(_KEY_COMPLETE_DAYS) if isinstance(snapshot, dict) else None
-    )
+    completed_days, complete_days = _snapshot_history(snapshot)
     total = current_delta
     cursor = period_start
     while cursor < today:

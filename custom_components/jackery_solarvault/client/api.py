@@ -3559,7 +3559,7 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
         target_firmware_ids: str,
         target_version_id: str,
     ) -> dict[str, Any]:
-        """Query BLE OTA links using the app's POST/form contract.
+        """Query BLE OTA link for a sub-device.
 
         Parameters:
             device_sn: Parent device serial number.
@@ -3570,11 +3570,9 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
         Returns:
             dict: Backend response data.
         """
-        # BaseBleOTAActivity.downloadFirmware uses PostRequest (Llj/k).
-        # This API has no JSON override; RequestServer supplies FORM.
-        return await self._post_form(
+        return await self._get_json(
             BLE_OTA_LINK_PATH,
-            {
+            params={
                 FIELD_DEVICE_SN: device_sn,
                 FIELD_SUB_DEVICE_SN: sub_device_sn,
                 FIELD_TARGET_FIRMWARE_IDS: target_firmware_ids,
@@ -4637,7 +4635,8 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
             than surfaced as an entity.
         """
         data = await self._get_json(ACCESSORIES_EXIST_PATH, params={"devices": devices})
-        return self._payload_dict(data, ACCESSORIES_EXIST_PATH)
+        payload = self._payload_dict(data, ACCESSORIES_EXIST_PATH)
+        return payload if isinstance(data.get(FIELD_DATA), dict) else {}
 
     async def async_get_accessories_list(
         self,

@@ -220,6 +220,7 @@ async def test_device_period_diagnostics_keep_request_context_for_null_payload()
     """Null chart responses must stay traceable in diagnostics."""
     api = JackeryApi.__new__(JackeryApi)
     api.last_device_period_stat_responses = {}
+    api.last_payload_responses = {}
 
     async def _get_json(path: str, params: dict[str, str]) -> dict[str, Any]:  # ruff: ignore[unused-async]
         assert path == DEVICE_PV_STAT_PATH
@@ -243,6 +244,7 @@ async def test_device_period_diagnostics_keep_request_context_for_null_payload()
     stored = api.last_device_period_stat_responses[f"{DEVICE_PV_STAT_PATH}:dev1:day"]
 
     assert payload == {APP_REQUEST_META: request_meta}
+    assert api.last_payload_responses[DEVICE_PV_STAT_PATH][FIELD_DATA] is None
     assert stored[FIELD_DATA] is None
     assert stored[APP_REQUEST_META] == {
         "path": DEVICE_PV_STAT_PATH,

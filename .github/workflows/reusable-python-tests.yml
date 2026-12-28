@@ -81,7 +81,7 @@ on:
       pytest-maxfail:
         description: Maximum number of pytest failures before aborting
         required: false
-        default: "5"
+        default: "0"
         type: string
       pytest-traceback:
         description: Pytest traceback style to use

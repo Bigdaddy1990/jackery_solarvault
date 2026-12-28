@@ -789,7 +789,9 @@ class TestDeviceEndpoints:
 
         assert result == {"total": 1000}
         client._get_json.assert_called_once_with(  # ruff: ignore[private-member-access]
-            SYSTEM_STATISTIC_PATH, params={FIELD_SYSTEM_ID: "system123"}
+            SYSTEM_STATISTIC_PATH,
+            params={FIELD_SYSTEM_ID: "system123"},
+            retry_transport_once=True,
         )  # noqa: E501, RUF100, RUF105, SLF001
 
     @pytest.mark.asyncio()
