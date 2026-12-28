@@ -758,6 +758,7 @@ _POLL_OVERRUN_WARNING_SEC = 10.0
 _EPOCH_MILLISECONDS_THRESHOLD = 10_000
 _LOCAL_MQTT_SIGNATURE_FIELDS = 6
 _HttpCallKey = TypeVar("_HttpCallKey", bound=Hashable)
+type _HttpParentBinding = tuple[tuple[object, ...] | None, int, str | None]
 type _HttpPayload = Any
 type _CachePayload = Any
 #: Dedicated payload-debug channel. Capture is an explicit entry option or follows
@@ -924,7 +925,7 @@ def _portable_ups_key_fingerprint(raw: object) -> str | None:
         return None
     try:
         key = base64.b64decode(raw, validate=True)
-    except ValueError, binascii.Error:
+    except (ValueError, binascii.Error) as _ignored:
         return None
     if len(key) not in BLE_AES_KEY_LENGTHS:
         return None
@@ -1767,7 +1768,7 @@ def _raw_row_fingerprint(value: object) -> str | None:
     """Index JSON rows without changing their type-sensitive equality."""
     try:
         return json.dumps(value, sort_keys=True, separators=(",", ":"))
-    except TypeError, ValueError, OverflowError:
+    except (TypeError, ValueError, OverflowError) as _ignored:
         return None
 
 
@@ -2995,7 +2996,7 @@ def _expected_battery_pack_count(
         return 0
     try:
         return max(0, int(float(raw_expected)))
-    except ValueError, OverflowError:
+    except (ValueError, OverflowError) as _ignored:
         if rejection_callback is not None:
             rejection_callback("battery_pack_bat_num_value_error")
         return 0
@@ -3329,7 +3330,7 @@ def mqtt_payload_observed_at(
         return None
     try:
         observed_at = parse_utc_datetime(raw_timestamp)
-    except TypeError, ValueError:
+    except (TypeError, ValueError) as _ignored:
         if skew_callback is not None:
             skew_callback("unparsable_timestamp")
         return None
@@ -5724,7 +5725,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                     _BACKGROUND_TASK_STOP_TIMEOUT_SEC,
                 )
                 return task
-            except Exception as err:  # ruff: ignore[blind-except]
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                 _LOGGER.warning("Jackery payload debug flush failed: %s", err)
 
         if self._payload_debug_pending_events:
@@ -5745,7 +5746,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                     "Jackery pending payload debug flush exceeded %.1fs",
                     _BACKGROUND_TASK_STOP_TIMEOUT_SEC,
                 )
-            except Exception as err:  # ruff: ignore[blind-except]
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                 _LOGGER.warning("Jackery pending payload debug flush failed: %s", err)
         return task if task is not None and not task.done() else None
 
@@ -6507,7 +6508,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
 
         return commit
 
-    def _prepare_weather_plan_event(  # ruff: ignore[too-many-arguments]
+    def _prepare_weather_plan_event(  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         body: dict[str, Any],
@@ -7601,15 +7602,15 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             try:
                 result = await self._async_http_call(call)
                 results[key] = result
-            except JackeryAuthError, asyncio.CancelledError:
+            except (JackeryAuthError, asyncio.CancelledError) as _ignored:
                 raise
-            except Exception as err:  # ruff: ignore[blind-except]  # isolate transport/payload errors
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]  # isolate transport/payload errors
                 results[key] = err
             else:
                 if on_success is not None:
                     try:
                         on_success(key, result)
-                    except Exception as err:  # ruff: ignore[blind-except] - publication must not cancel another HTTP result
+                    except Exception as err:  # ruff: ignore[catch-exception-or-base-exception] - publication must not cancel another HTTP result
                         _LOGGER.warning(
                             "Jackery HTTP result notification failed for %s: %s",
                             key,
@@ -7767,7 +7768,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                 return
             except ConfigEntryAuthFailed as err:
                 self.defer_background_auth_failure(err)
-            except Exception as err:  # ruff: ignore[blind-except]  # Callback must consume every failed task.
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]  # Callback must consume every failed task.
                 _LOGGER.debug("Jackery background task %s failed: %s", key, err)
 
         task.add_done_callback(_task_done)
@@ -7980,7 +7981,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                     task.result()
                 except asyncio.CancelledError:
                     continue
-                except Exception as err:  # ruff: ignore[blind-except]
+                except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                     _LOGGER.warning(
                         "Jackery background task %s failed during stop: %s",
                         task.get_name(),
@@ -8038,7 +8039,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                     task.result()
                 except asyncio.CancelledError:
                     continue
-                except Exception as err:  # ruff: ignore[blind-except]
+                except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                     _LOGGER.warning(
                         "Jackery supplemental task %s failed during cleanup: %s",
                         task.get_name(),
@@ -8113,7 +8114,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             return None, None
         try:
             operation = stop()
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             return None, f"{label} stop failed: {err}"
         if not inspect.isawaitable(operation):
             if getattr(self, attribute, None) is client:
@@ -8132,7 +8133,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                 ),
                 eager_start=False,
             )
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             stop_wrapper.close()
             close_operation = getattr(operation, "close", None)
             if callable(close_operation):
@@ -8240,7 +8241,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             task.result()
         except asyncio.CancelledError:
             return f"{label} stop was cancelled"
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             return f"{label} stop failed: {err}"
         if getattr(self, attribute, None) is client:
             if label == "BLE":
@@ -8270,7 +8271,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             DEFAULT_ENABLE_BLE_TRANSPORT,
         )
 
-    def _reserve_ble_guard(  # ruff: ignore[too-many-return-statements, too-many-branches, complex-structure, too-many-arguments, too-many-positional-arguments, too-many-statements]
+    def _reserve_ble_guard(  # ruff: ignore[too-many-return-statements, too-many-branches, complex-structure, too-many-parameters, too-many-positional-parameters, too-many-statements]
         self,
         device_id: str,
         flags: int,
@@ -8291,7 +8292,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
         if isinstance(body, (bytes, str)):
             try:
                 decoded = json.loads(body)
-            except ValueError, RecursionError:
+            except (ValueError, RecursionError) as _ignored:
                 decoded = None
             if flags in _PORTABLE_UPS_FIELDS or (
                 self.device_family(device_id) == "portable"
@@ -8557,7 +8558,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             # JSON-Validierung
             try:
                 json.dumps(body)
-            except TypeError, ValueError:
+            except (TypeError, ValueError) as _ignored:
                 _LOGGER.exception(
                     "Invalid JSON in BLE command body for device %s", device_id
                 )
@@ -9431,7 +9432,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             context.device_id, context.source, identity, observed_at, context.body, None
         )
 
-    def _record_box_rc_source_watermarks(  # ruff: ignore[too-many-arguments, too-many-positional-arguments]
+    def _record_box_rc_source_watermarks(  # ruff: ignore[too-many-parameters, too-many-positional-parameters]
         self,
         device_id: str,
         source: TransportSource,
@@ -10593,7 +10594,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             return False
         try:
             decoded = json.loads(raw.decode())
-        except UnicodeDecodeError, json.JSONDecodeError:
+        except (UnicodeDecodeError, json.JSONDecodeError) as _ignored:
             payload = None
         else:
             payload = decoded if isinstance(decoded, dict) else None
@@ -10901,7 +10902,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
         else:
             try:
                 decoded = base64.b64decode(encoded, validate=True)
-            except binascii.Error, ValueError:
+            except (binascii.Error, ValueError) as _ignored:
                 pass
             else:
                 if decoded != raw_bytes:
@@ -11139,7 +11140,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             return None
         try:
             key = base64.b64decode(str(raw))
-        except ValueError, binascii.Error:
+        except (ValueError, binascii.Error) as _ignored:
             _LOGGER.debug("Jackery: bluetoothKey for %s is not valid base64", device_id)
             return None
         if len(key) not in BLE_AES_KEY_LENGTHS:
@@ -12640,7 +12641,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             return ((path, values[path]),) if path in values else ()
         return values.items()
 
-    def _http_pack_candidate_groups(  # ruff: ignore[complex-structure, too-many-branches, too-many-arguments, too-many-positional-arguments]
+    def _http_pack_candidate_groups(  # ruff: ignore[complex-structure, too-many-branches, too-many-parameters, too-many-positional-parameters]
         self,
         device_id: str,
         identity: str,
@@ -13602,7 +13603,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                 prior_time = datetime.fromisoformat(previous_observed)
                 if prior_time.tzinfo is not None and observed < prior_time:
                     return
-            except TypeError, ValueError:
+            except (TypeError, ValueError) as _ignored:
                 return
         received = time.monotonic()
         # The separate group receipt is bounded per device/source, retains the
@@ -13662,7 +13663,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                 try:
                     old_tier = _LIVE_SOURCE_TIER[TransportSource(old_source)]
                     incoming_tier = _LIVE_SOURCE_TIER[context.source_transport]
-                except KeyError, ValueError:
+                except (KeyError, ValueError) as _ignored:
                     return
                 if (
                     incoming_tier < old_tier
@@ -13747,7 +13748,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             try:
                 transport = TransportSource(source_name)
                 tier = _LIVE_SOURCE_TIER[transport]
-            except KeyError, ValueError:
+            except (KeyError, ValueError) as _ignored:
                 continue
             candidates.append((tier, received, transport, receipt))
         if not candidates:
@@ -15521,7 +15522,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
         except IndexError:
             return None
 
-    async def _async_enrich_battery_pack_ota(  # ruff: ignore[complex-structure, too-many-arguments, too-many-statements]
+    async def _async_enrich_battery_pack_ota(  # ruff: ignore[complex-structure, too-many-parameters, too-many-statements]
         self,
         device_id: str,
         packs: list[dict[str, Any]],
@@ -15593,7 +15594,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                 res = await self._async_slow_http_call(
                     partial(self.api.async_get_ota_info, pack_sn)
                 )
-            except Exception as err:  # ruff: ignore[blind-except]
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                 res = err
             if accept_result is not None and not accept_result(pack_sn):
                 return
@@ -15795,7 +15796,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                         self._accepted_pack_cloud_ota: dict[
                             tuple[str, str],
                             tuple[
-                                object,
+                                _HttpParentBinding,
                                 int,
                                 int,
                                 tuple[tuple[int, int], ...],
@@ -16599,7 +16600,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
         new_data[device_id] = entry
         self._push_partial_update(new_data)
 
-    def _schedule_ble_partial_update(  # ruff: ignore[too-many-arguments]
+    def _schedule_ble_partial_update(  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         updated_payload: dict[str, Any],
@@ -16948,7 +16949,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
         if code_match is not None:
             try:
                 code = int(code_match.group(1))
-            except TypeError, ValueError:
+            except (TypeError, ValueError) as _ignored:
                 code = None
 
         # Handle DNS resolution failures — they don't have a cloud error code
@@ -17089,7 +17090,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             "unsupported_delay_seconds": list(_ENDPOINT_BACKOFF_UNSUPPORTED_DELAYS_SEC),
         }
 
-    def _merge_partial_device_update(  # ruff: ignore[too-many-branches, too-many-arguments, too-many-locals, too-many-statements, complex-structure]
+    def _merge_partial_device_update(  # ruff: ignore[too-many-branches, too-many-parameters, too-many-locals, too-many-statements, complex-structure]
         self,
         device_id: str,
         current: dict[str, Any],
@@ -17686,7 +17687,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             request_id if isinstance(request_id, str) else None,
         )
 
-    def _push_partial_update(  # ruff: ignore[too-many-arguments]
+    def _push_partial_update(  # ruff: ignore[too-many-parameters]
         self,
         new_data: dict[str, dict[str, Any]],
         *,
@@ -18561,7 +18562,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             and receipt.get("owner") == owner
         )
 
-    async def _async_get_day_bound_http(  # ruff: ignore[too-many-arguments]
+    async def _async_get_day_bound_http(  # ruff: ignore[too-many-parameters]
         self,
         scope_id: str,
         cache: dict[str, tuple[float, Any]],
@@ -19420,9 +19421,9 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
         """Store one device endpoint result without cancelling peers."""
         try:
             values[device_id, endpoint] = await request
-        except JackeryAuthError, asyncio.CancelledError:
+        except (JackeryAuthError, asyncio.CancelledError) as _ignored:
             raise
-        except Exception as err:  # ruff: ignore[blind-except]  # endpoint isolation
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]  # endpoint isolation
             values[device_id, endpoint] = err
 
     async def _async_fetch_named_device_requests(
@@ -19685,7 +19686,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
         self,
         device_id: str,
         serial: str,
-        binding: object,
+        binding: _HttpParentBinding,
         data_epoch: int,
         cache: dict[str, tuple[float, Any]],
     ) -> dict[str, Any]:
@@ -19705,7 +19706,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             receipts = getattr(self, "_accepted_head_cloud_ota", None)
             if not isinstance(receipts, dict):
                 self._accepted_head_cloud_ota: dict[
-                    str, tuple[object, int, str, dict[str, Any]]
+                    str, tuple[_HttpParentBinding, int, str, dict[str, Any]]
                 ] = {}
                 receipts = self._accepted_head_cloud_ota
             receipts[device_id] = (binding, data_epoch, serial, copy.deepcopy(response))
@@ -22354,7 +22355,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                         continue
                     try:
                         normalized_values[metric] = int(value)
-                    except TypeError, ValueError:
+                    except (TypeError, ValueError) as _ignored:
                         continue
                 normalized_device_id = str(device_id)
                 reconciled_snapshot = merge_daily_counter_snapshots(
@@ -22641,7 +22642,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                 else JACKERY_LIVE_ENERGY_UNITS_PER_KWH
             )
             return round(float(value) / divisor, 5)
-        except TypeError, ValueError:
+        except (TypeError, ValueError) as _ignored:
             return None
 
     @callback
@@ -22824,7 +22825,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             name=f"{DOMAIN}_ct_period_baseline",
         )
 
-    async def _async_load_ct_period_baseline(  # ruff: ignore[too-many-arguments]
+    async def _async_load_ct_period_baseline(  # ruff: ignore[too-many-parameters]
         self,
         entity_id: str,
         period: str,
@@ -24451,7 +24452,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                     group.create_task(
                         self._async_shadow_fallback_for_device({device_id: entry})
                     )
-        except* Exception as errors:  # ruff: ignore[blind-except]
+        except* Exception as errors:  # ruff: ignore[catch-exception-or-base-exception]
             selected: BaseException = (
                 errors.subgroup(
                     lambda error: isinstance(
@@ -24794,7 +24795,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                 shadow_task.cancel()
                 await asyncio.gather(shadow_task, return_exceptions=True)
 
-    async def _async_apply_shadow_configuration(  # ruff: ignore[too-many-arguments]  # ruff: ignore[too-many-return-statements]
+    async def _async_apply_shadow_configuration(  # ruff: ignore[too-many-parameters]  # ruff: ignore[too-many-return-statements]
         self,
         device_id: str,
         working: dict[str, Any],
@@ -25058,7 +25059,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                         else None
                     )
                     group.create_task(fetch_sub_shadow(serial, dev_type, epoch))
-        except* Exception as errors:  # ruff: ignore[blind-except]
+        except* Exception as errors:  # ruff: ignore[catch-exception-or-base-exception]
             # Concurrent failures must never hide an authentication rejection.
             selected: BaseException = (
                 errors.subgroup(

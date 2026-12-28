@@ -182,7 +182,7 @@ def _connection_settings(
 class JackeryLocalMqttClient:
     """Async-native subscriber for the user's local MQTT broker."""
 
-    def __init__(  # ruff: ignore[too-many-arguments, too-many-statements]
+    def __init__(  # ruff: ignore[too-many-parameters, too-many-statements]
         self,
         hass: HomeAssistant,
         settings: LocalMqttConnectionSettings | None = None,
@@ -466,7 +466,7 @@ class JackeryLocalMqttClient:
             log = _LOGGER.warning if error != self._last_error else _LOGGER.debug
             self._last_error = error
             log("Jackery local MQTT connection failed: %s", err)
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             error = f"{type(err).__name__}: {err}"
             log = _LOGGER.warning if error != self._last_error else _LOGGER.debug
             self._last_error = error
@@ -1048,7 +1048,7 @@ class JackeryLocalMqttClient:
                 if current is not None:
                     while current.cancelling():
                         current.uncancel()
-            except TimeoutError, OSError:
+            except (TimeoutError, OSError) as _ignored:
                 # Let the outer transport logic handle reconnects.
                 break
         return task.cancelled()
@@ -1239,7 +1239,7 @@ class JackeryLocalMqttClient:
             parsed = json.loads(raw.decode())
             if isinstance(parsed, dict):
                 data = with_config_receipt(parsed, received_at)
-        except UnicodeDecodeError, json.JSONDecodeError:
+        except (UnicodeDecodeError, json.JSONDecodeError) as _ignored:
             pass
         if data is None:
             raw = ReceivedBytes(raw, received_at)
@@ -1360,7 +1360,7 @@ class JackeryLocalMqttClient:
             await requester()
         except asyncio.CancelledError:
             raise
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             self._last_error = f"{type(err).__name__}: {err}"
             _LOGGER.warning("Unable to request local Jackery MQTT snapshot: %s", err)
         finally:

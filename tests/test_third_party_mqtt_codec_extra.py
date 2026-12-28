@@ -17,11 +17,11 @@ from custom_components.jackery_solarvault.client.third_party_mqtt_codec import (
 class TestThirdPartyMqttCodecExtra:
     """Additional tests for third_party_mqtt_codec to increase coverage."""
 
-    def _create_bluetooth_key(self) -> bytes:  # ruff: ignore[no-self-use]
+    def _create_bluetooth_key(self) -> bytes:  # ruff: ignore[unused-self]
         """Create a valid 16-byte bluetooth key."""
         return b"0123456789abcdef"
 
-    def test_ble_aes_iv_len_constant(self) -> None:  # ruff: ignore[no-self-use]
+    def test_ble_aes_iv_len_constant(self) -> None:  # ruff: ignore[unused-self]
         """Test BLE_AES_IV_LEN constant value."""
         assert BLE_AES_IV_LEN == 16  # ruff: ignore[magic-value-comparison]
 
@@ -41,14 +41,14 @@ class TestThirdPartyMqttCodecExtra:
         decoded = decode_third_party_mqtt_field(encoded, bluetooth_key)
         assert decoded == value
 
-    def test_generate_token_format(self) -> None:  # ruff: ignore[no-self-use]
+    def test_generate_token_format(self) -> None:  # ruff: ignore[unused-self]
         """Test token generation format."""
         for _ in range(100):
             token = generate_third_party_mqtt_token()
             assert len(token) == 9  # ruff: ignore[magic-value-comparison]
             assert token.isdigit()
 
-    def test_stable_token_all_cases(self) -> None:  # ruff: ignore[no-self-use]
+    def test_stable_token_all_cases(self) -> None:  # ruff: ignore[unused-self]
         """Test stable_third_party_mqtt_token all branches."""
         # Case 1: user token provided, valid length
         result_token, use_generated, new_generated = stable_third_party_mqtt_token(
@@ -83,7 +83,7 @@ class TestThirdPartyMqttCodecExtra:
         assert use_generated is True
         assert new_generated is None
 
-    def test_config_from_options_all_defaults(self) -> None:  # ruff: ignore[no-self-use]
+    def test_config_from_options_all_defaults(self) -> None:  # ruff: ignore[unused-self]
         """Test config from options with all defaults."""
         options = {}
         generated_token = "123456789"
@@ -95,7 +95,7 @@ class TestThirdPartyMqttCodecExtra:
         assert config["password"] == ""  # ruff: ignore[compare-to-empty-string]
         assert config["token"] == "123456789"
 
-    def test_config_plaintext_all_paths(self) -> None:  # ruff: ignore[no-self-use]
+    def test_config_plaintext_all_paths(self) -> None:  # ruff: ignore[unused-self]
         """Test config plaintext with various scenarios."""
         options = {
             "third_party_mqtt_enable": True,

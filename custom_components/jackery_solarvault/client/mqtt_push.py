@@ -184,7 +184,7 @@ class JackeryMqttPushClient:
     - "responses_expired": int — timed-out correlations
     """
 
-    def __init__(  # ruff: ignore[too-many-arguments, too-many-statements, too-many-positional-arguments]
+    def __init__(  # ruff: ignore[too-many-parameters, too-many-statements, too-many-positional-parameters]
         self,
         hass: HomeAssistant,
         message_callback: Callable[[str, dict[str, Any]], Awaitable[object]],
@@ -422,7 +422,7 @@ class JackeryMqttPushClient:
         async with self._lock:
             await self._async_stop_locked()
 
-    async def async_publish_json(  # ruff: ignore[too-many-arguments]
+    async def async_publish_json(  # ruff: ignore[too-many-parameters]
         self,
         topic: str,
         payload: dict[str, Any],
@@ -609,7 +609,7 @@ class JackeryMqttPushClient:
                 task.result()
             except asyncio.CancelledError:
                 continue
-            except Exception as err:  # ruff: ignore[blind-except]
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                 _LOGGER.warning(
                     "Jackery cloud MQTT task %s failed during stop: %s",
                     task.get_name(),
@@ -1123,7 +1123,7 @@ class JackeryMqttPushClient:
                     self._handle_connect_failure(self._extract_mqtt_code(err), err)
         except asyncio.CancelledError:
             raise
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             if self._session_is_current(config.generation, runner_task):
                 subscription_recorded = err is state.subscription_exception
                 self._handle_disconnect_error(
@@ -1818,7 +1818,7 @@ class JackeryMqttPushClient:
             return
         try:
             request_id = int(raw_request_id)
-        except TypeError, ValueError:
+        except (TypeError, ValueError) as _ignored:
             return
         response_type = self._normalize_response_type(
             data.get("response_type", data.get(FIELD_ACTION_ID))

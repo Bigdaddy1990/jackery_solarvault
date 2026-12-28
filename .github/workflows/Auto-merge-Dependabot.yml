@@ -1,10 +1,8 @@
 name: Auto-merge Dependabot
 
 on:
-  # This privileged workflow never checks out or executes a PR head.
-  pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review, auto_merge_enabled]
-    branches: [main]
+  # GitHub blocks pull_request_target in public repos by default since Dec 2.
+  # Completion and manual sweeps run trusted default-branch code only.
   workflow_run:
     workflows:
       - CI
@@ -31,7 +29,6 @@ permissions:
 jobs:
   automerge:
     if: >-
-      (github.event_name == 'pull_request_target' && github.event.pull_request.user.login == 'dependabot[bot]') ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request') ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest

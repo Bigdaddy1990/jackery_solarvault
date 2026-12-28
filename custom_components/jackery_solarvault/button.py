@@ -1166,7 +1166,7 @@ class JackeryPortablePackBlinkButton(JackeryEntity, ButtonEntity):
     _attr_entity_category = EntityCategory.CONFIG
     data_sources = LAYER5_DATA_SOURCES
 
-    def __init__(  # ruff: ignore[too-many-arguments]
+    def __init__(  # ruff: ignore[too-many-parameters]
         self,
         coordinator: JackerySolarVaultCoordinator,
         device_id: str,

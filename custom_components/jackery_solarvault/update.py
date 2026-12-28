@@ -311,7 +311,7 @@ class _BleOtaCandidateRefresh:
                 name="jackery_solarvault_ble_ota_candidate",
             )
 
-    async def _refresh(  # ruff: ignore[too-many-arguments, too-many-positional-arguments]
+    async def _refresh(  # ruff: ignore[too-many-parameters, too-many-positional-parameters]
         self,
         entity: UpdateEntity,
         device_id: str,
@@ -364,7 +364,7 @@ class _BleOtaCandidateRefresh:
             )
         except asyncio.CancelledError:
             raise
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             _LOGGER.warning(
                 "BLE OTA candidate refresh failed for %s: %s",
                 device_id,
@@ -514,7 +514,7 @@ class JackeryDeviceUpdateEntity(JackeryEntity, UpdateEntity):
                 blocking=True,
                 return_response=True,
             )
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             raise_entity_action_error("firmware_update", self._device_id, err)
 
 
@@ -671,7 +671,7 @@ class JackeryBatteryPackUpdateEntity(JackeryEntity, UpdateEntity):
                 blocking=True,
                 return_response=True,
             )
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             raise_entity_action_error("firmware_update", self._device_id, err)
 
 
@@ -735,7 +735,7 @@ class JackeryCloudDeviceUpdateEntity(JackeryDeviceUpdateEntity):
             await async_start_cloud_ota(
                 self.coordinator, self._device_id, requested_version=version
             )
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             raise_entity_action_error("firmware_update", self._device_id, err)
 
 
@@ -830,7 +830,7 @@ class JackeryCloudBatteryPackUpdateEntity(JackeryBatteryPackUpdateEntity):
                 target_serial=self._pack_sn,
                 requested_version=version,
             )
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             raise_entity_action_error("firmware_update", self._device_id, err)
 
 
@@ -1113,7 +1113,8 @@ def _async_remove_legacy_cloud_firmware_updates(  # ruff: ignore[too-many-branch
         if labels != set(getattr(current, "labels", ())):
             transfer["labels"] = labels
         aliases = sorted(
-            set(getattr(current, "aliases", ())) | set(getattr(legacy, "aliases", ()))
+            set(getattr(current, "aliases", ())) | set(getattr(legacy, "aliases", ())),
+            key=str,
         )
         if set(aliases) != set(getattr(current, "aliases", ())):
             transfer["aliases"] = aliases
@@ -1176,7 +1177,7 @@ async def async_setup_entry(  # ruff: ignore[unused-async]  # ruff: ignore[compl
             )
             entry.async_on_unload(publisher.retire)
             publisher.track(all_entities)
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             if publisher is not None:
                 publisher.retire()
             mqtt_retry_at = now + 30.0
@@ -1188,7 +1189,7 @@ async def async_setup_entry(  # ruff: ignore[unused-async]  # ruff: ignore[compl
                     mqtt_retry_unsubscribe = async_call_later(
                         hass, 30.0, _retry_mqtt_setup
                     )
-                except Exception as retry_err:  # ruff: ignore[blind-except]
+                except Exception as retry_err:  # ruff: ignore[catch-exception-or-base-exception]
                     _record_mqtt_operation_error(
                         hass,
                         "update_mirror",

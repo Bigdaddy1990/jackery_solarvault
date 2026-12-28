@@ -151,7 +151,7 @@ class JackeryMqttUpdatePublisher:
         if not isinstance(payload, dict):
             try:
                 payload = json.loads(payload)
-            except ValueError, TypeError, AttributeError:
+            except (ValueError, TypeError, AttributeError) as _ignored:
                 return
         if not isinstance(payload, dict):
             return
@@ -250,7 +250,7 @@ class JackeryMqttUpdatePublisher:
                 self.legacy_discovery_unsubscribe = unsubscribe
             except asyncio.CancelledError:
                 raise
-            except Exception as err:  # ruff: ignore[blind-except]
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                 _record_mqtt_operation_error(
                     self.hass,
                     topic_filter,
@@ -295,7 +295,7 @@ class JackeryMqttUpdatePublisher:
                     )
             except asyncio.CancelledError:
                 raise
-            except Exception as err:  # ruff: ignore[blind-except]
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                 failed = True
                 _record_mqtt_operation_error(
                     self.hass,
@@ -442,7 +442,7 @@ class JackeryMqttUpdatePublisher:
                             )
                     except asyncio.CancelledError:
                         raise
-                    except Exception as err:  # ruff: ignore[blind-except]
+                    except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                         failed = True
                         operation = (
                             err.operation
@@ -474,7 +474,7 @@ class JackeryMqttUpdatePublisher:
                     break
         except asyncio.CancelledError:
             raise
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             failed = True
             self.pending = True
             _record_mqtt_operation_error(
@@ -625,7 +625,7 @@ class JackeryMqttUpdatePublisher:
             )
         except asyncio.CancelledError:
             raise
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             _record_mqtt_operation_error(
                 self.hass,
                 update_topics(self.entry.entry_id, unique_id)[2],
@@ -692,7 +692,7 @@ class JackeryMqttUpdatePublisher:
                 return  # ruff: ignore[try-consider-else]
             except asyncio.CancelledError:
                 raise
-            except Exception as err:  # ruff: ignore[blind-except]
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                 cause = (
                     err.cause if isinstance(err, _UpdateMirrorOperationError) else err
                 )

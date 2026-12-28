@@ -224,7 +224,7 @@ def _normalize_backfill_status(
     """Map legacy/transient cache values onto the durable state contract."""
     try:
         status = BackfillStatus(str(value))
-    except TypeError, ValueError:
+    except (TypeError, ValueError) as _ignored:
         if value in {
             "auth_error",
             "deferred",
@@ -563,7 +563,7 @@ class JackeryRecorderReconcileMixin:
         def _pv_month_recovery_owner(self, device_id: str) -> tuple[object, ...] | None:
             raise NotImplementedError
 
-        def _push_partial_update(  # ruff: ignore[too-many-arguments]
+        def _push_partial_update(  # ruff: ignore[too-many-parameters]
             self,
             new_data: dict[str, dict[str, Any]],
             *,
@@ -813,7 +813,7 @@ class JackeryRecorderReconcileMixin:
             )
             if error_status == "rate_limited":
                 self._set_statistics_rate_limit(err)
-        except Exception as err:  # ruff: ignore[blind-except]  # Dynamic endpoint failures remain retryable per source.
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]  # Dynamic endpoint failures remain retryable per source.
             _LOGGER.debug(
                 "Jackery historical %s fetch for %s on %s failed: %s",
                 section_prefix,
@@ -946,7 +946,7 @@ class JackeryRecorderReconcileMixin:
                 committed = self.hass.loop.create_future()
                 recorder.queue_task(SynchronizeTask(committed))
                 await asyncio.shield(committed)
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             _LOGGER.debug(
                 "SynchronizeTask queue or block_till_done failed: %s",
                 err,
@@ -1037,9 +1037,14 @@ class JackeryRecorderReconcileMixin:
                 {
                     float(start): StatisticRow(float(total), state, reset)
                     for start, total, state, reset in found
+                    if start is not None and total is not None
                 },
                 empty,
-                {float(start): float(total) for start, total in short},
+                {
+                    float(start): float(total)
+                    for start, total in short
+                    if start is not None and total is not None
+                },
                 meta.name,
             )
 
@@ -1061,7 +1066,7 @@ class JackeryRecorderReconcileMixin:
                 msg = f"Waiting for committed {label} of {statistic_id}"
                 raise JackeryStatisticHistoryPendingError(msg)
 
-    async def _async_reconcile_statistic_day(  # ruff: ignore[too-many-arguments, too-many-branches]  # ruff: ignore[too-many-statements]
+    async def _async_reconcile_statistic_day(  # ruff: ignore[too-many-parameters, too-many-branches]  # ruff: ignore[too-many-statements]
         self,
         statistic_id: str,
         hours: list[float],
@@ -1259,7 +1264,7 @@ class JackeryRecorderReconcileMixin:
                 msg = "Ambiguous app bucket axis on a daylight-saving transition day"
                 raise JackeryStatisticHistoryPendingError(msg)
 
-    async def _async_import_historical_day_chart_statistics_for_device(  # ruff: ignore[too-many-arguments, too-many-locals]  # ruff: ignore[complex-structure, too-many-branches, too-many-statements]
+    async def _async_import_historical_day_chart_statistics_for_device(  # ruff: ignore[too-many-parameters, too-many-locals]  # ruff: ignore[complex-structure, too-many-branches, too-many-statements]
         self,
         *,
         device_id: str,
@@ -1557,7 +1562,11 @@ class JackeryRecorderReconcileMixin:
             )
             return (
                 True,
-                {float(start): float(mean) for start, mean in present},
+                {
+                    float(start): float(mean)
+                    for start, mean in present
+                    if start is not None and mean is not None
+                },
                 meta.name,
             )
 
@@ -2258,7 +2267,7 @@ class JackeryRecorderReconcileMixin:
             }
         return result
 
-    def _stage_observed_day_totals(  # ruff: ignore[too-many-arguments]
+    def _stage_observed_day_totals(  # ruff: ignore[too-many-parameters]
         self,
         updates: _VerifiedDayUpdates,
         *,
@@ -2525,7 +2534,7 @@ class JackeryRecorderReconcileMixin:
                 ],
                 sort_keys=True,
             )
-        except TypeError, ValueError:
+        except (TypeError, ValueError) as _ignored:
             signature = None
         else:
             signature = hashlib.sha256(encoded.encode()).hexdigest()
@@ -3099,7 +3108,7 @@ class JackeryRecorderReconcileMixin:
                 < _STATISTICS_HTTP_BACKFILL_INTERVAL_SEC
             ):
                 return None
-        except KeyError, TypeError, ValueError:
+        except (KeyError, TypeError, ValueError) as _ignored:
             pass
         progress.pending_sources += 1
         return candidate
@@ -3175,7 +3184,7 @@ class JackeryRecorderReconcileMixin:
                     attempted_at.tzinfo is not None
                     and attempted_at.timestamp() < ready_epoch
                 )
-            except KeyError, TypeError, ValueError:
+            except (KeyError, TypeError, ValueError) as _ignored:
                 pass
         if month_curve_revisit:
             try:
@@ -3186,7 +3195,7 @@ class JackeryRecorderReconcileMixin:
                     < _STATISTICS_HTTP_BACKFILL_INTERVAL_SEC
                 ):
                     return None
-            except KeyError, TypeError, ValueError:
+            except (KeyError, TypeError, ValueError) as _ignored:
                 pass
             skip = False
         if skip or (checked_today and not attempted_before_ready):
@@ -3995,7 +4004,7 @@ class JackeryRecorderReconcileMixin:
                     continue
                 try:
                     created = parse_utc_datetime(metadata.get("createTime", "")).date()
-                except TypeError, ValueError, OverflowError, OSError:
+                except (TypeError, ValueError, OverflowError, OSError) as _ignored:
                     continue
                 if date(1970, 1, 1) < created <= today:
                     starts.append(created)
@@ -4028,7 +4037,7 @@ class JackeryRecorderReconcileMixin:
                     for key in recorded_dates:
                         try:
                             recorded = date.fromisoformat(key)
-                        except TypeError, ValueError:
+                        except (TypeError, ValueError) as _ignored:
                             continue
                         if date(1970, 1, 1) < recorded <= today:
                             starts.append(recorded)
@@ -4280,7 +4289,7 @@ class JackeryRecorderReconcileMixin:
             error = err
             if status == "rate_limited":
                 self._set_statistics_rate_limit(err)
-        except Exception as err:  # ruff: ignore[blind-except]  # Dynamic endpoint failures remain retryable per bucket.
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]  # Dynamic endpoint failures remain retryable per bucket.
             status = "transport_error"
             error = err
         else:

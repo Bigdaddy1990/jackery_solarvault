@@ -420,7 +420,7 @@ class BleBinaryFrame:
 
 
 # The independent wire fields remain public keyword arguments for compatibility.
-def build_binary_frame(  # ruff: ignore[too-many-arguments]
+def build_binary_frame(  # ruff: ignore[too-many-parameters]
     *,
     cmd: int,
     body: bytes,
@@ -756,7 +756,7 @@ def encrypt_home_ota_page(
     return encrypt_binary_notify(frame, key, iv=iv)
 
 
-def encrypt_portable_ota_page(  # ruff: ignore[too-many-arguments]
+def encrypt_portable_ota_page(  # ruff: ignore[too-many-parameters]
     pages: tuple[bytes, ...],
     *,
     page_index: int,

@@ -144,4 +144,6 @@ data:
 
 Dieses Projekt ist unter der MIT-Lizenz lizenziert - siehe die [LICENSE](../LICENSE) Datei für Details.
 
+Der Sensor für die Seriennummer des Ground-Zubehörs ist standardmäßig deaktiviert. Wenn du ihn aktivierst, kann Home Assistant die Seriennummer im Verlauf speichern.
+
 Normale Diagnoseexporte enthalten vollständige Geräte- und Systemkennungen, Seriennummern, Brokeradressen, MQTT-Benutzernamen und Client-IDs sowie MQTT-Topics. Passwörter, Tokens und kryptografische Schlüssel bleiben maskiert. Für Kennungen und Topics ist die Entwickler-Debugoption nicht erforderlich.

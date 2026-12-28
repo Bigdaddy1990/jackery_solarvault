@@ -144,7 +144,7 @@ def _period_energy_number(value: object) -> float | None:
         value = value.replace(",", ".")
     try:
         number = float(value)
-    except ValueError, OverflowError:
+    except (ValueError, OverflowError) as _ignored:
         return None
     return number if math.isfinite(number) else None
 
@@ -816,7 +816,7 @@ def _drop_descendant_provenance(
             provenance.pop(key, None)
 
 
-def ingest_observation(  # ruff: ignore[too-many-arguments]
+def ingest_observation(  # ruff: ignore[too-many-parameters]
     observation: Observation,
     *,
     current: Mapping[str, Any],

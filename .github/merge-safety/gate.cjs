@@ -157,16 +157,16 @@ async function mergeCandidate({ github, repo, number, core }) {
 async function run({ github, context, core }) {
   const repo = context.repo;
   const event = context.payload;
-  let candidates;
-  if (context.eventName === 'pull_request_target') {
-    candidates = [event.pull_request.number];
-  } else {
-    const open = await github.paginate(github.rest.pulls.list, {
-      ...repo, state: 'open', base: policy.base, per_page: 100
-    });
-    // A sweep also handles workflow_run payloads with an empty pull_requests array.
-    candidates = open.filter(pr => pr.user?.login === 'dependabot[bot]').map(pr => pr.number);
+  if (!((context.eventName === 'workflow_run' && event.workflow_run?.event === 'pull_request') ||
+        (context.eventName === 'workflow_dispatch' && context.ref === 'refs/heads/' + policy.base))) {
+    core.info('Not a trusted PR completion or default-branch manual sweep');
+    return;
   }
+  const open = await github.paginate(github.rest.pulls.list, {
+    ...repo, state: 'open', base: policy.base, per_page: 100
+  });
+  // A sweep also handles workflow_run payloads with an empty pull_requests array.
+  const candidates = open.filter(pr => pr.user?.login === 'dependabot[bot]').map(pr => pr.number);
   for (const number of candidates) {
     try {
       await mergeCandidate({ github, repo, number, core });

@@ -2285,7 +2285,7 @@ def _ble_ota_parent_serial(
     return live_serial or registry_serial
 
 
-async def _async_check_ground_ble_ota_versions(  # ruff: ignore[too-many-arguments, too-many-statements]
+async def _async_check_ground_ble_ota_versions(  # ruff: ignore[too-many-parameters, too-many-statements]
     hass: HomeAssistant,
     coordinator: JackerySolarVaultCoordinator,
     device_id: str,

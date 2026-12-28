@@ -5,7 +5,7 @@ pytest-plugin upgrade; --check prevents a stale or manually invented baseline.
 """
 
 import argparse
-from importlib.metadata import requires, version
+from importlib.metadata import PackageNotFoundError, requires, version
 from importlib.resources import files
 from pathlib import Path
 
@@ -16,21 +16,33 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def plugin_baseline() -> str:
-    """Read the exact Home Assistant pin from the installed pytest plugin."""
+    """Validate the installed fixture and Core versions before syncing."""
+    plugin = "pytest-homeassistant"
+    try:
+        plugin_version = version(plugin)
+    except PackageNotFoundError:
+        plugin = "pytest-homeassistant-custom-component"
+        plugin_version = None
+
     candidates = []
-    for value in requires("pytest-homeassistant-custom-component") or []:
+    for value in requires(plugin) or []:
         requirement = Requirement(value)
-        if canonicalize_name(requirement.name) != "homeassistant":
-            continue
-        if requirement.marker is not None and not requirement.marker.evaluate():
-            continue
-        pins = list(requirement.specifier)
-        if len(pins) != 1 or pins[0].operator != "==" or "*" in pins[0].version:
-            raise ValueError("pytest plugin must declare one exact Home Assistant pin")
-        candidates.append(pins[0].version)
+        if canonicalize_name(requirement.name) == "homeassistant" and (
+            requirement.marker is None or requirement.marker.evaluate()
+        ):
+            candidates.append(requirement)
     if len(candidates) != 1:
         raise ValueError("pytest plugin must declare exactly one active HA requirement")
-    return candidates[0]
+
+    pins = list(candidates[0].specifier)
+    if plugin_version is not None and not pins:
+        return plugin_version
+    if len(pins) != 1 or pins[0].operator != "==" or "*" in pins[0].version:
+        raise ValueError("pytest plugin must declare one exact Home Assistant pin")
+    baseline = pins[0].version
+    if plugin_version is not None and baseline != plugin_version:
+        raise ValueError("pytest plugin and its Home Assistant pin disagree")
+    return baseline
 
 
 def baseline_files(root: Path) -> dict[Path, str]:

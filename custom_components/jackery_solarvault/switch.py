@@ -470,7 +470,7 @@ class JackeryBreakerSwitch(JackeryEntity, SwitchEntity):
             await self.coordinator.async_set_breaker_switch(
                 self._device_id, self._breaker_id, True
             )
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             raise_entity_action_error(
                 f"{self._breaker_key}_switch", self._device_id, err
             )
@@ -481,7 +481,7 @@ class JackeryBreakerSwitch(JackeryEntity, SwitchEntity):
             await self.coordinator.async_set_breaker_switch(
                 self._device_id, self._breaker_id, False
             )
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             raise_entity_action_error(
                 f"{self._breaker_key}_switch", self._device_id, err
             )

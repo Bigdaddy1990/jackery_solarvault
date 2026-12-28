@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from copy import deepcopy
 import logging
-from typing import TYPE_CHECKING, Any, NoReturn
+from typing import TYPE_CHECKING, Any, NoReturn, cast
 
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
@@ -177,14 +177,12 @@ def _state_attributes_without_receipt_times(
     }
 
 
-def _set_device_info_field(
-    info: DeviceInfo | dict[str, object], key: str, value: object
-) -> None:
-    """Set a DeviceInfo field on HA dataclasses or legacy typed dictionaries."""
+def _set_device_info_value(info: object, field: str, value: object) -> None:
+    """Set one DeviceInfo field across the pre-2026.11 dict and dataclass APIs."""
     if isinstance(info, dict):
-        info[key] = value
-    else:
-        setattr(info, key, value)
+        cast("dict[str, object]", info)[field] = value
+        return
+    setattr(info, field, value)
 
 
 class JackeryEntity(CoordinatorEntity[JackerySolarVaultCoordinator]):
@@ -239,7 +237,7 @@ class JackeryEntity(CoordinatorEntity[JackerySolarVaultCoordinator]):
             else registry.async_get_device(identifiers={(DOMAIN, self._device_id)})
         )
         if parent is not None:
-            _set_device_info_field(info, "via_device_id", parent.id)
+            _set_device_info_value(info, "via_device_id", parent.id)
 
     def _pack_child_device_info(
         self, *, name: str | None = None
@@ -522,7 +520,7 @@ class JackeryEntity(CoordinatorEntity[JackerySolarVaultCoordinator]):
             )
         )
         if parent_mac is not None:
-            _set_device_info_field(
+            _set_device_info_value(
                 info, "connections", {(dr.CONNECTION_NETWORK_MAC, parent_mac)}
             )
         return self._group_device_info(str(name)) or info
@@ -686,7 +684,7 @@ class JackeryEntity(CoordinatorEntity[JackerySolarVaultCoordinator]):
         )
         self._apply_via_device(info)
         if mac := normalize_mac_address(plug.get(FIELD_MAC)):
-            _set_device_info_field(
+            _set_device_info_value(
                 info, "connections", {(dr.CONNECTION_NETWORK_MAC, mac)}
             )
         return info
@@ -859,7 +857,7 @@ class JackeryEntity(CoordinatorEntity[JackerySolarVaultCoordinator]):
             return
         try:
             captured_signature = deepcopy(signature)
-        except TypeError, ValueError, RecursionError:
+        except (TypeError, ValueError, RecursionError) as _ignored:
             # Unsupported diagnostic objects must retain ordinary state writes.
             captured_signature = None
         generation = getattr(self, "_prepared_write_generation", 0) + 1

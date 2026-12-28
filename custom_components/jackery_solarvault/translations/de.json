@@ -1805,7 +1805,6 @@
         "name": "DC-Ausgang Restzeit"
       },
       "portable_ground_accessory_serial": {
-        "description": "Standardmäßig deaktiviert. Beim Aktivieren kann die Seriennummer im Verlauf von Home Assistant gespeichert werden.",
         "name": "Seriennummer des Ground-Zubehörs"
       },
       "portable_idc_raw": {

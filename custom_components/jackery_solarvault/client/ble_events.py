@@ -723,7 +723,7 @@ class JackeryBleEventAdapterMixin:
         ) -> None:
             raise NotImplementedError
 
-        async def async_query_device_info(  # ruff: ignore[too-many-arguments]
+        async def async_query_device_info(  # ruff: ignore[too-many-parameters]
             self,
             device_id: str,
             *,
@@ -736,7 +736,7 @@ class JackeryBleEventAdapterMixin:
             """Contract for the composed device-property query method."""
             raise NotImplementedError
 
-        async def async_query_system_info(  # ruff: ignore[too-many-arguments]
+        async def async_query_system_info(  # ruff: ignore[too-many-parameters]
             self,
             device_id: str,
             *,
@@ -788,7 +788,7 @@ class JackeryBleEventAdapterMixin:
         ) -> dict[str, Any]:
             raise NotImplementedError
 
-        def _merge_partial_device_update(  # ruff: ignore[too-many-arguments]
+        def _merge_partial_device_update(  # ruff: ignore[too-many-parameters]
             self,
             device_id: str,
             current: dict[str, Any],
@@ -827,7 +827,7 @@ class JackeryBleEventAdapterMixin:
         ) -> None:
             raise NotImplementedError
 
-        def _prepare_weather_plan_event(  # ruff: ignore[too-many-arguments]
+        def _prepare_weather_plan_event(  # ruff: ignore[too-many-parameters]
             self,
             device_id: str,
             body: dict[str, Any],
@@ -839,7 +839,7 @@ class JackeryBleEventAdapterMixin:
         ) -> WeatherPlanState | None:
             raise NotImplementedError
 
-        def _record_box_rc_source_watermarks(  # ruff: ignore[too-many-arguments, too-many-positional-arguments]
+        def _record_box_rc_source_watermarks(  # ruff: ignore[too-many-parameters, too-many-positional-parameters]
             self,
             device_id: str,
             source: TransportSource,
@@ -878,7 +878,7 @@ class JackeryBleEventAdapterMixin:
         ) -> asyncio.Task[Any] | None:
             raise NotImplementedError
 
-        def _schedule_ble_partial_update(  # ruff: ignore[too-many-arguments]
+        def _schedule_ble_partial_update(  # ruff: ignore[too-many-parameters]
             self,
             device_id: str,
             updated_payload: dict[str, Any],
@@ -895,7 +895,7 @@ class JackeryBleEventAdapterMixin:
         ) -> None:
             raise NotImplementedError
 
-        def _store_third_party_mqtt_config_body(  # ruff: ignore[too-many-arguments]
+        def _store_third_party_mqtt_config_body(  # ruff: ignore[too-many-parameters]
             self,
             device_id: str,
             body: dict[str, Any],
@@ -1091,7 +1091,7 @@ class JackeryBleEventAdapterMixin:
             or cmd in {MQTT_CMD_QUERY_COMBINE_DATA, MQTT_CMD_CONTROL_COMBINE}
         )
 
-    def _ble_config_payload_update(  # ruff: ignore[too-many-branches]  # ruff: ignore[too-many-arguments]
+    def _ble_config_payload_update(  # ruff: ignore[too-many-branches]  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         current: dict[str, Any],
@@ -1409,7 +1409,7 @@ class JackeryBleEventAdapterMixin:
         )
         return bool(property_payload) or circuit_touched
 
-    def _finalize_ble_observation_route(  # ruff: ignore[too-many-arguments]
+    def _finalize_ble_observation_route(  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         observation: BleFrameObservation,
@@ -1724,7 +1724,7 @@ class JackeryBleEventAdapterMixin:
         actual = hashlib.sha256(json.dumps(names, ensure_ascii=False).encode()).digest()
         return actual == digest
 
-    def _record_box_strategy(  # ruff: ignore[too-many-arguments, too-many-positional-arguments]
+    def _record_box_strategy(  # ruff: ignore[too-many-parameters, too-many-positional-parameters]
         self,
         device_id: str,
         observation: BleFrameObservation,
@@ -1824,7 +1824,7 @@ class JackeryBleEventAdapterMixin:
         self.async_update_listeners()
 
     @staticmethod
-    def _box_strategy_update_matches(  # ruff: ignore[too-many-arguments, too-many-positional-arguments]
+    def _box_strategy_update_matches(  # ruff: ignore[too-many-parameters, too-many-positional-parameters]
         device_id: str,
         field: str,
         current: object,
@@ -2099,7 +2099,7 @@ class JackeryBleEventAdapterMixin:
         previous = state.get(device_id)
         try:
             body = json.loads(frame.body)
-        except UnicodeDecodeError, json.JSONDecodeError:
+        except (UnicodeDecodeError, json.JSONDecodeError) as _ignored:
             state.pop(device_id, None)
             return
         if not isinstance(body, dict) or "grdAccSn" not in body:
@@ -3265,7 +3265,7 @@ class JackeryBleEventAdapterMixin:
                         allow_cloud=False,
                         allow_local_mqtt=False,
                     )
-            except Exception as err:  # ruff: ignore[blind-except] -- retry must not interfere with other layers
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception] -- retry must not interfere with other layers
                 _LOGGER.warning(
                     "BLE incomplete read retry failed for cmd %d: %s",
                     cmd,
@@ -3398,7 +3398,7 @@ class JackeryBleEventAdapterMixin:
                 cleanup_failed = False
                 try:
                     await listener.async_stop()
-                except Exception as stop_err:  # ruff: ignore[blind-except]
+                except Exception as stop_err:  # ruff: ignore[catch-exception-or-base-exception]
                     cleanup_failed = True
                     _LOGGER.warning(
                         "Jackery: BLE listener stop after start failure "
@@ -3477,7 +3477,7 @@ class JackeryBleEventAdapterMixin:
                     _BACKGROUND_TASK_STOP_TIMEOUT_SEC,
                 )
                 return
-            except Exception as err:  # ruff: ignore[blind-except]  # Optional BLE failures stay isolated from HTTP.
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]  # Optional BLE failures stay isolated from HTTP.
                 _LOGGER.warning(
                     "Jackery BLE option reconfiguration failed; HTTP remains "
                     "active: %s",

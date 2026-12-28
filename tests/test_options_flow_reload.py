@@ -19,7 +19,7 @@ These tests pin the migrated behaviour:
 from typing import TYPE_CHECKING, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.jackery_solarvault.const import (
     CONF_CREATE_CALCULATED_POWER_SENSORS,

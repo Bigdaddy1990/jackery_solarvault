@@ -889,7 +889,7 @@ class _BatteryPackRows(list[dict[str, Any]]):  # ruff: ignore[subclass-builtin] 
 class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented facade mirrors the app API
     """Async client for the Jackery SolarVault cloud."""
 
-    def __init__(  # ruff: ignore[too-many-arguments, too-many-positional-arguments]  # one client owns the full cloud credential set
+    def __init__(  # ruff: ignore[too-many-parameters, too-many-positional-parameters]  # one client owns the full cloud credential set
         self,
         session: aiohttp.ClientSession,
         account: str,
@@ -1379,7 +1379,7 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
             return None
         try:
             seed = base64.b64decode(self._mqtt_seed_b64, validate=True)
-        except binascii.Error, ValueError:
+        except (binascii.Error, ValueError) as _ignored:
             return None
 
         if len(seed) != _MQTT_SEED_LEN:
@@ -1554,7 +1554,7 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
             },
         )
 
-    async def _safe_http_transport_error_text(  # ruff: ignore[too-many-arguments] - request context
+    async def _safe_http_transport_error_text(  # ruff: ignore[too-many-parameters] - request context
         self,
         error: Exception,
         *,
@@ -1599,7 +1599,7 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
             ), allow_raw_cause
         return "(no message)", allow_raw_cause
 
-    async def _relogin_and_retry_request(  # ruff: ignore[too-many-arguments] - retry context
+    async def _relogin_and_retry_request(  # ruff: ignore[too-many-parameters] - retry context
         self,
         method: str,
         path: str,
@@ -1856,7 +1856,7 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
                 cancelled = True
         try:
             original, cached, projection, property_snapshot = task.result()
-        except (Exception, asyncio.CancelledError) as err:  # ruff: ignore[blind-except] - preserve the received envelope
+        except (Exception, asyncio.CancelledError) as err:  # ruff: ignore[catch-exception-or-base-exception] - preserve the received envelope
             _LOGGER.warning(
                 "Jackery HTTP snapshot worker failed (%s); using synchronous copy",
                 type(err).__name__,
@@ -1883,7 +1883,7 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
             raise asyncio.CancelledError
         return _RawHttpResponse(data, original, projection, property_snapshot)
 
-    async def _perform_authenticated_json_request(  # ruff: ignore[too-many-arguments] - request context
+    async def _perform_authenticated_json_request(  # ruff: ignore[too-many-parameters] - request context
         self,
         *,
         method: str,
@@ -2003,7 +2003,7 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
         assert isinstance(data, _RawHttpResponse)
         return status, data
 
-    async def _rejected_response(  # ruff: ignore[too-many-arguments] - request context
+    async def _rejected_response(  # ruff: ignore[too-many-parameters] - request context
         self,
         request: HttpRequestKey,
         status: int,
@@ -2153,7 +2153,7 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
             )
 
     @staticmethod
-    def _http_payload_debug(  # ruff: ignore[too-many-arguments] - distinct event fields
+    def _http_payload_debug(  # ruff: ignore[too-many-parameters] - distinct event fields
         *,
         request: HttpRequestKey,
         params: dict[str, Any] | None = None,
@@ -2881,7 +2881,7 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
             ),
         )
 
-    async def async_get_device_ct_stat(  # ruff: ignore[too-many-arguments]  # keyword-only period dimensions required by the App CT contract
+    async def async_get_device_ct_stat(  # ruff: ignore[too-many-parameters]  # keyword-only period dimensions required by the App CT contract
         self,
         device_id: str | int,
         *,
@@ -3645,7 +3645,7 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
                 ):
                     msg = "BLE firmware download has an incomplete length"
                     raise JackeryApiError(msg)
-        except aiohttp.ClientError, TimeoutError, ValueError:
+        except (aiohttp.ClientError, TimeoutError, ValueError) as _ignored:
             msg = "BLE firmware download failed"
             raise JackeryApiError(msg) from None
         if not firmware:

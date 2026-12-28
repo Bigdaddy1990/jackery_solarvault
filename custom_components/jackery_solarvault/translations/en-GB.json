@@ -1805,7 +1805,6 @@
         "name": "DC output timer"
       },
       "portable_ground_accessory_serial": {
-        "description": "Disabled by default. Enabling may store the serial number in Home Assistant history.",
         "name": "Ground accessory serial number"
       },
       "portable_idc_raw": {

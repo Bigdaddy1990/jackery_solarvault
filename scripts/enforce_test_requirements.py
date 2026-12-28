@@ -18,10 +18,10 @@ REQUIREMENT_EQUIVALENTS: dict[str, set[str]] = {
     # The pytest plugin installs Home Assistant as a transitive dependency, so
     # tests importing `homeassistant` are satisfied when only the plugin is
     # listed in requirements_test.txt.
-    "homeassistant": {"pytest_homeassistant_custom_component"},
+    "homeassistant": {"pytest_homeassistant"},
     # Core provides bleak through home-assistant-bluetooth / habluetooth. Do not
     # introduce an independent pin just to satisfy the source-only import gate.
-    "bleak": {"homeassistant", "pytest_homeassistant_custom_component"},
+    "bleak": {"homeassistant", "pytest_homeassistant"},
     "yaml": {"pyyaml"},
 }
 

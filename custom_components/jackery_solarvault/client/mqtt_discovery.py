@@ -89,7 +89,7 @@ def registered_mirror_config_topics(hass: HomeAssistant) -> set[str]:
     return topics
 
 
-def _record_mqtt_operation_error(  # ruff: ignore[too-many-arguments]
+def _record_mqtt_operation_error(  # ruff: ignore[too-many-parameters]
     hass: HomeAssistant,
     topic: str,
     operation: str,
@@ -854,7 +854,7 @@ class JackeryMqttSensorPublisher:
                     await asyncio.sleep(0.01)
             except asyncio.CancelledError:
                 raise
-            except Exception as err:  # ruff: ignore[blind-except] - retain retry after unload
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception] - retain retry after unload
                 self._log_unexpected_publish_error(err)
                 if self._hass.is_stopping:
                     return
@@ -928,7 +928,7 @@ class JackeryMqttSensorPublisher:
                                 shared.payload = payload
                                 shared.last_payload = payload
                             return
-                except Exception as err:  # ruff: ignore[blind-except] - retain failed unload availability until a replacement owns the topic
+                except Exception as err:  # ruff: ignore[catch-exception-or-base-exception] - retain failed unload availability until a replacement owns the topic
                     self._log_unexpected_publish_error(err)
                     if self._hass.is_stopping:
                         return
@@ -1191,7 +1191,7 @@ class JackeryMqttSensorPublisher:
                     err, self._hass.config_entries.async_get_entry(self._entry_id)
                 ),
             )
-        except Exception as err:  # ruff: ignore[blind-except] - retain failed publisher work
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception] - retain failed publisher work
             self._pending = True
             retry = True
             self._log_unexpected_publish_error(err)
@@ -1242,7 +1242,7 @@ class JackeryMqttSensorPublisher:
             try:
                 value = entity.native_value
                 available = bool(getattr(entity, "available", True))
-            except Exception:  # ruff: ignore[blind-except]
+            except Exception:  # ruff: ignore[catch-exception-or-base-exception]
                 value, available = None, False
             state_inputs = (_state_payload(value), _reset_timestamp(entity))
             publication = states[unique_id][1]
@@ -1252,7 +1252,7 @@ class JackeryMqttSensorPublisher:
                 # mutable payload identity, own the reusable comparison value.
                 try:
                     decoded = json.loads(publication)
-                except TypeError, json.JSONDecodeError:
+                except (TypeError, json.JSONDecodeError) as _ignored:
                     decoded = None
                 previous = (
                     publication,
@@ -1423,7 +1423,7 @@ class JackeryMqttSensorPublisher:
                 await self._async_publish_shared_telemetry()
         except asyncio.CancelledError:
             raise
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             self._shared_telemetry_pending = True
             retry = True
             self._log_unexpected_publish_error(err)
@@ -1649,7 +1649,7 @@ class JackeryMqttSensorPublisher:
             if cached is None or cached[0] != published[1]:
                 try:
                     decoded = json.loads(published[1])
-                except TypeError, json.JSONDecodeError:
+                except (TypeError, json.JSONDecodeError) as _ignored:
                     decoded = None
                 inputs = (
                     (decoded["value"], decoded["last_reset"])
@@ -1962,7 +1962,7 @@ class JackeryMqttSensorPublisher:
             self.async_schedule_publish()
 
     @staticmethod
-    def _discovery_config(  # ruff: ignore[too-many-arguments]
+    def _discovery_config(  # ruff: ignore[too-many-parameters]
         entity: _EntityDeviceLike,
         description: _DescriptionLike | None,
         *,
@@ -2172,7 +2172,7 @@ class JackeryMqttSensorPublisher:
                         if _mqtt_json_topic_has_active_entity(self._hass, topic):
                             continue
                         await _finish_retained_publish(self._async_publish(topic, ""))
-                except Exception as err:  # ruff: ignore[blind-except] - keep cleanup pending
+                except Exception as err:  # ruff: ignore[catch-exception-or-base-exception] - keep cleanup pending
                     if _LOGGER.isEnabledFor(logging.DEBUG):
                         _LOGGER.debug(
                             "Unable to clear retained Jackery MQTT topic %s: %s %s",

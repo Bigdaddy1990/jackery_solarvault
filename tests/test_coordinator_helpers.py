@@ -580,3 +580,57 @@ async def test_debug_capture_masks_credentials_and_raw_frames_without_opt_in(
         b"broker-secret".hex() if unredacted else REDACTED_VALUE
     )
     assert event["soc"] == 42  # ruff: ignore[magic-value-comparison]
+
+
+async def test_payload_debug_flush_failures_remain_visible(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Failure of a writer and a queued flush must not block shutdown."""
+    coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
+    writer = asyncio.create_task(AsyncMock(side_effect=RuntimeError("writer failed"))())
+    coordinator._background_tasks = {"payload_debug_write": writer}  # ruff: ignore[private-member-access]
+    coordinator._payload_debug_pending_events = deque([{"sequence": 1}])  # ruff: ignore[private-member-access]
+    coordinator._async_drain_payload_debug_events = AsyncMock(  # ruff: ignore[private-member-access]
+        side_effect=RuntimeError("queued write failed")
+    )
+
+    assert await coordinator._async_flush_payload_debug_events() is None  # ruff: ignore[private-member-access]
+    assert "writer failed" in caplog.text
+    assert "queued write failed" in caplog.text
+
+
+async def test_named_device_endpoint_failure_preserves_successful_peer() -> None:
+    """One endpoint's unexpected exception cannot cancel another endpoint."""
+    coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
+    error = RuntimeError("endpoint failed")
+    failed = AsyncMock(side_effect=error)
+    successful = AsyncMock(return_value={"power": 42})
+
+    result = await coordinator._async_fetch_named_device_requests(  # ruff: ignore[private-member-access]
+        "dev", ["failed", "successful"], [failed(), successful()]
+    )
+
+    assert result["dev", "failed"] is error
+    assert result["dev", "successful"] == {"power": 42}
+
+
+async def test_auto_standby_failure_preserves_optimistic_state(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A transport failure leaves the optimistic property patch in place."""
+    coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
+    patch = MagicMock()
+    coordinator._apply_local_property_patch = patch  # ruff: ignore[private-member-access]
+    coordinator._async_publish_command_ble_first = AsyncMock(  # ruff: ignore[private-member-access]
+        side_effect=RuntimeError("command failed")
+    )
+
+    await coordinator.async_set_auto_standby_hours("dev", 1)
+
+    patch.assert_called_once()
+    assert patch.call_args.args[0] == "dev"
+    assert patch.call_args.args[1] == {
+        coordinator_module.FIELD_IS_AUTO_STANDBY: 1,
+        coordinator_module.FIELD_AUTO_STANDBY: 1,
+    }
+    assert "command failed" in caplog.text

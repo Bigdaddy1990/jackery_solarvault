@@ -8,8 +8,8 @@ on:
 # the shared coverage upload steps to avoid drift.
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
+  id-token: write # Codecov OIDC authentication
 
 jobs:
   coverage:

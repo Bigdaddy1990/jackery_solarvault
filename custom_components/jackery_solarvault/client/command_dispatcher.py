@@ -648,7 +648,7 @@ def _portable_ups_body_is_valid(
     return isinstance(value, int) and not isinstance(value, bool) and value in {0, 1}
 
 
-def _portable_bound_command_model(  # ruff: ignore[too-many-arguments, too-many-positional-arguments]
+def _portable_bound_command_model(  # ruff: ignore[too-many-parameters, too-many-positional-parameters]
     action_id: int,
     cmd: int,
     model: int | None,
@@ -963,7 +963,7 @@ def subdevice_dev_type(
     if not _is_blank_value(raw_device_type):
         try:
             return int(str(raw_device_type))
-        except TypeError, ValueError:
+        except (TypeError, ValueError) as _ignored:
             _LOGGER.debug(
                 "Jackery: %s=%r is not numeric; falling back to scan-name resolution",
                 FIELD_DEVICE_TYPE,
@@ -1018,7 +1018,7 @@ class _CloudCommandAttempt:
     expected_box_charge_identity: tuple[int, str] | None = None
     identity_guard: Callable[[], bool] | None = None
 
-    def __init__(  # ruff: ignore[too-many-arguments]
+    def __init__(  # ruff: ignore[too-many-parameters]
         self,
         command_key: tuple[str, int, int],
         attempt_id: int,
@@ -1392,7 +1392,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
         ) -> bool:
             raise NotImplementedError
 
-        def _push_partial_update(  # ruff: ignore[too-many-arguments]
+        def _push_partial_update(  # ruff: ignore[too-many-parameters]
             self,
             new_data: dict[str, dict[str, Any]],
             *,
@@ -2431,7 +2431,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
             msg = "MQTT read target changed before publish"
             raise HomeAssistantError(msg)
 
-    async def _async_publish_with_retry(  # ruff: ignore[too-many-arguments, too-many-branches, too-many-statements]
+    async def _async_publish_with_retry(  # ruff: ignore[too-many-parameters, too-many-branches, too-many-statements]
         self,
         device_id: str,
         topic: str,
@@ -3652,7 +3652,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
             },
         )
 
-    async def async_query_system_info(  # ruff: ignore[too-many-arguments]
+    async def async_query_system_info(  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         *,
@@ -4260,7 +4260,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
                     else:
                         accessory_state.pop(accessory_key, None)
 
-    async def async_query_device_info(  # ruff: ignore[too-many-arguments]
+    async def async_query_device_info(  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         *,
@@ -4422,7 +4422,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
             allow_cloud=allow_cloud,
         )
 
-    async def async_check_ble_ota_versions(  # ruff: ignore[too-many-arguments]
+    async def async_check_ble_ota_versions(  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         *,
@@ -4495,7 +4495,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
                 if recovery_done is not None:
                     recovery_done.set()
 
-    async def _async_check_ble_ota_versions(  # ruff: ignore[too-many-locals, too-many-branches]  # ruff: ignore[too-many-statements]  # ruff: ignore[too-many-arguments]
+    async def _async_check_ble_ota_versions(  # ruff: ignore[too-many-locals, too-many-branches]  # ruff: ignore[too-many-statements]  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         *,
@@ -5392,7 +5392,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
                 raise HomeAssistantError(msg)
             await asyncio.sleep(min(0.25, remaining))
 
-    async def async_start_box_ble_ota(  # ruff: ignore[too-many-locals, too-many-branches, too-many-statements, complex-structure, too-many-arguments]
+    async def async_start_box_ble_ota(  # ruff: ignore[too-many-locals, too-many-branches, too-many-statements, complex-structure, too-many-parameters]
         self,
         device_id: str,
         *,
@@ -5784,7 +5784,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
         )
         return confirmed
 
-    async def _async_confirm_box_ble_ota_after_restart(  # ruff: ignore[too-many-arguments]
+    async def _async_confirm_box_ble_ota_after_restart(  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         *,
@@ -6117,7 +6117,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
             bluetooth_key,
         )
 
-    def _store_third_party_mqtt_config_body(  # ruff: ignore[too-many-arguments]
+    def _store_third_party_mqtt_config_body(  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         body: dict[str, Any],
@@ -6329,7 +6329,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
                 continue
             try:
                 decoded = base64.b64decode(value, validate=True)
-            except binascii.Error, ValueError:
+            except (binascii.Error, ValueError) as _ignored:
                 continue
             if decoded and len(decoded) % 16 == 0:
                 return True
@@ -7310,7 +7310,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
     # ``messageType=DevicePropertyChange`` envelope as home commands but routed
     # through the ``PortableControlFormat`` on the broker.
 
-    async def async_send_portable_command(  # ruff: ignore[too-many-arguments]
+    async def async_send_portable_command(  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         *,

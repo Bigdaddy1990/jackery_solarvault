@@ -123,7 +123,7 @@ def _body_is_complete_json_object(body: bytes) -> bool:
     """
     try:
         return isinstance(json.loads(body.decode("utf-8")), dict)
-    except UnicodeDecodeError, json.JSONDecodeError:
+    except (UnicodeDecodeError, json.JSONDecodeError) as _ignored:
         return False
 
 
@@ -385,7 +385,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
     """
 
     # Injected resolvers keep coordinator state out of the transport boundary.
-    def __init__(  # ruff: ignore[too-many-arguments]
+    def __init__(  # ruff: ignore[too-many-parameters]
         self,
         hass: HomeAssistant,
         sink: FrameSink,
@@ -749,7 +749,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
                         stop_notify(ble.BLE_NOTIFY_CHAR_UUID),
                         timeout=5.0,
                     )
-                except Exception:  # ruff: ignore[blind-except] -- disconnect is the transport fallback
+                except Exception:  # ruff: ignore[catch-exception-or-base-exception] -- disconnect is the transport fallback
                     if bool(getattr(client, "is_connected", False)):
                         await asyncio.wait_for(client.disconnect(), timeout=5.0)
                     disconnected = True
@@ -1268,7 +1268,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
             return False
         return True
 
-    async def _async_write_command_chunks(  # ruff: ignore[too-many-arguments]
+    async def _async_write_command_chunks(  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         session: _GattSession,
@@ -1413,7 +1413,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
                 raise RuntimeError(msg)
             return barrier
 
-    async def async_run_home_ota(  # ruff: ignore[too-many-arguments]
+    async def async_run_home_ota(  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         *,
@@ -1436,7 +1436,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
             family="home",
         )
 
-    async def async_run_portable_ota(  # ruff: ignore[too-many-arguments]
+    async def async_run_portable_ota(  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         *,
@@ -1463,7 +1463,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
             family=cast("_OtaFamily", profile),
         )
 
-    async def async_run_box_ota(  # ruff: ignore[complex-structure, too-many-arguments, too-many-branches, too-many-statements]
+    async def async_run_box_ota(  # ruff: ignore[complex-structure, too-many-parameters, too-many-branches, too-many-statements]
         self,
         device_id: str,
         *,
@@ -1646,7 +1646,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
                 session.ota_page_request = None
                 session.ota_page_key = None
 
-    async def async_send_box_ota_start(  # ruff: ignore[too-many-arguments]
+    async def async_send_box_ota_start(  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         *,
@@ -1757,7 +1757,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
                 )
         return True
 
-    async def async_send_box_ota_count(  # ruff: ignore[too-many-arguments, too-many-return-statements, too-many-branches]
+    async def async_send_box_ota_count(  # ruff: ignore[too-many-parameters, too-many-return-statements, too-many-branches]
         self,
         device_id: str,
         *,
@@ -1785,7 +1785,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
             return False
         try:
             request_body = json.loads(frame.body.decode("utf-8"))
-        except UnicodeDecodeError, json.JSONDecodeError:
+        except (UnicodeDecodeError, json.JSONDecodeError) as _ignored:
             return False
         if (
             not isinstance(request_body, dict)  # ruff: ignore[too-many-boolean-expressions]
@@ -1907,7 +1907,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
                 )
         return True
 
-    async def async_send_box_ota_page(  # ruff: ignore[too-many-arguments, too-many-return-statements]
+    async def async_send_box_ota_page(  # ruff: ignore[too-many-parameters, too-many-return-statements]
         self,
         device_id: str,
         pages: tuple[bytes, ...],
@@ -1932,7 +1932,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
             return False
         try:
             request_body = json.loads(frame.body.decode("utf-8"))
-        except UnicodeDecodeError, json.JSONDecodeError:
+        except (UnicodeDecodeError, json.JSONDecodeError) as _ignored:
             return False
         if (
             not isinstance(request_body, dict)
@@ -2020,7 +2020,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
 
             return await asyncio.wait_for(write_if_current(), timeout=10.0)
 
-    async def async_send_command(  # ruff: ignore[too-many-arguments]
+    async def async_send_command(  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         *,
@@ -2248,7 +2248,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
                 raise RuntimeError(msg)
         return True
 
-    async def _await_pending_ack(  # ruff: ignore[too-many-arguments]
+    async def _await_pending_ack(  # ruff: ignore[too-many-parameters]
         self,
         device_id: str,
         pending: _PendingAck,
@@ -2592,7 +2592,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
                 runner,
                 name=f"jackery_ble_{device_id}",
             )
-        except Exception as err:  # ruff: ignore[blind-except]
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
             error = f"runner task creation: {err}"
             stats = self.stats_for(device_id)
             stats.last_error = error
@@ -2778,7 +2778,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
                 task.result()
             except asyncio.CancelledError:
                 continue
-            except Exception as err:  # ruff: ignore[blind-except]
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                 _LOGGER.warning(
                     "Jackery BLE task %s failed during stop: %s",
                     task.get_name(),
@@ -2890,7 +2890,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
                         await self._teardown_session(device_id, retained_session)
                     except asyncio.CancelledError:
                         raise
-                    except Exception as err:  # ruff: ignore[blind-except]
+                    except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                         stats.last_error = f"retained teardown: {err}"
                         delay = self._connect_backoff_note_failure(
                             device_id,
@@ -3014,7 +3014,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
                 ):
                     try:
                         await asyncio.wait_for(client.disconnect(), timeout=5.0)
-                    except Exception as err:  # ruff: ignore[blind-except]
+                    except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                         _LOGGER.warning(
                             "Jackery BLE: disconnect of superseded connection "
                             "to %s failed: %s",
@@ -3030,7 +3030,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
                     # published. Release that exact client before propagating.
                     try:
                         await asyncio.wait_for(client.disconnect(), timeout=5.0)
-                    except Exception as disconnect_err:  # ruff: ignore[blind-except]
+                    except Exception as disconnect_err:  # ruff: ignore[catch-exception-or-base-exception]
                         _LOGGER.warning(
                             "Jackery BLE: disconnect of unowned connection to %s "
                             "failed: %s",
@@ -3218,7 +3218,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
         )
 
     # Splitting this bounded state machine would fragment its ownership transaction.
-    def _reassemble_frame(  # ruff: ignore[complex-structure, too-many-locals, too-many-branches, too-many-statements, too-many-arguments]
+    def _reassemble_frame(  # ruff: ignore[complex-structure, too-many-locals, too-many-branches, too-many-statements, too-many-parameters]
         self,
         device_id: str,
         frame: ble.BleBinaryFrame,
@@ -3511,7 +3511,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
                     stats,
                     "callback raised CancelledError before accepting frame",
                 )
-            except Exception as err:  # ruff: ignore[blind-except]
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
                 self._record_sink_failure(device_id, stats, str(err))
             else:
                 if sink_processed is BleProcessDisposition.RETRY:
@@ -3580,7 +3580,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
             try:
                 decoded = base64.b64decode(raw, validate=False)
                 status, frame = ble.decode_binary_notify(decoded, key)
-            except ValueError, binascii.Error:
+            except (ValueError, binascii.Error) as _ignored:
                 return None, str(first_error), None
         if status:
             return frame, f"notification status {status}", status
@@ -3674,7 +3674,7 @@ class JackeryBleListener:  # ruff: ignore[too-many-public-methods]
         if not pending:
             self._clear_frame_assemblies(device_id, session)
 
-    async def _handle_notification(  # ruff: ignore[too-many-arguments, too-many-branches, too-many-locals, too-many-statements, complex-structure]
+    async def _handle_notification(  # ruff: ignore[too-many-parameters, too-many-branches, too-many-locals, too-many-statements, complex-structure]
         self,
         device_id: str,
         raw: bytes,

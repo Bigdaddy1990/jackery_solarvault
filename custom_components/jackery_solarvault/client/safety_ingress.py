@@ -26,7 +26,7 @@ def safety_payload_digest(payload: object) -> bytes | None:
             data = bytes(payload)
         else:
             return None
-    except TypeError, ValueError, UnicodeError:
+    except (TypeError, ValueError, UnicodeError) as _ignored:
         return None
     return hashlib.sha256(data).digest()
 
@@ -47,7 +47,7 @@ class SafetyIngressRegistry:
             return
         try:
             receipt = self._capture(item[0])
-        except Exception:  # ruff: ignore[blind-except] -- telemetry remains independent
+        except Exception:  # ruff: ignore[catch-exception-or-base-exception] -- telemetry remains independent
             _LOGGER.warning("Unable to capture Box command-safety ingress evidence")
             return
         if receipt is not None:

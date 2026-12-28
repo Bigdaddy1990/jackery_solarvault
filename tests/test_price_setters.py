@@ -23,7 +23,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 
 class _RejectingPriceApi:
-    async def async_set_single_mode(  # ruff: ignore[no-self-use]
+    async def async_set_single_mode(  # ruff: ignore[unused-self]
         self,
         *,
         system_id: str,
@@ -32,7 +32,7 @@ class _RejectingPriceApi:
     ) -> bool:
         return False
 
-    async def async_set_dynamic_mode(  # ruff: ignore[no-self-use]
+    async def async_set_dynamic_mode(  # ruff: ignore[unused-self]
         self,
         *,
         system_id: str,
@@ -98,7 +98,7 @@ def _coordinator() -> JackerySolarVaultCoordinator:
         Raises:
             AssertionError: Always raised to signal that a rejected writer attempted to modify local price data.
         """  # ruff: ignore[line-too-long]
-        raise AssertionError("rejected writer must not patch local price data")  # ruff: ignore[raise-vanilla-args]
+        raise AssertionError("rejected writer must not patch local price data")  # ruff: ignore[raise-exception-with-message]
 
     obj._push_partial_update = _fail_push  # ruff: ignore[private-member-access]
     return coordinator  # pyrefly: ignore [no-any-return-implicit]

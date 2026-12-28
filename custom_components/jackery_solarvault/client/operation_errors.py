@@ -29,7 +29,7 @@ class OperationErrors:
         self._errors = 0
         self._last_error: dict[str, Any] | None = None
 
-    def record(  # ruff: ignore[too-many-arguments] - operation evidence context
+    def record(  # ruff: ignore[too-many-parameters] - operation evidence context
         self,
         error: Exception,
         *,

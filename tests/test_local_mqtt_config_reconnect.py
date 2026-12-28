@@ -42,7 +42,7 @@ _LOCAL_MQTT_PORT = 1883
 class _TaskHass:
     """Minimal HA task factory used by the coordinator background scheduler."""
 
-    def async_create_background_task(  # ruff: ignore[no-self-use]
+    def async_create_background_task(  # ruff: ignore[unused-self]
         self,
         coro: Coroutine[object, None, object],
         *,

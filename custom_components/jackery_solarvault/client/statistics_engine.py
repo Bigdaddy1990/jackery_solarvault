@@ -270,7 +270,7 @@ class JackeryStatisticsEngineMixin:
         ) -> dict[str, dict[str, Any]]:
             raise NotImplementedError
 
-        def _stage_observed_day_totals(  # ruff: ignore[too-many-arguments]
+        def _stage_observed_day_totals(  # ruff: ignore[too-many-parameters]
             self,
             updates: _VerifiedDayUpdates,
             *,
@@ -311,7 +311,7 @@ class JackeryStatisticsEngineMixin:
         ) -> dict[str, Any]:
             raise NotImplementedError
 
-        async def _async_reconcile_statistic_day(  # ruff: ignore[too-many-arguments]
+        async def _async_reconcile_statistic_day(  # ruff: ignore[too-many-parameters]
             self,
             statistic_id: str,
             hours: list[float],
@@ -1045,7 +1045,7 @@ class JackeryStatisticsEngineMixin:
                 for day_key, day_state in days.items():
                     try:
                         target_day = date.fromisoformat(day_key)
-                    except TypeError, ValueError:
+                    except (TypeError, ValueError) as _ignored:
                         continue
                     if target_day > today or not isinstance(day_state, dict):
                         continue

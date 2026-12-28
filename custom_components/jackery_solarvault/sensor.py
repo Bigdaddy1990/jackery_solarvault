@@ -717,7 +717,7 @@ async def _async_restored_lifetime_energy_value(  # ruff: ignore[too-many-return
         return None
     try:
         value = float(native_value)
-    except TypeError, ValueError, OverflowError:
+    except (TypeError, ValueError, OverflowError) as _ignored:
         return None
     if not isfinite(value) or value < 0:
         return None
@@ -788,7 +788,7 @@ async def _async_recorded_pack_temperature(
                 continue
             try:
                 value = float(state.state)
-            except ValueError, TypeError, OverflowError:
+            except (ValueError, TypeError, OverflowError) as _ignored:
                 continue
             if not isfinite(value):
                 continue
@@ -799,7 +799,7 @@ async def _async_recorded_pack_temperature(
 
     try:
         return await recorder.async_add_executor_job(_read_temperature)
-    except Exception as err:  # ruff: ignore[blind-except]
+    except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
         _LOGGER.warning(
             "Could not read recorded temperature for %s: %s", entity_id, err
         )
@@ -831,7 +831,7 @@ async def _async_restored_pack_measurement_value(
     ):
         try:
             value = float(stored.native_value)
-        except TypeError, ValueError, OverflowError:
+        except (TypeError, ValueError, OverflowError) as _ignored:
             pass
         else:
             if isfinite(value):
@@ -3450,7 +3450,7 @@ def _period_source_signature(source: dict[str, Any]) -> str | None:
     try:
         signature = json.dumps(source, sort_keys=True, separators=(",", ":"))
         return signature if json.loads(signature) == source else None
-    except TypeError, ValueError, RecursionError:
+    except (TypeError, ValueError, RecursionError) as _ignored:
         return None
 
 
@@ -3893,7 +3893,7 @@ class JackeryStatSensor(JackeryEntity, RestoreSensor):
         """Keep only the latest pure curve total for each declared source/key."""
         return {}
 
-    def _current_day_energy_with_curve(  # ruff: ignore[too-many-arguments] - own metric and explicit clock keep period boundaries intact
+    def _current_day_energy_with_curve(  # ruff: ignore[too-many-parameters] - own metric and explicit clock keep period boundaries intact
         self,
         prefix: str,
         stat_key: str,
@@ -3961,7 +3961,7 @@ class JackeryStatSensor(JackeryEntity, RestoreSensor):
                 return measured if value is None else max(value, measured)
         return value
 
-    def _current_open_week_from_month_chart(  # ruff: ignore[too-many-locals, too-many-arguments] - period and current-day evidence use the same explicit clock
+    def _current_open_week_from_month_chart(  # ruff: ignore[too-many-locals, too-many-parameters] - period and current-day evidence use the same explicit clock
         self,
         section: str,
         stat_key: str,
@@ -5909,7 +5909,7 @@ class JackeryStatSensor(JackeryEntity, RestoreSensor):
         self._cache_initializing = True
         try:
             await super().async_added_to_hass()
-        except Exception, asyncio.CancelledError:
+        except (Exception, asyncio.CancelledError) as _ignored:
             batch.discard(self)
             raise
         finally:
@@ -7101,7 +7101,7 @@ class _StatRefreshBatch:
                 pv_fence = _capture_stat_period_fence(
                     entity, self._pv_owner_epochs.get(device_id, 0)
                 )
-            except Exception as err:  # ruff: ignore[blind-except]  # No rebase without a complete owner fence.
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]  # No rebase without a complete owner fence.
                 pv_fence = None
                 self._fail_pv_freshness(
                     entity,
@@ -7172,7 +7172,7 @@ class _StatRefreshBatch:
                     )
                 if comparisons[key]:
                     allowed[entity] = (pending, current_fence)
-            except Exception as err:  # ruff: ignore[blind-except]  # Unsafe evidence must use the normal next batch.
+            except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]  # Unsafe evidence must use the normal next batch.
                 self._fail_pv_freshness(
                     entity,
                     pending[0],
@@ -7309,7 +7309,7 @@ class _StatRefreshBatch:
                 if self._pending.get(entity) is pending:
                     self._pending.pop(entity)
                 self._pv_freshness_failures.pop(entity, None)
-        except Exception as err:  # ruff: ignore[blind-except]  # Isolate each result.
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]  # Isolate each result.
             if pending is not None:
                 self._fail_pv_freshness(
                     result.request.entity,
@@ -7767,7 +7767,7 @@ class JackeryBatteryPackSensor(JackeryEntity, RestoreSensor):
         )
         try:
             await super().async_added_to_hass()
-        except Exception, asyncio.CancelledError:
+        except (Exception, asyncio.CancelledError) as _ignored:
             self._cache_refresh_active = False
             raise
         if not self._cache_refresh_active or restore_identity != (
@@ -9127,7 +9127,7 @@ class JackeryCloudMqttSensor(JackeryEntity, SensorEntity):
         self._cache_refresh_active = True
         try:
             await super().async_added_to_hass()
-        except Exception, asyncio.CancelledError:
+        except (Exception, asyncio.CancelledError) as _ignored:
             self._cache_refresh_active = False
             raise
 
@@ -9201,7 +9201,7 @@ class JackeryLocalMqttSensor(JackeryEntity, SensorEntity):
         self._cache_refresh_active = True
         try:
             await super().async_added_to_hass()
-        except Exception, asyncio.CancelledError:
+        except (Exception, asyncio.CancelledError) as _ignored:
             self._cache_refresh_active = False
             raise
 
@@ -9804,7 +9804,7 @@ class JackeryTimestampSensor(JackeryEntity, SensorEntity):
             return None
         try:
             return datetime.fromtimestamp(int(ts_ms) / 1000, tz=UTC)
-        except TypeError, ValueError, OSError:
+        except (TypeError, ValueError, OSError) as _ignored:
             return None
 
 

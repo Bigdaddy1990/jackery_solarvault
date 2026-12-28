@@ -526,7 +526,7 @@ def _observed_pv_total_bound(
     return max(bound, bucket_sum)
 
 
-def observed_period_energy_total(  # ruff: ignore[complex-structure, too-many-branches, too-many-arguments, too-many-locals, too-many-statements]
+def observed_period_energy_total(  # ruff: ignore[complex-structure, too-many-branches, too-many-parameters, too-many-locals, too-many-statements]
     payload: dict[str, Any],
     section: str,
     stat_key: str,
@@ -565,7 +565,7 @@ def observed_period_energy_total(  # ruff: ignore[complex-structure, too-many-br
         APP_STAT_PV4_ENERGY,
     }
 
-    def add_day(  # ruff: ignore[too-many-arguments]
+    def add_day(  # ruff: ignore[too-many-parameters]
         day: date,
         value: object,
         source: str,
@@ -708,7 +708,7 @@ def observed_period_energy_total(  # ruff: ignore[complex-structure, too-many-br
             valid_counter = (
                 first.tzinfo is not None and last.tzinfo is not None and first <= last
             )
-        except KeyError, TypeError, ValueError:
+        except (KeyError, TypeError, ValueError) as _ignored:
             valid_counter = False
         if valid_counter and begin <= first.date() <= last.date() < stop:
             candidates.append((
@@ -873,7 +873,7 @@ def observed_period_energy_total(  # ruff: ignore[complex-structure, too-many-br
     return round(best[-1][0], 5), coverage
 
 
-def month_total_from_daily_evidence(  # ruff: ignore[too-many-arguments]
+def month_total_from_daily_evidence(  # ruff: ignore[too-many-parameters]
     payload: dict[str, Any],
     prefix: str,
     stat_key: str,
@@ -1235,7 +1235,7 @@ def config_entry_int_option(entry: object, key: str, default: int) -> int:
         return default
     try:
         return int(value)
-    except TypeError, ValueError:
+    except (TypeError, ValueError) as _ignored:
         return default
 
 
@@ -2322,7 +2322,7 @@ def safe_float(
         parsed = float(
             cast("SupportsFloat | SupportsIndex | str | bytes | bytearray", value)
         )
-    except TypeError, ValueError, OverflowError:
+    except (TypeError, ValueError, OverflowError) as _ignored:
         return None
     return parsed if math.isfinite(parsed) else None
 
@@ -4829,7 +4829,7 @@ def _battery_day_y2_is_soc(source: dict[str, Any], section: str, stat_key: str) 
     )
 
 
-def day_power_energy_points(  # ruff: ignore[too-many-arguments, too-many-locals, too-many-branches, too-many-statements, complex-structure]  # ruff: ignore[too-many-return-statements]
+def day_power_energy_points(  # ruff: ignore[too-many-parameters, too-many-locals, too-many-branches, too-many-statements, complex-structure]  # ruff: ignore[too-many-return-statements]
     source: dict[str, Any],
     section: str,
     stat_key: str,
@@ -5155,7 +5155,7 @@ def _period_source(
     return section, source
 
 
-def _period_warning(  # ruff: ignore[too-many-arguments]
+def _period_warning(  # ruff: ignore[too-many-parameters]
     *,
     reason: str,
     metric_key: str,

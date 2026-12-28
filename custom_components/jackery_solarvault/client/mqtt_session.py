@@ -110,7 +110,7 @@ async def _cleanup_failed_session(client: MqttClient, entry: object | None) -> N
     """Keep cleanup failures visible without replacing the original SDK failure."""
     try:
         await _force_sdk_cleanup(client)
-    except Exception as cleanup_error:  # ruff: ignore[blind-except]  # Preserve the original SDK failure after cleanup errors.
+    except Exception as cleanup_error:  # ruff: ignore[catch-exception-or-base-exception]  # Preserve the original SDK failure after cleanup errors.
         _LOGGER.warning(
             "Jackery MQTT SDK forced cleanup failed: %s",
             redacted_error(cleanup_error, entry=entry),
