@@ -472,7 +472,7 @@ class JackeryMqttPushClient:
             await client.publish(topic, text, qos=publish_qos, retain=publish_retain)
         except asyncio.CancelledError:
             raise
-        except (MqttError, TimeoutError, RuntimeError) as err:
+        except (MqttError, OSError, RuntimeError) as err:
             self._record_operation_error("publish", topic, publish_qos, err)
             detail = redacted_error(err, entry=self._config_entry)
             if self._session_is_current(generation, owner_task):
