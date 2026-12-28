@@ -5,15 +5,17 @@ inflated the PV day to 25.4 kWh while the cloud reported 14.1 kWh, and the
 former gap fill left every stored hour untouched.
 """
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 import itertools
 import operator
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.recorder.common import async_wait_recording_done
 
-import custom_components.jackery_solarvault.coordinator as coordinator_module
+from custom_components.jackery_solarvault.const import DOMAIN
 from custom_components.jackery_solarvault.coordinator import (
     JackerySolarVaultCoordinator,
 )
@@ -26,11 +28,13 @@ from homeassistant.components.recorder.db_schema import (
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.recorder.statistics import (
     _compile_hourly_statistics,  # ruff: ignore[import-private-name]
+    async_import_statistics,
     statistics_during_period,
 )
 from homeassistant.components.recorder.util import session_scope
 from homeassistant.const import UnitOfEnergy
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util.unit_conversion import EnergyConverter
 
 if TYPE_CHECKING:
@@ -51,7 +55,20 @@ def mock_recorder_before_hass(recorder_db_url: str) -> None:
 
 def _coordinator(hass: HomeAssistant) -> JackerySolarVaultCoordinator:
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
-    cast("Any", coordinator).hass = hass
+    obj = cast("Any", coordinator)
+    obj.hass = hass
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    sensor = er.async_get(hass).async_get_or_create(
+        "sensor",
+        DOMAIN,
+        "device-1_device_today_pv_energy",
+        suggested_object_id=_STAT_ID.removeprefix("sensor."),
+        config_entry=entry,
+    )
+    assert sensor.entity_id == _STAT_ID
+    obj.entry = entry
+    obj._statistics_recorder_lock = asyncio.Lock()  # ruff: ignore[private-member-access]
     return coordinator  # pyrefly: ignore [no-any-return-implicit]
 
 
@@ -76,7 +93,7 @@ async def _seed_overcounted_day(hass: HomeAssistant) -> None:
         for hour, total in enumerate(stored)
     )
     rows.append({"start": _NEXT, "sum": 117.5, "state": 0.5, "last_reset": _NEXT})
-    coordinator_module.async_import_statistics(
+    async_import_statistics(
         hass,
         {
             "mean_type": StatisticMeanType.NONE,

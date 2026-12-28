@@ -89,6 +89,10 @@ class TestJackeryEntity:
         """A prepared write must bypass JackeryEntity's update hook."""
         coordinator = self._create_coordinator({"test_device": {}})
         entity = self._create_entity(coordinator)
+        hass = MagicMock()
+        hass.states.get.return_value = None
+        entity.hass = hass
+        entity.entity_id = "sensor.test_device"
         entity._availability_cache_active = True  # ruff: ignore[private-member-access]
         entity._refresh_availability_cache()  # ruff: ignore[private-member-access]
         coordinator.is_device_reachable.reset_mock()

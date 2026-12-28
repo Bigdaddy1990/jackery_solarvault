@@ -74,10 +74,13 @@ def redacted_error_text(message: str, *, entry: object | None = None) -> str:
 def redacted_error(error: object, *, entry: object | None = None) -> str:
     """Return useful error classification with redacted exception details.
 
-    Preserve exception structure and the process or entry raw-debug choice.
-    Outside explicit raw debugging, labelled credential values are scrubbed.
+    Exception text can contain unlabelled secrets from upstream services.
+    Only explicitly safe exception types or raw debugging may expose details.
     """
     if isinstance(error, BaseException):
+        exposes_message = getattr(type(error), "exposes_message", False)
+        if not exposes_message and not jackery_dev_mode_enabled(entry):
+            return f"{type(error).__name__}: {REDACTED_VALUE}"
         msg = str(error)
         return f"{type(error).__name__}: {redacted_error_text(msg, entry=entry)}"
     return redacted_error_text(str(error), entry=entry)

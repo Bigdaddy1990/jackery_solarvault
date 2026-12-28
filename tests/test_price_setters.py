@@ -87,6 +87,7 @@ def _coordinator() -> JackerySolarVaultCoordinator:
     }
     coordinator._device_index = {"dev1": {FIELD_SYSTEM_ID: "sys1"}}  # ruff: ignore[private-member-access]
     coordinator._slow_cache = {}  # ruff: ignore[private-member-access]
+    coordinator._endpoint_backoff = {}  # ruff: ignore[private-member-access]
     coordinator._price_overrides = {}  # ruff: ignore[private-member-access]
 
     def _fail_push(_data: object) -> None:

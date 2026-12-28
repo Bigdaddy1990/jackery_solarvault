@@ -28,15 +28,19 @@ async def test_message_burst_past_old_cap_dispatches_every_frame(
     callback = AsyncMock()
     client = JackeryMqttPushClient(hass, message_callback=callback)
 
-    # The dispatched handler tasks are created eager_start=False and only leave
-    # the tracking set once they run, so a synchronous burst accumulates all of
-    # them at once — exactly the condition the old cap dropped frames under.
-    for index in range(_BURST):
-        client._handle_message("device/property", json.dumps({"body": {"seq": index}}))  # ruff: ignore[private-member-access]
+    # Queue the entire burst before yielding to the background consumer.
+    try:
+        for index in range(_BURST):
+            client._handle_message(  # ruff: ignore[private-member-access]
+                "device/property", json.dumps({"body": {"seq": index}})
+            )
 
-    snapshot = client.diagnostics_snapshot()
-    assert snapshot["messages_seen"] == _BURST
-    assert snapshot["messages_dropped"] == 0
+        snapshot = client.diagnostics_snapshot()
+        assert snapshot["messages_seen"] == _BURST
+        assert snapshot["messages_dropped"] == 0
+    finally:
+        await client.async_wait_message_queue_idle()
 
-    await hass.async_block_till_done()
     assert callback.await_count == _BURST
+    sequences = [call.args[1]["body"]["seq"] for call in callback.await_args_list]
+    assert sequences == list(range(_BURST))

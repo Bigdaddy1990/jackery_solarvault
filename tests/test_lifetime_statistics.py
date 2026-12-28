@@ -12,6 +12,7 @@ the generation total, so a future edit can't silently break lifetime
 statistics.
 """
 
+from datetime import date
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -172,7 +173,13 @@ def test_poll_cycle_keeps_published_lifetime_generation_when_cloud_dips() -> Non
     coordinator._finalize_guarded_device_enrichments(  # ruff: ignore[private-member-access]
         _DEVICE_ID,
         entry,
-        cast("Any", SimpleNamespace(devices_needing_enrichment_refresh=set())),
+        cast(
+            "Any",
+            SimpleNamespace(
+                today=date(2026, 12, 1),
+                devices_needing_enrichment_refresh=set(),
+            ),
+        ),
     )
 
     assert entry[PAYLOAD_STATISTIC][APP_STAT_TOTAL_GENERATION] == pytest.approx(

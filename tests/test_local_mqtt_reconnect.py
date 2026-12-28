@@ -123,7 +123,8 @@ async def test_broker_refused_subscription_is_not_reported_as_healthy() -> None:
 @pytest.mark.asyncio()
 async def test_optional_jackery_topic_refusal_keeps_configured_subscription() -> None:
     """An ACL refusal for one extra device topic must not stop local MQTT."""
-    client = _client("homeassistant")
+    client = _client("homeassistant/#")
+    topics = ["homeassistant/#", "hb/device/+/event", "hb/device/+/status"]
     broker = cast("Any", MagicMock())
 
     def _subscribe(topic: str, **_kwargs: Any) -> tuple[int]:
@@ -137,10 +138,7 @@ async def test_optional_jackery_topic_refusal_keeps_configured_subscription() ->
 
     broker.messages = _messages()
     async with asyncio.timeout(5):
-        await client._async_consume_session(  # ruff: ignore[private-member-access]
-            broker,
-            list(client._topic_filters),  # ruff: ignore[private-member-access]
-        )
+        await client._async_consume_session(broker, topics)  # ruff: ignore[private-member-access]
     assert {call.args[0] for call in broker.subscribe.await_args_list} == {
         "homeassistant/#",
         "hb/device/+/event",

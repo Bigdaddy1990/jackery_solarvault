@@ -70,6 +70,7 @@ def test_coordinator_reports_consistent_local_mqtt_connection(
     client._connected = True  # ruff: ignore[private-member-access]
     client._messages_filtered = 7  # ruff: ignore[private-member-access]
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
+    coordinator._local_mqtt_config_diagnostics = {}  # ruff: ignore[private-member-access]
     coordinator._local_mqtt_client = client  # ruff: ignore[private-member-access]
     coordinator._local_mqtt_device_traffic_observed = False  # ruff: ignore[private-member-access]
 
@@ -238,15 +239,17 @@ async def test_slow_sink_has_bounded_fifo_and_reports_overflow(
         return True
 
     client = JackeryLocalMqttClient(hass, sink=sink, topic_filter="#")
-    client._enqueue_message("first", b"{}")  # ruff: ignore[private-member-access]
-    await started.wait()
-    limit = client.diagnostics_snapshot(redact=False)["message_queue_limit"]
-    for index in range(limit + 1):
-        client._enqueue_message(str(index), b"{}")  # ruff: ignore[private-member-access]
-    diagnostics = client.diagnostics_snapshot(redact=False)
-    assert diagnostics["message_queue_depth"] == limit
-    assert diagnostics["message_queue_full_count"] == 1
-    assert diagnostics["messages_dropped"] == 1
-    gate.set()
-    await client.async_wait_message_queue_idle()
+    try:
+        client._enqueue_message("first", b"{}")  # ruff: ignore[private-member-access]
+        await started.wait()
+        limit = client.diagnostics_snapshot(redact=False)["message_queue_limit"]
+        for index in range(limit + 1):
+            client._enqueue_message(str(index), b"{}")  # ruff: ignore[private-member-access]
+        diagnostics = client.diagnostics_snapshot(redact=False)
+        assert diagnostics["message_queue_depth"] == limit
+        assert diagnostics["message_queue_full_count"] == 1
+        assert diagnostics["messages_dropped"] == 1
+    finally:
+        gate.set()
+        await client.async_wait_message_queue_idle()
     assert received == ["first", *(str(index) for index in range(limit))]

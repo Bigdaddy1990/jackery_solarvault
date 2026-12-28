@@ -7,10 +7,15 @@ import pytest
 
 from custom_components.jackery_solarvault.const import (
     FIELD_CT_TOTAL_PHASE_ENERGY,
+    FIELD_DEVICE_ID,
     FIELD_DEVICE_SN,
     FIELD_IN_EGY,
     PAYLOAD_BATTERY_PACKS,
     PAYLOAD_CT_METER,
+    PAYLOAD_DEVICE_META,
+)
+from custom_components.jackery_solarvault.coordinator import (
+    JackerySolarVaultCoordinator,
 )
 from custom_components.jackery_solarvault.sensor import (
     BATTERY_PACK_SENSOR_DESCRIPTIONS,
@@ -29,6 +34,8 @@ def test_derived_main_battery_counter_keeps_last_recorder_state() -> None:
     reading = [363.13]
     sensor = JackerySensor.__new__(JackerySensor)
     mutable = cast("Any", sensor)
+    mutable.coordinator = SimpleNamespace(data={_DEVICE_ID: {}})
+    mutable._device_id = _DEVICE_ID  # ruff: ignore[private-member-access]
     mutable.entity_description = SimpleNamespace(
         key="main_battery_discharge_energy_derived",
         device_class=SensorDeviceClass.ENERGY,
@@ -55,7 +62,15 @@ def _smart_meter_sensor(key: str) -> JackerySmartMeterSensor:
     """Build a bare Smart Meter entity for one real description."""
     sensor = JackerySmartMeterSensor.__new__(JackerySmartMeterSensor)
     mutable = cast("Any", sensor)
-    mutable.coordinator = SimpleNamespace(data={})
+    coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
+    coordinator.data = {}
+    coordinator._device_index = {  # ruff: ignore[private-member-access]
+        _DEVICE_ID: {
+            PAYLOAD_DEVICE_META: {FIELD_DEVICE_SN: "PARENT-1"},
+            PAYLOAD_CT_METER: {FIELD_DEVICE_ID: "ct-1"},
+        },
+    }
+    mutable.coordinator = coordinator
     mutable._device_id = _DEVICE_ID  # ruff: ignore[private-member-access]
     mutable.entity_description = next(
         description

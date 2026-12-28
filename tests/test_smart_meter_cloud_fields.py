@@ -28,7 +28,11 @@ def _collect(hass: HomeAssistant, ct: dict[str, Any]) -> set[str]:
     collection = sensor_module._SensorCollection(  # ruff: ignore[private-member-access]
         cast(
             "JackerySolarVaultCoordinator",
-            SimpleNamespace(hass=hass, has_smart_meter_accessory=lambda _payload: True),
+            SimpleNamespace(
+                hass=hass,
+                has_smart_meter_accessory=lambda _payload: True,
+                ct_model_conflicted=lambda _device_id, _ct: False,
+            ),
         ),
         set(),
         {},

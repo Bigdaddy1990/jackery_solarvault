@@ -5,21 +5,27 @@ values only while Home Assistant was connected; the cloud day curves are
 5-minute power curves, but only energy statistics were backfilled.
 """
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 import operator
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.recorder.common import async_wait_recording_done
 
-import custom_components.jackery_solarvault.coordinator as coordinator_module
+from custom_components.jackery_solarvault.const import DOMAIN
 from custom_components.jackery_solarvault.coordinator import (
     JackerySolarVaultCoordinator,
 )
 from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.models import StatisticMeanType
-from homeassistant.components.recorder.statistics import statistics_during_period
+from homeassistant.components.recorder.statistics import (
+    async_import_statistics,
+    statistics_during_period,
+)
 from homeassistant.const import UnitOfPower
+from homeassistant.helpers import entity_registry as er
 from homeassistant.util.unit_conversion import PowerConverter
 
 if TYPE_CHECKING:
@@ -38,13 +44,26 @@ def mock_recorder_before_hass(recorder_db_url: str) -> None:
 
 def _coordinator(hass: HomeAssistant) -> Any:
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
-    cast("Any", coordinator).hass = hass
+    obj = cast("Any", coordinator)
+    obj.hass = hass
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    sensor = er.async_get(hass).async_get_or_create(
+        "sensor",
+        DOMAIN,
+        "device-1_pv_power_total",
+        suggested_object_id=_STAT_ID.removeprefix("sensor."),
+        config_entry=entry,
+    )
+    assert sensor.entity_id == _STAT_ID
+    obj.entry = entry
+    obj._statistics_recorder_lock = asyncio.Lock()  # ruff: ignore[private-member-access]
     return coordinator
 
 
 async def _seed_live_hour(hass: HomeAssistant, unit: str) -> None:
     """One hour Home Assistant recorded live: 09:00 at 500 W."""
-    coordinator_module.async_import_statistics(
+    async_import_statistics(
         hass,
         {
             "mean_type": StatisticMeanType.ARITHMETIC,

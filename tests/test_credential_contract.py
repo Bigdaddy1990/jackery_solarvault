@@ -29,6 +29,12 @@ def test_error_detail_never_exposes_embedded_secret(
     assert "RuntimeError" in safe
 
 
+def test_error_detail_masks_unlabelled_backend_text() -> None:
+    """An upstream exception need not label a credential to expose it."""
+    error = RuntimeError(f"broker rejected {SECRET}")
+    assert redacted_error(error) == "RuntimeError: **REDACTED**"
+
+
 def test_credential_validation_does_not_echo_secret() -> None:
     """Central validation limits strings and never echoes rejected input."""
     secret = SECRET * (MAX_TOKEN_LENGTH + 1)

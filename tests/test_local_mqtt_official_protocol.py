@@ -48,6 +48,7 @@ def test_local_pack_list_body_reaches_pack_extraction(field: str) -> None:
 
 def _coordinator_shell() -> JackerySolarVaultCoordinator:
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
+    cast("Any", vars(coordinator))["_listeners"] = {}
     coordinator._device_index = {_DEVICE_ID: {"device_meta": {"deviceSn": _DEVICE_SN}}}  # ruff: ignore[private-member-access]
     coordinator.data = {
         _DEVICE_ID: {

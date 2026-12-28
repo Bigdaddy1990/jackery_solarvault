@@ -14,7 +14,12 @@ from custom_components.jackery_solarvault.button import (
     JackeryRefreshWeatherPlanButton,
 )
 from custom_components.jackery_solarvault.client import JackeryAuthError
-from custom_components.jackery_solarvault.const import PAYLOAD_SMART_PLUGS
+from custom_components.jackery_solarvault.const import (
+    FIELD_ALERT_ID,
+    FIELD_STORM,
+    PAYLOAD_SMART_PLUGS,
+    PAYLOAD_WEATHER_PLAN,
+)
 from custom_components.jackery_solarvault.switch import (
     SWITCH_DESCRIPTIONS,
     JackerySmartPlugPrioritySwitch,
@@ -36,7 +41,11 @@ def _coordinator(method: str, error: Exception) -> Any:
     coordinator.config_entry.entry_id = "test-entry"
     coordinator.entry = coordinator.config_entry
     coordinator.data = {
-        _DEVICE: {"properties": {}, PAYLOAD_SMART_PLUGS: [{"deviceSn": "plug-1"}]}
+        _DEVICE: {
+            "properties": {},
+            PAYLOAD_SMART_PLUGS: [{"deviceSn": "plug-1"}],
+            PAYLOAD_WEATHER_PLAN: {FIELD_STORM: [{FIELD_ALERT_ID: "alert-1"}]},
+        }
     }
     coordinator.get_device_data.side_effect = coordinator.data.get
     coordinator.last_update_success = True
@@ -78,10 +87,10 @@ def _button(kind: str, coordinator: Any) -> ButtonEntity:
     ["kind", "method"],
     [
         ["query", "async_query_wifi_list"],
-        ["reboot", "async_reboot_device"],
-        ["weather", "async_query_weather_plan"],
+        ["reboot", "_async_publish_command_ble_first"],
+        ["weather", "_async_publish_command_ble_first"],
         ["schedule", "async_read_device_schedule"],
-        ["storm", "async_delete_storm_alert"],
+        ["storm", "_async_publish_command_ble_first"],
     ],
 )
 @pytest.mark.parametrize("failure", ["plain", "write", "translated", "auth"])

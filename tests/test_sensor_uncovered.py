@@ -77,6 +77,10 @@ class TestSensorCreation:
         """A standard sensor must not re-enter base cache preparation on write."""
         coordinator = self._create_coordinator({"test_device": {}})
         sensor = self._create_sensor(coordinator)
+        hass = MagicMock()
+        hass.states.get.return_value = None
+        sensor.hass = hass
+        sensor.entity_id = "sensor.test_device"
         sensor._cache_refresh_active = True  # ruff: ignore[private-member-access]
         sensor._availability_cache_active = True  # ruff: ignore[private-member-access]
         refresh_value = MagicMock()

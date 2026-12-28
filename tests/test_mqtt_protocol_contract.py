@@ -13,6 +13,7 @@ from custom_components.jackery_solarvault.filters import sanitize_main_propertie
 
 ROOT = Path(__file__).resolve().parents[1]
 COORDINATOR_PATH = ROOT / "custom_components" / "jackery_solarvault" / "coordinator.py"
+DISPATCHER_PATH = COORDINATOR_PATH.parent / "client" / "command_dispatcher.py"
 MQTT_PUSH_PATH = (
     ROOT / "custom_components" / "jackery_solarvault" / "client" / "mqtt_push.py"
 )
@@ -73,7 +74,7 @@ def test_mqtt_setter_commands_match_app_protocol() -> None:
     smali is the source of truth.
     """
     assert DOMAIN == "jackery_solarvault"
-    eps = _function_source(COORDINATOR_PATH, "async_set_eps")
+    eps = _function_source(DISPATCHER_PATH, "async_set_eps")
     assert "action_id=ACTION_ID_EPS_ENABLED" in eps
     assert "FIELD_SW_EPS" in eps
     const_source = _read(CONST_PATH)
@@ -81,12 +82,12 @@ def test_mqtt_setter_commands_match_app_protocol() -> None:
     assert "ACTION_ID_STANDBY: Final = 3023" in const_source
 
     # 3038 maxOutPw routes via DevicePropertyChange (cmd=107).
-    max_output = _function_source(COORDINATOR_PATH, "async_set_max_output_power")
+    max_output = _function_source(DISPATCHER_PATH, "async_set_max_output_power")
     assert "message_type=MQTT_MESSAGE_DEVICE_PROPERTY_CHANGE" in max_output
     assert "cmd=MQTT_CMD_DEVICE_PROPERTY_CHANGE" in max_output
 
     # 3028 carries BOTH SOC limits in one frame — verified against smali.
-    soc_limits = _function_source(COORDINATOR_PATH, "async_set_soc_limits")
+    soc_limits = _function_source(DISPATCHER_PATH, "async_set_soc_limits")
     assert "ACTION_ID_SOC_LIMITS" in soc_limits
     assert "ACTION_ID_SOC_CHARGE_LIMIT" not in soc_limits
     assert "ACTION_ID_SOC_DISCHARGE_LIMIT" not in soc_limits
@@ -95,18 +96,18 @@ def test_mqtt_setter_commands_match_app_protocol() -> None:
     assert "ACTION_ID_SOC_LIMITS: Final = 3028" in const_source
 
     # 3026 SUB_SET_CT_SCHEDULE_PHASE — body verified 2026-05-14.
-    ct_phase = _function_source(COORDINATOR_PATH, "async_set_ct_phase")
+    ct_phase = _function_source(DISPATCHER_PATH, "async_set_ct_phase")
     assert "MQTT_MESSAGE_CONTROL_SUB_DEVICE" in ct_phase
     assert "ACTION_ID_CT_PHASE" in ct_phase
     assert "MQTT_CMD_CONTROL_SUB_DEVICE" in ct_phase
     assert "SUBDEVICE_DEV_TYPE_CT" in ct_phase
     assert "FIELD_SCHE_PHASE" in ct_phase
 
-    query_combine = _function_source(COORDINATOR_PATH, "async_query_system_info")
+    query_combine = _function_source(DISPATCHER_PATH, "async_query_system_info")
     assert "ACTION_ID_QUERY_COMBINE_DATA" in query_combine
     assert "cmd=MQTT_CMD_QUERY_COMBINE_DATA" in query_combine
 
-    query_device = _function_source(COORDINATOR_PATH, "async_query_device_info")
+    query_device = _function_source(DISPATCHER_PATH, "async_query_device_info")
     assert "MQTT_MESSAGE_QUERY_DEVICE_PROPERTY" in query_device
     assert "ACTION_ID_QUERY_DEVICE_PROPERTY" in query_device
     assert "cmd=MQTT_CMD_QUERY_DEVICE_PROPERTY" in query_device
@@ -228,19 +229,19 @@ def test_smart_plug_subdevice_protocol_is_wired() -> None:
     assert "ACTION_ID_CONTROL_SOCKET_PRIORITY" in const_source
     assert "SUBDEVICE_DEV_TYPE_SOCKET: Final = 6" in const_source
 
-    query = _function_source(COORDINATOR_PATH, "async_query_smart_plugs")
+    query = _function_source(DISPATCHER_PATH, "async_query_smart_plugs")
     assert "ACTION_ID_SUBDEVICE_3032" in query
     assert "MQTT_CMD_QUERY_SUBDEVICE_GROUP_PROPERTY" in query
     assert "SUBDEVICE_DEV_TYPE_SOCKET" in query
 
-    setter = _function_source(COORDINATOR_PATH, "async_set_smart_plug_switch")
+    setter = _function_source(DISPATCHER_PATH, "async_set_smart_plug_switch")
     assert "MQTT_MESSAGE_CONTROL_SUB_DEVICE" in setter
     assert "ACTION_ID_CONTROL_SOCKET_SWITCH" in setter
     assert "MQTT_CMD_CONTROL_SUB_DEVICE" in setter
     assert "FIELD_DEVICE_SN: plug_sn" in setter
     assert "FIELD_SYS_SWITCH: 1 if on else 0" in setter
 
-    priority = _function_source(COORDINATOR_PATH, "async_set_smart_plug_priority")
+    priority = _function_source(DISPATCHER_PATH, "async_set_smart_plug_priority")
     assert "MQTT_MESSAGE_CONTROL_SUB_DEVICE" in priority
     assert "ACTION_ID_CONTROL_SOCKET_PRIORITY" in priority
     assert "MQTT_CMD_CONTROL_SUB_DEVICE" in priority
@@ -261,7 +262,7 @@ def test_meter_head_subdevice_protocol_is_wired() -> None:
     assert 'FIELD_CHARGING_ENERGY: Final = "chargingEnergy"' in const_source
     assert 'FIELD_DISCHARGING_ENERGY: Final = "dischargingEnergy"' in const_source
 
-    query = _function_source(COORDINATOR_PATH, "async_query_meter_heads")
+    query = _function_source(DISPATCHER_PATH, "async_query_meter_heads")
     assert "ACTION_ID_SUBDEVICE_3033" in query
     assert "MQTT_CMD_QUERY_SUBDEVICE_GROUP_PROPERTY" in query
     assert "SUBDEVICE_DEV_TYPE_METER_HEAD" in query
@@ -514,19 +515,19 @@ def test_mqtt_uses_captured_qos_zero() -> None:
     Asserts that the mqtt_push module declares a captured QoS of 0, that subscriptions use `qos=0`, and that the coordinator publishes JSON messages with `qos=0` and `retain=False`.
     """  # ruff: ignore[line-too-long]  # isort: skip
     mqtt_source = _read(MQTT_PUSH_PATH)
-    coordinator_source = _read(COORDINATOR_PATH)
+    dispatcher_source = _read(DISPATCHER_PATH)
 
     assert "MqttMessageSpec(" in mqtt_source
     assert "topic_suffixes=MQTT_TOPIC_SUFFIXES, qos=0, retain=False" in mqtt_source
     assert "qos=MQTT_MESSAGE_SPECS[MqttMessageType.SUBSCRIPTION].qos" in mqtt_source
     assert (
-        "async_publish_json(topic, payload, qos=0, retain=False)" in coordinator_source
+        "async_publish_json(topic, payload, qos=0, retain=False)" in dispatcher_source
     )
 
 
 def test_cloud_mqtt_command_body_matches_app_json_object() -> None:
     """App 2.4.0 formats cloud command bodies as JSON objects."""
-    publish = _function_source(COORDINATOR_PATH, "_async_publish_command")
+    publish = _function_source(DISPATCHER_PATH, "_async_publish_command")
 
     assert "FIELD_BODY: body" in publish
     assert "encrypt_mqtt_body" not in publish
@@ -555,7 +556,7 @@ def test_mqtt_topics_follow_documented_app_layout() -> None:
     """Guard the hb/app/<userId>/... topic layout."""
     const_source = _read(CONST_PATH)
     mqtt_source = _read(MQTT_PUSH_PATH)
-    coordinator_source = _read(COORDINATOR_PATH)
+    dispatcher_source = _read(DISPATCHER_PATH)
 
     assert 'MQTT_TOPIC_PREFIX: Final = "hb/app"' in const_source
     for name, suffix in {
@@ -576,7 +577,7 @@ def test_mqtt_topics_follow_documented_app_layout() -> None:
         assert name in const_source
     assert "MQTT_TOPIC_PREFIX" in mqtt_source
     assert "MQTT_TOPIC_SUFFIXES" in mqtt_source
-    assert "MQTT_TOPIC_COMMAND" in coordinator_source
+    assert "MQTT_TOPIC_COMMAND" in dispatcher_source
 
 
 def test_mqtt_connect_requests_full_app_snapshot() -> None:

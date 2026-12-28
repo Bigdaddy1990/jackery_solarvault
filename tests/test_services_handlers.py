@@ -518,7 +518,10 @@ _CASES: tuple[_HandlerCase, ...] = (
     _case(
         SERVICE_BIND_SMART_PART,
         "async_bind_smart_part",
-        extra={SERVICE_FIELD_ACCESSORY_SN: _TEXT},
+        extra={
+            SERVICE_FIELD_ACCESSORY_SN: _TEXT,
+            "smart": {"devType": 6, "subType": 1, "scanName": "Test plug"},
+        },
         portable=True,
     ),
     _case(
@@ -704,6 +707,10 @@ async def test_service_forwards_to_owning_coordinator(
     response = await _call(hass, case, coordinator)
 
     getattr(coordinator, case.method).assert_awaited_once()
+    if case.name == SERVICE_BIND_SMART_PART:
+        getattr(coordinator, case.method).assert_awaited_once_with(
+            _DEVICE_ID, case.extra[SERVICE_FIELD_ACCESSORY_SN], smart=case.extra["smart"]
+        )
     if case.name == SERVICE_SYNC_OFFLINE_STATISTICS:
         assert response == {"synced": True}
         getattr(coordinator, case.method).assert_awaited_once_with(
@@ -1098,7 +1105,7 @@ async def test_notify_share_qr_code_swallows_render_failure(
 
 def test_render_share_qr_png_data_uri_encodes_png() -> None:
     """The QR renderer returns a base64 PNG data URI for the qrCodeId."""
-    data_uri = services._render_share_qr_png_data_uri("qr-code-1")  # ruff: ignore[private-member-access]
+    data_uri = services._render_share_qr_png_data_uri("qr-code-1", None)  # ruff: ignore[private-member-access]
 
     assert data_uri.startswith("data:image/png;base64,")
 

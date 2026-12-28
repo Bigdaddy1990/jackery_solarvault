@@ -86,12 +86,11 @@ class TestPayloadRedaction:
         assert redacted["secret"] == "**REDACTED**"
         # pyrefly: ignore [bad-index]
         assert redacted["credentials"]["password"] == "**REDACTED**"
-        # Usernames are needed to correlate transport diagnostics.
         # pyrefly: ignore [bad-index]
-        assert redacted["credentials"]["username"] == "user"
+        assert redacted["credentials"]["username"] == REDACTED_VALUE
 
     def test_redaction_removes_keys_and_coordinates(self, api: JackeryApi) -> None:  # ruff: ignore[unused-self]
-        """Credentials remain masked while device identity stays visible."""
+        """Hide keys, network identifiers and precise locations."""
         payload = {
             "aes_key": "base64encodedkey==",
             "rsa_key": "-----BEGIN PUBLIC KEY-----...",
@@ -108,16 +107,16 @@ class TestPayloadRedaction:
         # pyrefly: ignore [bad-index]
         assert redacted["rsa_key"] == "**REDACTED**"
         # pyrefly: ignore [bad-index]
-        assert redacted["mqtt_mac_id"] == payload["mqtt_mac_id"]
+        assert redacted["mqtt_mac_id"] == REDACTED_VALUE
         # pyrefly: ignore [bad-index]
-        assert redacted["latitude"] == payload["latitude"]
+        assert redacted["latitude"] == REDACTED_VALUE
         # pyrefly: ignore [bad-index]
-        assert redacted["longitude"] == payload["longitude"]
+        assert redacted["longitude"] == REDACTED_VALUE
         # pyrefly: ignore [bad-index]
-        assert redacted["gps"] == payload["gps"]
+        assert redacted["gps"] == REDACTED_VALUE
 
     def test_redaction_removes_account_ids(self, api: JackeryApi) -> None:  # ruff: ignore[unused-self]
-        """Identity fields remain available for payload correlation."""
+        """Hide account identifiers while retaining device correlation."""
         payload = {
             "user_id": 123456789,
             "account_id": "acc_abc123",
@@ -129,15 +128,15 @@ class TestPayloadRedaction:
         assert isinstance(redacted, dict)
 
         # pyrefly: ignore [bad-index]
-        assert redacted["user_id"] == payload["user_id"]
+        assert redacted["user_id"] == REDACTED_VALUE
         # pyrefly: ignore [bad-index]
-        assert redacted["account_id"] == payload["account_id"]
+        assert redacted["account_id"] == REDACTED_VALUE
         # pyrefly: ignore [bad-index]
         assert redacted["device_id"] == payload["device_id"]
         # pyrefly: ignore [bad-index]
         assert redacted["device_sn"] == payload["device_sn"]
         # pyrefly: ignore [bad-index]
-        assert redacted["bind_user_id"] == payload["bind_user_id"]
+        assert redacted["bind_user_id"] == REDACTED_VALUE
 
     def test_redaction_preserves_non_sensitive_data(self, api: JackeryApi) -> None:  # ruff: ignore[unused-self]
         """Non-sensitive fields (measurements, states, config) must be preserved."""
