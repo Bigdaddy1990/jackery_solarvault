@@ -1823,7 +1823,6 @@
         "name": "Portable pal Rohwert"
       },
       "portable_parallel_port_state": {
-        "description": "1: Laden; 2: Entladen; sonst keine Anzeige.",
         "name": "Parallelanschluss Statuscode"
       },
       "portable_peak_charge_limit": {
@@ -1836,7 +1835,6 @@
         "name": "Portable Energiepläne"
       },
       "portable_temperature_warning_code": {
-        "description": "1: Hochtemperaturwarnung; 2: Niedrigtemperaturwarnung; sonst kein Warnsymbol.",
         "name": "Temperaturwarnung Code"
       },
       "portable_tp_raw": {
@@ -1849,7 +1847,6 @@
         "name": "USB-Ausgang Restzeit"
       },
       "portable_wifi_scan": {
-        "description": "Standardmäßig deaktiviert. Beim Aktivieren werden gefundene WLAN-Namen in Home Assistant angezeigt und möglicherweise im Verlauf gespeichert.",
         "name": "Portable WLAN-Suche"
       },
       "power_count": {

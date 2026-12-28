@@ -1823,7 +1823,6 @@
         "name": "Portable pal raw value"
       },
       "portable_parallel_port_state": {
-        "description": "1: charging; 2: discharging; other values show no indicator.",
         "name": "Parallel port status code"
       },
       "portable_peak_charge_limit": {
@@ -1836,7 +1835,6 @@
         "name": "Portable energy plans"
       },
       "portable_temperature_warning_code": {
-        "description": "1: high-temperature warning; 2: low-temperature warning; other values show no warning icon.",
         "name": "Temperature warning code"
       },
       "portable_tp_raw": {
@@ -1849,7 +1847,6 @@
         "name": "USB output timer"
       },
       "portable_wifi_scan": {
-        "description": "Disabled by default. Enabling exposes scanned Wi-Fi names in Home Assistant and may store them in its history.",
         "name": "Portable Wi-Fi scan"
       },
       "power_count": {
