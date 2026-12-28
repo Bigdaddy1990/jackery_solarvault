@@ -210,8 +210,8 @@ async def test_connected_but_silent_local_client_does_not_pause_cloud(
 
 @pytest.mark.asyncio()
 @pytest.mark.parametrize(
-    ("topic", "active"),
-    [("hb/app/test/device", True), ("jackery/local", False)],
+    ["topic", "active"],
+    [["hb/app/test/device", True], ["jackery/local", False]],
 )
 async def test_local_mqtt_message_marks_local_channel_live(
     topic: str, active: bool

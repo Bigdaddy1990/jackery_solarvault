@@ -17,9 +17,9 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.recorder.common import async_wait_recording_done
 
-import custom_components.jackery_solarvault.coordinator as coordinator_module
 from custom_components.jackery_solarvault.client import recorder_reconcile
 from custom_components.jackery_solarvault.const import DOMAIN
+import custom_components.jackery_solarvault.coordinator as coordinator_module
 from custom_components.jackery_solarvault.coordinator import (
     JackerySolarVaultCoordinator,
 )
