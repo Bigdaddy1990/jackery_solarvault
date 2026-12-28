@@ -81,9 +81,9 @@ class _BrokerClient:
         return None
 
     async def subscribe(
-        self, topic: str, *, qos: int, timeout: float
+        self, topic: str, *, qos: int, **options: float
     ) -> None:
-        assert timeout == float("inf")
+        assert options == {"timeout": float("inf")}
         self.subscriptions.append((topic, qos))
         if self.subscribe_error is not None:
             raise self.subscribe_error
@@ -212,16 +212,16 @@ async def test_stop_does_not_cancel_pending_cloud_subscription(
     class _SlowBroker(_BrokerClient):
         @override
         async def subscribe(
-            self, topic: str, *, qos: int, timeout: float
+            self, topic: str, *, qos: int, **options: float
         ) -> None:
-            assert timeout == float("inf")
+            assert options == {"timeout": float("inf")}
             subscribe_started.set()
             try:
                 await release_subscribe.wait()
             except asyncio.CancelledError:
                 subscribe_cancelled.set()
                 raise
-            await super().subscribe(topic, qos=qos, timeout=timeout)
+            await super().subscribe(topic, qos=qos, **options)
 
     broker = _SlowBroker()
     monkeypatch.setattr(mqtt_push.aiomqtt, "Client", lambda **_kwargs: broker)

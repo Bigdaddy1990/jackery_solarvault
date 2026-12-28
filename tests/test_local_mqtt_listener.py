@@ -51,9 +51,9 @@ class _FakeMqttClient:
         return None
 
     async def subscribe(
-        self, topic: str, *, qos: int, timeout: float
+        self, topic: str, *, qos: int, **options: float
     ) -> None:
-        assert timeout == float("inf")
+        assert options == {"timeout": float("inf")}
         self.subscriptions.append((topic, qos))
 
     async def publish(
