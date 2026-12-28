@@ -1415,6 +1415,18 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
             "seed": self._mqtt_seed_b64,
         })
 
+    def invalidate_mqtt_session_for_http_refresh(self) -> None:
+        """Drop stale MQTT seed material so the HTTP owner refreshes it.
+
+        Cloud-MQTT authentication rejections prove that the cached
+        ``mqttPassWord`` tuple is no longer broker-accepted, but Layer 5 must
+        not perform login.  Clearing the HTTP token and MQTT seed makes the
+        next normal HTTP request run :meth:`async_login`, which is the
+        authoritative path that returns fresh MQTT credentials.
+        """
+        self._token = None
+        self._mqtt_seed_b64 = None
+
     @property
     def mqtt_mac_id_source(self) -> str:
         """Source identifier for the current MQTT MAC ID (login vs cached)."""
@@ -2154,8 +2166,8 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
                 "Jackery payload debug logging failed: %s", err, exc_info=True
             )
 
-    @staticmethod
     def _http_payload_debug(  # ruff: ignore[too-many-parameters] - distinct event fields
+        self,
         *,
         request: HttpRequestKey,
         params: dict[str, Any] | None = None,
@@ -2167,13 +2179,12 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
         capture_unredacted: bool | None = None,
         capture_timestamp: str | None = None,
     ) -> PayloadDebugEvent:
-        """Keep a receipt-time HTTP copy; the final export owns redaction."""
-        method, path = request
+        """Mask HTTP credentials before callbacks and retain context for export."""
         payload = response.get(FIELD_DATA) if isinstance(response, dict) else response
         event: dict[str, Any] = {
             "kind": "http",
-            "method": method,
-            "path": path,
+            "method": request[0],
+            "path": request[1],
             "params": params or {},
             "request_body": body or {},
             "status": status,
@@ -2183,6 +2194,17 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
         series_debug = chart_series_debug(payload)
         if series_debug:
             event["chart_series_debug"] = series_debug
+        if capture_unredacted is False or not jackery_dev_mode_enabled(
+            getattr(self, "dev_mode_entry", None)
+        ):
+            capture_unredacted = False
+            secrets: list[object] = []
+            masked = self._redact_http_diagnostic(event, secrets)
+            assert isinstance(masked, dict)
+            event = masked
+            if secrets:
+                # The export must still scrub values echoed under unrelated keys.
+                sensitive_sources = (*sensitive_sources, {"secret": deepcopy(secrets)})
         return PayloadDebugEvent(
             deepcopy(event),
             sensitive_sources=sensitive_sources,
@@ -2192,7 +2214,9 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
         )
 
     @staticmethod
-    def _redact_http_diagnostic(value: object) -> object:
+    def _redact_http_diagnostic(
+        value: object, secrets: list[object] | None = None
+    ) -> object:
         """Recursively redact credential keys without truncating any data.
 
         Earlier caps (100 items per list/dict, depth 8, 128-char keys, 4 KiB
@@ -2205,12 +2229,14 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
             for raw_key, item in value.items():
                 key = str(raw_key)
                 if any(part in key.casefold() for part in _SENSITIVE_KEY_PARTS):
+                    if secrets is not None:
+                        secrets.append(item)
                     result[key] = REDACTED_VALUE
                 else:
-                    result[key] = JackeryApi._redact_http_diagnostic(item)
+                    result[key] = JackeryApi._redact_http_diagnostic(item, secrets)
             return result
         if isinstance(value, list | tuple):
-            return [JackeryApi._redact_http_diagnostic(item) for item in value]
+            return [JackeryApi._redact_http_diagnostic(item, secrets) for item in value]
         if isinstance(value, bytes):
             return f"<binary {len(value)} bytes>"
         return value
@@ -2291,6 +2317,21 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
             )
             raise
         return _OwnedHttpResponse(payload, snapshot)
+
+    def _optional_object_payload(
+        self, data: dict[str, Any], path: str
+    ) -> dict[str, Any]:
+        """Retain the raw response but expose only optional object payloads."""
+        projected = self._payload_dict(data, path)
+        payload = data.get(FIELD_DATA)
+        if payload is None or isinstance(payload, dict):
+            return projected
+        _LOGGER.warning(
+            "Jackery %s returned unexpected data shape for dict payload: %s",
+            path,
+            type(payload).__name__,
+        )
+        return {}
 
     def _payload_dict(
         self,
@@ -3780,7 +3821,10 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
         """
         data = await self._get_json(
             DEVICE_PORTABLE_CT_STAT_PATH,
-            params={FIELD_DEVICE_ID: str(device_id)},
+            params={
+                FIELD_DEVICE_ID: str(device_id),
+                APP_REQUEST_STAT_TYPE: str(CT_STAT_TYPE_L1),
+            },
         )
         return self._payload_dict(data, DEVICE_PORTABLE_CT_STAT_PATH)
 
@@ -4635,8 +4679,7 @@ class JackeryApi:  # ruff: ignore[too-many-public-methods] - one documented faca
             than surfaced as an entity.
         """
         data = await self._get_json(ACCESSORIES_EXIST_PATH, params={"devices": devices})
-        payload = self._payload_dict(data, ACCESSORIES_EXIST_PATH)
-        return payload if isinstance(data.get(FIELD_DATA), dict) else {}
+        return self._optional_object_payload(data, ACCESSORIES_EXIST_PATH)
 
     async def async_get_accessories_list(
         self,

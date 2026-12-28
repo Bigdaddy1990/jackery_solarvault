@@ -137,6 +137,7 @@ def _coordinator(
     shell.data = {
         _PARENT_ID: {PAYLOAD_BATTERY_PACKS: list(packs or [])},
     }
+    shell._device_index = {}  # ruff: ignore[private-member-access]
     shell._battery_pack_identity_overrides = {}  # ruff: ignore[private-member-access]
     return coordinator  # pyrefly: ignore [no-any-return-implicit]
 
@@ -245,18 +246,18 @@ def test_pack_firmware_version_updates_registered_device(
     assert updated_device.sw_version == "1.4"
 
 
-def test_battery_pack_serial_prioritizes_device_sn_and_rejects_blank() -> None:
-    """DeviceSn wins over devSn/sn, and a blank/whitespace-only value is None.
-
-    A field that goes empty (e.g. ``""`` or all-whitespace) must not resolve
-    to a falsy-but-truthy pack identity that would still pass an
-    ``is not None`` check while breaking equality-based serial matching.
-    """
+def test_battery_pack_serial_requires_consistent_aliases_and_rejects_blank() -> None:
+    """Only consistent aliases can identify the physical owner of a reading."""
     assert (
-        battery_pack_serial({"deviceSn": _SN_A, "devSn": _SN_B, "sn": _SN_BEFORE_A})
+        battery_pack_serial({"deviceSn": _SN_A, "devSn": _SN_A, "sn": _SN_A})
         == _SN_A
     )
-    assert battery_pack_serial({"devSn": _SN_B, "sn": _SN_BEFORE_A}) == _SN_B
+    assert battery_pack_serial({"devSn": _SN_B, "sn": _SN_B}) == _SN_B
+    assert (
+        battery_pack_serial({"deviceSn": _SN_A, "devSn": _SN_B, "sn": _SN_BEFORE_A})
+        is None
+    )
+    assert battery_pack_serial({"devSn": _SN_B, "sn": _SN_BEFORE_A}) is None
     assert battery_pack_serial({"deviceSn": ""}) is None
     assert battery_pack_serial({"deviceSn": "   "}) is None
     assert battery_pack_serial({"deviceSn": f"  {_SN_A}  "}) == _SN_A
@@ -414,14 +415,15 @@ def test_communication_state_derived_from_live_pack_presence() -> None:
 def test_registry_migration_rekeys_pack_and_preserves_entity_id(
     hass: HomeAssistant,
 ) -> None:
-    """A trustworthy live serial atomically replaces the positional identity."""
+    """Matching stored and live serials permit a positional identity migration."""
     coordinator = _coordinator([{"deviceSn": _SN_A}])
+    cast("Any", coordinator).data[_PARENT_ID][PAYLOAD_PROPERTIES] = {FIELD_BAT_NUM: 1}
     entry = _entry(hass, coordinator)
     device_registry = dr.async_get(hass)
     entity_registry = er.async_get(hass)
     _parent_device(device_registry, entry)
     old_identifier = f"{_PARENT_ID}_battery_pack_1"
-    pack = _pack_device(device_registry, entry, old_identifier)
+    pack = _pack_device(device_registry, entry, old_identifier, serial_number=_SN_A)
     old_unique_id = f"{old_identifier}_state_of_charge"
     entity = _pack_entity(entity_registry, entry, pack, old_unique_id)
     entity_id = entity.entity_id
@@ -454,12 +456,33 @@ def test_registry_migration_rekeys_pack_and_preserves_entity_id(
     assert coordinator.battery_pack_identity_serial(_PARENT_ID, 1) == _SN_A
 
 
+def _assert_pack_histories_preserved(
+    hass: HomeAssistant,
+    device: dr.DeviceEntry,
+    identifier: str,
+    histories: dict[str, str],
+) -> None:
+    """Check that the original device and each entity still own their history."""
+    preserved = dr.async_get(hass).async_get(device.id)
+    assert preserved is not None
+    assert preserved.config_entry_id == device.config_entry_id
+    assert preserved.identifiers == {(DOMAIN, identifier)}
+    assert preserved.serial_number == device.serial_number
+    for key, entity_id in histories.items():
+        history = er.async_get(hass).async_get(entity_id)
+        assert history is not None
+        assert history.entity_id == entity_id
+        assert history.unique_id == f"{identifier}_{key}"
+        assert history.device_id == device.id
+        assert history.config_entry_id == device.config_entry_id
+
+
 @pytest.mark.parametrize("numeric_serial", [None, _SN_A])
-def test_existing_serial_target_removes_only_duplicate_numeric_device(
+def test_existing_serial_target_preserves_colliding_histories(
     hass: HomeAssistant,
     numeric_serial: str | None,
 ) -> None:
-    """A serial target keeps legacy entity ids while removing its fallback."""
+    """Existing serial and numeric histories must both keep their original owners."""
     coordinator = _coordinator([{"deviceSn": _SN_A}])
     cast("Any", coordinator).data[_PARENT_ID][PAYLOAD_PROPERTIES] = {
         FIELD_BAT_NUM: 1,
@@ -489,14 +512,14 @@ def test_existing_serial_target_removes_only_duplicate_numeric_device(
             entry,
             numeric_device,
             f"{numeric_identifier}_{key}",
-        )
+        ).entity_id
         for key in (
             "state_of_charge",
             "lifetime_charge_energy",
             "lifetime_discharge_energy",
         )
     }
-    duplicate_entity_ids = {
+    serial_entities = {
         key: _pack_entity(
             entity_registry,
             entry,
@@ -509,43 +532,64 @@ def test_existing_serial_target_removes_only_duplicate_numeric_device(
             "lifetime_discharge_energy",
         )
     }
-    user_entity = entity_registry.async_get_or_create(
+    for _ in range(2):
+        _async_migrate_battery_pack_identities(hass, entry)
+        _async_remove_phantom_battery_pack_devices(hass, entry)
+
+        _assert_pack_histories_preserved(
+            hass, numeric_device, numeric_identifier, numeric_entities
+        )
+        _assert_pack_histories_preserved(
+            hass, serial_device, serial_identifier, serial_entities
+        )
+        assert coordinator.battery_pack_identity_serial(_PARENT_ID, 1) == _SN_A
+
+
+@pytest.mark.parametrize("foreign_owner", ["manual", "other_entry"])
+def test_foreign_entity_blocks_numeric_pack_cleanup(
+    hass: HomeAssistant, foreign_owner: str
+) -> None:
+    """A foreign association blocks the whole move, even without a target collision."""
+    coordinator = _coordinator([{"deviceSn": _SN_A}])
+    cast("Any", coordinator).data[_PARENT_ID][PAYLOAD_PROPERTIES] = {FIELD_BAT_NUM: 1}
+    entry = _entry(hass, coordinator)
+    devices = dr.async_get(hass)
+    entities = er.async_get(hass)
+    _parent_device(devices, entry)
+    target = _pack_device(
+        devices, entry, _serial_identifier(_SN_A), serial_number=_SN_A
+    )
+    identifier = f"{_PARENT_ID}_battery_pack_1"
+    numeric = _pack_device(devices, entry, identifier, serial_number=_SN_A)
+    history = _pack_entity(
+        entities, entry, numeric, f"{identifier}_lifetime_charge_energy"
+    )
+    owner = None
+    if foreign_owner == "other_entry":
+        owner = MockConfigEntry(domain=DOMAIN, entry_id="entry-2")
+        owner.add_to_hass(hass)
+    foreign = entities.async_get_or_create(
         "sensor",
-        "manual",
+        DOMAIN if owner is not None else "manual",
         "user-owned-pack-note",
-        config_entry=None,
-        device_id=numeric_device.id,
+        config_entry=owner,
+        device_id=numeric.id,
         suggested_object_id="user_pack_note",
     )
 
-    _async_migrate_battery_pack_identities(hass, entry)
-    _async_remove_phantom_battery_pack_devices(hass, entry)
+    for _ in range(2):
+        _async_migrate_battery_pack_identities(hass, entry)
+        _async_remove_phantom_battery_pack_devices(hass, entry)
 
-    assert device_registry.async_get(serial_device.id) is not None
-    assert serial_device.config_entry_id == entry.entry_id
-    removed_fallback = device_registry.async_get(numeric_device.id)
-    assert (
-        removed_fallback is None or removed_fallback.config_entry_id != entry.entry_id
-    )
-    assert coordinator.battery_pack_identity_serial(_PARENT_ID, 1) == _SN_A
-    for key, legacy_entity in numeric_entities.items():
-        preserved_entity = entity_registry.async_get(legacy_entity.entity_id)
-        assert preserved_entity is not None
-        assert preserved_entity.entity_id == legacy_entity.entity_id
-        assert preserved_entity.unique_id == f"{serial_identifier}_{key}"
-        assert preserved_entity.device_id == serial_device.id
-    for duplicate_entity_id in duplicate_entity_ids.values():
-        assert entity_registry.async_get(duplicate_entity_id) is None
-    preserved_user_entity = entity_registry.async_get(user_entity.entity_id)
-    assert preserved_user_entity is not None
-    assert preserved_user_entity.entity_id == user_entity.entity_id
-    assert preserved_user_entity.unique_id == user_entity.unique_id
-
-    _async_migrate_battery_pack_identities(hass, entry)
-    _async_remove_phantom_battery_pack_devices(hass, entry)
-
-    assert device_registry.async_get(serial_device.id) is not None
-    assert entity_registry.async_get(user_entity.entity_id) == preserved_user_entity
+        assert devices.async_get(numeric.id) == numeric
+        assert devices.async_get(target.id) == target
+        for original in (history, foreign):
+            retained = entities.async_get(original.entity_id)
+            assert retained is not None
+            assert retained.device_id == numeric.id
+            assert retained.unique_id == original.unique_id
+            assert retained.config_entry_id == original.config_entry_id
+            assert retained.platform == original.platform
 
 
 @pytest.mark.parametrize("collision_owner", ["other_entry", "other_device"])
@@ -598,10 +642,10 @@ def test_serial_collision_outside_target_preserves_all_entities(
             assert entity_registry.async_get(entity.entity_id) == entity
 
 
-def test_duplicate_legacy_serial_targets_keep_one_canonical_pack(
+def test_duplicate_live_serials_preserve_both_legacy_histories(
     hass: HomeAssistant,
 ) -> None:
-    """Two old numeric entries for one serial collapse to one serial device."""
+    """A repeated live serial cannot select a canonical history owner."""
     coordinator = _coordinator([{"deviceSn": _SN_A}, {"deviceSn": _SN_A}])
     cast("Any", coordinator).data[_PARENT_ID][PAYLOAD_PROPERTIES] = {
         FIELD_BAT_NUM: 2,
@@ -626,23 +670,53 @@ def test_duplicate_legacy_serial_targets_keep_one_canonical_pack(
         entity_registry, entry, second_device, f"{second_identifier}_state_of_charge"
     )
 
+    for _ in range(2):
+        _async_migrate_battery_pack_identities(hass, entry)
+        _async_remove_phantom_battery_pack_devices(hass, entry)
+
+        assert (
+            device_registry.async_get_device_by_identifier(
+                (DOMAIN, _serial_identifier(_SN_A)), entry.entry_id
+            )
+            is None
+        )
+        for index, device, entity, identifier in (
+            (1, first_device, first_entity, first_identifier),
+            (2, second_device, second_entity, second_identifier),
+        ):
+            assert coordinator.battery_pack_identity_serial(_PARENT_ID, index) is None
+            _assert_pack_histories_preserved(
+                hass, device, identifier, {"state_of_charge": entity.entity_id}
+            )
+
+
+def test_conflicting_live_aliases_cannot_rekey_a_pack(hass: HomeAssistant) -> None:
+    """A contradictory roster cannot reassign an existing numeric history."""
+    coordinator = _coordinator([{"deviceSn": _SN_A, "devSn": _SN_B}])
+    cast("Any", coordinator).data[_PARENT_ID][PAYLOAD_PROPERTIES] = {FIELD_BAT_NUM: 1}
+    entry = _entry(hass, coordinator)
+    devices = dr.async_get(hass)
+    entities = er.async_get(hass)
+    _parent_device(devices, entry)
+    identifier = f"{_PARENT_ID}_battery_pack_1"
+    pack = _pack_device(devices, entry, identifier, serial_number=_SN_A)
+    history = _pack_entity(
+        entities, entry, pack, f"{identifier}_lifetime_charge_energy"
+    )
+
     _async_migrate_battery_pack_identities(hass, entry)
     _async_remove_phantom_battery_pack_devices(hass, entry)
 
-    serial_identifier = _serial_identifier(_SN_A)
-    serial_device = device_registry.async_get_device_by_identifier(
-        (DOMAIN, serial_identifier),
-        entry.entry_id,
-    )
-    assert serial_device is not None
-    assert serial_device.id in {first_device.id, second_device.id}
-    serial_entity_id = entity_registry.async_get_entity_id(
-        "sensor", DOMAIN, f"{serial_identifier}_state_of_charge"
-    )
-    assert serial_entity_id in {first_entity.entity_id, second_entity.entity_id}
-    duplicate_id = ({first_device.id, second_device.id} - {serial_device.id}).pop()
-    duplicate = device_registry.async_get(duplicate_id)
-    assert duplicate is None or duplicate.config_entry_id != entry.entry_id
+    assert coordinator.battery_pack_identity_serial(_PARENT_ID, 1) is None
+    assert devices.async_get(pack.id) == pack
+    assert entities.async_get(history.entity_id) == history
+    for serial in (_SN_A, _SN_B):
+        assert (
+            devices.async_get_device_by_identifier(
+                (DOMAIN, _serial_identifier(serial)), entry.entry_id
+            )
+            is None
+        )
 
 
 def test_registry_migration_skips_stored_live_serial_conflict(
@@ -684,12 +758,13 @@ def test_registry_migration_entity_collision_has_no_partial_writes(
 ) -> None:
     """A target unique-ID collision leaves device and entity identities intact."""
     coordinator = _coordinator([{"deviceSn": _SN_A}])
+    cast("Any", coordinator).data[_PARENT_ID][PAYLOAD_PROPERTIES] = {FIELD_BAT_NUM: 1}
     entry = _entry(hass, coordinator)
     device_registry = dr.async_get(hass)
     entity_registry = er.async_get(hass)
     parent = _parent_device(device_registry, entry)
     old_identifier = f"{_PARENT_ID}_battery_pack_1"
-    pack = _pack_device(device_registry, entry, old_identifier)
+    pack = _pack_device(device_registry, entry, old_identifier, serial_number=_SN_A)
     old_unique_id = f"{old_identifier}_state_of_charge"
     entity = _pack_entity(entity_registry, entry, pack, old_unique_id)
     new_identifier = _serial_identifier(_SN_A)
@@ -972,7 +1047,7 @@ def test_frozen_pack_serial_does_not_claim_another_live_index(
     assert coordinator.battery_pack_identity_serial(frozen_parent, 3) == frozen_serial
 
 
-@pytest.mark.parametrize("legacy_index", [2, 4])
+@pytest.mark.parametrize("legacy_index", [1, 2, 4])
 async def test_numeric_pack_cleanup_preserves_history_after_roster_reordering(
     hass: HomeAssistant, legacy_index: int
 ) -> None:
@@ -989,6 +1064,9 @@ async def test_numeric_pack_cleanup_preserves_history_after_roster_reordering(
     _parent_device(devices, entry)
     serial_identifier = _serial_identifier(_SN_A)
     target = _pack_device(devices, entry, serial_identifier, serial_number=_SN_A)
+    existing = _pack_entity(
+        entities, entry, target, f"{serial_identifier}_lifetime_charge_energy"
+    )
     old_identifier = f"{_PARENT_ID}_battery_pack_{legacy_index}"
     legacy = _pack_device(devices, entry, old_identifier, serial_number=_SN_A)
     original_ids: dict[str, str] = {}
@@ -1009,6 +1087,8 @@ async def test_numeric_pack_cleanup_preserves_history_after_roster_reordering(
         _async_migrate_battery_pack_identities(hass, entry)
         _async_remove_phantom_battery_pack_devices(hass, entry)
         await hass.async_block_till_done()
+        assert devices.async_get(target.id) is not None
+        assert entities.async_get(existing.entity_id) == existing
         for key, entity_id in original_ids.items():
             preserved = entities.async_get(entity_id)
             assert preserved is not None, f"Lost history owner {entity_id}"

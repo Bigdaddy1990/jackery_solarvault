@@ -183,7 +183,8 @@ jobs:
         env:
           PYTHONPATH: .
         run: |
-          python -m pytest \
+          timeout --signal=INT --kill-after=60s 6m python -m pytest -vv \
+            -o faulthandler_timeout=90 \
             --cov=custom_components/jackery_solarvault \
             --cov-branch \
             --cov-report=xml:"${{ env.COVERAGE_XML }}" \

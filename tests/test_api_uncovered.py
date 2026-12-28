@@ -1266,7 +1266,11 @@ class TestAuthFailurePaths:
         assert result == (200, {"code": 0, "data": {"result": "fresh"}})
         assert attempts == 3  # ruff: ignore[magic-value-comparison]
         assert client._timeouts_total == 1  # ruff: ignore[private-member-access]
-        assert client._requests_failed == 1  # ruff: ignore[private-member-access]
+        counters = client.diagnostics_snapshot()
+        assert counters["auth_retries"] == 1
+        # Both the rejected token and the transport timeout were failed attempts.
+        assert counters["requests_failed"] == attempts - 1
+        assert counters["requests_total"] == attempts
 
 
 class TestHttpErrorPaths:
@@ -2365,14 +2369,14 @@ class TestAdditionalEndpoints:  # ruff: ignore[too-many-public-methods]
             {"deviceSn": "sn1", "version": "1.0"},
             {"deviceSn": "sn2", "version": "2.0"},
         ]
-        result = JackeryApi._select_ota_item(items, "sn1")  # ruff: ignore[private-member-access]
-        assert result == {"deviceSn": "sn1", "version": "1.0"}
-
-        result = JackeryApi._select_ota_item(items, "sn3")  # Not found, returns first  # ruff: ignore[private-member-access]
-        assert result == {"deviceSn": "sn1", "version": "1.0"}
-
-        result = JackeryApi._select_ota_item([], "sn1")  # Empty list  # ruff: ignore[private-member-access]
-        assert result == {}
+        select_item = JackeryApi._select_ota_item  # ruff: ignore[private-member-access]
+        assert select_item(items, "sn1") == {"deviceSn": "sn1", "version": "1.0"}
+        assert select_item(items, "sn2") == {"deviceSn": "sn2", "version": "2.0"}
+        assert select_item(items, "sn3") == {}
+        assert select_item([items[0]], "sn3") == {}
+        assert select_item([], "sn1") == {}
+        assert select_item([{"version": "1.0"}], "sn3") == {"version": "1.0"}
+        assert select_item([{"version": "1.0"}, {"version": "2.0"}], "sn3") == {}
 
     @pytest.mark.asyncio()
     async def test_diagnostics_snapshot(self) -> None:
@@ -2390,6 +2394,7 @@ class TestAdditionalEndpoints:  # ruff: ignore[too-many-public-methods]
             "requests_failed": 5,
             "timeouts_total": 2,
             "auth_retries": 3,
+            "operation_errors": {"errors": 0, "last_error": None},
         }
 
     @pytest.mark.asyncio()
@@ -2701,11 +2706,12 @@ class TestPayloadDictAndList:
         assert result == {}
 
     def test_payload_dict_logs_warning_on_unexpected_shape(self, caplog) -> None:  # ruff: ignore[unannotated-parameter]
-        """Test _payload_dict logs warning on unexpected data shape."""
+        """Optional object endpoints preserve raw data, but never project strings."""
         client = self._create_client()
         data = {"code": 0, "data": "unexpected string"}
 
-        result = client._payload_dict(data, "/test/path")  # ruff: ignore[private-member-access]
+        result = client._optional_object_payload(data, "/test/path")  # ruff: ignore[private-member-access]
+        assert client.last_payload_responses["/test/path"] == data
 
         assert result == {}
         assert "unexpected data shape" in caplog.text

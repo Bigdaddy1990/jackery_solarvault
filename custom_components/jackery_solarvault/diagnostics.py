@@ -56,20 +56,21 @@ if TYPE_CHECKING:
 
 def _redacted_payload_map(
     payloads: Mapping[Any, Any],
-    _prefix: str,
+    prefix: str,
     redact_keys: frozenset[str],
 ) -> dict[str, Any]:
-    """Keep source keys and redact secrets before wrapping scalar payloads.
+    """Use stable labels for shared exports and keep raw keys in developer mode.
 
     Returns:
-        dict[str, Any]: Sorted source identities mapped to redacted payloads.
+        dict[str, Any]: Sorted source labels mapped to redacted payloads.
     """
     redacted: dict[str, Any] = {}
-    for key in sorted(payloads, key=str):
+    for index, key in enumerate(sorted(payloads, key=str), start=1):
         payload = payloads[key]
-        label = str(key)
+        source = str(key)
+        label = f"{prefix}_{index}" if redact_keys else source
         value = payload if isinstance(payload, dict) else {"value": payload}
-        redacted.update(async_redact_data({label: value}, redact_keys))
+        redacted[label] = async_redact_data({source: value}, redact_keys)[source]
     return redacted
 
 
@@ -119,7 +120,11 @@ async def async_get_config_entry_diagnostics(  # HA requires async.
         if dev_mode
         else (active_redact_keys(entry) | _CRITICAL_CREDENTIAL_KEYS)
     )
+    interrupted = getattr(coordinator.api, "last_interrupted_http_responses", {})
+    layer_sources = coordinator.layer_source_diagnostics()
     sensitive_sources = (
+        interrupted,
+        layer_sources,
         dict(entry.data),
         dict(entry.options),
         coordinator.data or {},
@@ -160,7 +165,7 @@ async def async_get_config_entry_diagnostics(  # HA requires async.
             coordinator.api.last_property_responses, "property_response", redact_keys
         ),
         "interrupted_http_responses": _redacted_payload_map(
-            getattr(coordinator.api, "last_interrupted_http_responses", {}),
+            interrupted,
             "interrupted_http_response",
             redact_keys,
         ),
@@ -246,7 +251,7 @@ async def async_get_config_entry_diagnostics(  # HA requires async.
             redact_keys,
         ),
         "layer_source_payloads": async_redact_data(
-            coordinator.layer_source_diagnostics(),
+            layer_sources,
             redact_keys,
         ),
     }

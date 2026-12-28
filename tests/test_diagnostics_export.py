@@ -1,5 +1,6 @@
 """Behavioral tests for diagnostics shape, null preservation and redaction."""
 
+import asyncio
 from datetime import timedelta
 import json
 from types import SimpleNamespace
@@ -72,6 +73,7 @@ def _diagnostics_rig(  # test builder wires every accessor the export touches  #
     )
     obj.entry = entry
     obj.hass = SimpleNamespace(
+        async_add_executor_job=asyncio.to_thread,
         config=SimpleNamespace(time_zone="UTC"),
         data=hass_data if hass_data is not None else {},
     )
@@ -203,9 +205,12 @@ async def test_export_redacts_local_mqtt_credentials_from_options() -> None:
 
     result = await async_get_config_entry_diagnostics(coordinator.hass, entry)
 
-    assert result["options"][CONF_THIRD_PARTY_MQTT_IP] == "192.168.1.50"
-    assert result["options"][CONF_THIRD_PARTY_MQTT_USERNAME] == "mqtt-user"
+    assert result["options"][CONF_THIRD_PARTY_MQTT_IP] == REDACTED
+    assert result["options"][CONF_THIRD_PARTY_MQTT_USERNAME] == REDACTED
     assert result["options"][CONF_THIRD_PARTY_MQTT_PASSWORD] == REDACTED
+    exported = json.dumps(result)
+    for private_value in ("192.168.1.50", "mqtt-user", "super-secret"):
+        assert private_value not in exported
 
 
 # ---------------------------------------------------------------------------
@@ -215,7 +220,7 @@ async def test_export_redacts_local_mqtt_credentials_from_options() -> None:
 
 @pytest.mark.asyncio()
 async def test_export_devices_label_identifiers_and_keep_measurements() -> None:
-    """Device ids remain available to correlate transport payloads."""
+    """Stable labels preserve measurement grouping without exposing MAC IDs."""
     coordinator, entry = _diagnostics_rig(
         coordinator_data={
             "dev-b": {PAYLOAD_PROPERTIES: {"soc": 55}},
@@ -227,7 +232,8 @@ async def test_export_devices_label_identifiers_and_keep_measurements() -> None:
 
     assert set(result["devices"]) == {"device_1", "device_2"}
     assert result["devices"]["device_1"][PAYLOAD_PROPERTIES]["soc"] == 42  # ruff: ignore[magic-value-comparison]
-    assert result["devices"]["device_1"][PAYLOAD_PROPERTIES][FIELD_MAC_ID] == "AA:BB:CC"
+    assert result["devices"]["device_1"][PAYLOAD_PROPERTIES][FIELD_MAC_ID] == REDACTED
+    assert "AA:BB:CC" not in json.dumps(result)
     assert result["devices"]["device_2"][PAYLOAD_PROPERTIES]["soc"] == 55  # ruff: ignore[magic-value-comparison]
 
 
@@ -260,6 +266,32 @@ async def test_raw_api_login_redacted_and_property_responses_identified() -> Non
     }
     assert raw["property_responses"]["property_response_1"]["soc"] == 10  # ruff: ignore[magic-value-comparison]
     assert raw["property_responses"]["property_response_2"]["soc"] == 90  # ruff: ignore[magic-value-comparison]
+
+
+@pytest.mark.asyncio()
+async def test_interrupted_response_masks_credentials_and_echoes() -> None:
+    """An interrupted response must not expose a token through another field."""
+    token = "interrupted-response-token"
+    payload = {FIELD_TOKEN: token, "msg": f"Rejected {token}", "kept": "value"}
+    coordinator, entry = _diagnostics_rig(
+        api_overrides={
+            "last_interrupted_http_responses": {
+                "request-1": {"original_payload": payload},
+            },
+        },
+    )
+
+    result = await async_get_config_entry_diagnostics(coordinator.hass, entry)
+
+    _assert_secret_values_absent(result, token)
+    responses = result["raw_api"]["interrupted_http_responses"]
+    assert responses["interrupted_http_response_1"]["original_payload"] == {
+        FIELD_TOKEN: REDACTED_VALUE,
+        "msg": f"Rejected {REDACTED_VALUE}",
+        "kept": "value",
+    }
+    assert payload[FIELD_TOKEN] == token
+    assert payload["msg"] == f"Rejected {token}"
 
 
 @pytest.mark.asyncio()
@@ -501,7 +533,8 @@ async def test_local_mqtt_diagnostics_client_not_started_with_valid_config() -> 
 
     local_mqtt = result["raw_api"]["local_mqtt"]
     assert local_mqtt["disabled_reason"] == "client_not_started"
-    assert local_mqtt["configured_local_mqtt"]["host"] == "192.168.1.10"
+    assert local_mqtt["configured_local_mqtt"]["host"] == REDACTED_VALUE
+    assert "192.168.1.10" not in json.dumps(result)
     assert local_mqtt["configured_local_mqtt"]["port"] == "1883"
 
 
@@ -583,12 +616,22 @@ async def test_legacy_unredacted_option_cannot_disable_export_redaction() -> Non
 
     result = await async_get_config_entry_diagnostics(coordinator.hass, entry)
 
-    _assert_secret_values_absent(result, token, password, broker_secret)
-    rendered = json.dumps(result, default=str)
-    assert account_id in rendered
-    assert bluetooth_key not in rendered
-    assert latitude in rendered
-    assert longitude in rendered
+    _assert_secret_values_absent(
+        result,
+        token,
+        password,
+        broker_secret,
+        account_id,
+        bluetooth_key,
+        latitude,
+        longitude,
+    )
+    nested = result["entry_data"]["nested"]
+    assert nested["PASSWORD"] == REDACTED_VALUE
+    assert nested["bluetoothKey"] == REDACTED_VALUE
+    assert nested["Latitude"] == REDACTED_VALUE
+    assert nested["LONGITUDE"] == REDACTED_VALUE
+    assert result["raw_api"]["login_response"]["ACCOUNTID"] == REDACTED_VALUE
     assert result["entry_data"][FIELD_TOKEN] in {REDACTED, REDACTED_VALUE}
     metadata = result["raw_api"]["coordinator"]
     assert metadata["redactions_enforced"] is True

@@ -29,7 +29,7 @@ async def test_aiems_prediction_uses_system_get_and_preserves_full_body() -> Non
         "operationPlan": [{"start": 1790805600, "end": 1790805900, "power": 200}],
         "currency": "€",
     }
-    api = JackeryApi.__new__(JackeryApi)
+    api = JackeryApi(AsyncMock(), "", "")
     with patch.object(JackeryApi, "_get_json", new_callable=AsyncMock) as request:
         request.return_value = {"data": body}
         result = await api.async_get_aiems_energy_prediction(system_id=123)
@@ -44,7 +44,11 @@ async def test_prediction_shadow_fills_its_bucket_without_changing_energy(
     hass: HomeAssistant,
 ) -> None:
     """The real shadow handler keeps forecasts separate from measured totals."""
-    body = {"pvData": [3.0], "operationPlan": [{"power": 200}]}
+    body = {
+        "pvData": [3.0],
+        "timestamps": ["2026-10-01T00:00:00"],
+        "operationPlan": [{"power": 200}],
+    }
     api = make_update_cycle_api(
         async_get_aiems_energy_prediction=AsyncMock(return_value=body)
     )
@@ -67,6 +71,18 @@ async def test_prediction_shadow_fills_its_bucket_without_changing_energy(
 
     assert changed
     api.async_get_aiems_energy_prediction.assert_awaited_once_with(system_id=SYSTEM_ID)
+    assert working[PAYLOAD_AIEMS_ENERGY_PREDICTION] == body
+    assert working["device_today_energy"]["ds"] == pytest.approx(4.2)
+
+    # A forecast without sample times must not replace the valid response.
+    api.async_get_aiems_energy_prediction.return_value = {
+        "pvData": [3.0],
+        "operationPlan": [{"power": 200}],
+    }
+    changed = await coordinator._async_apply_aiems_prediction(  # ruff: ignore[private-member-access]
+        DEVICE_ID, working
+    )
+    assert not changed
     assert working[PAYLOAD_AIEMS_ENERGY_PREDICTION] == body
     assert working["device_today_energy"]["ds"] == pytest.approx(4.2)
     await hass.config_entries.async_unload(entry.entry_id)

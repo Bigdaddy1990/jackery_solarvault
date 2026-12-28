@@ -153,4 +153,4 @@ The ground accessory serial number sensor is disabled by default. Enabling it ca
 
 On portable models, the parallel port state is 1 while charging and 2 while discharging. The temperature warning code is 1 for high temperature and 2 for low temperature. Other values show no indicator for the respective sensor.
 
-Normal diagnostic exports include complete device/system identifiers, serial numbers, broker addresses, MQTT usernames/client IDs and MQTT topics. Passwords, tokens and cryptographic keys remain masked. The developer debug option is not required to export identifiers or topics.
+Normal diagnostic exports use labels such as `device_1` to group measurements. They mask broker addresses, MQTT usernames, MAC IDs, passwords, tokens and cryptographic keys. Review topics and remaining device metadata before sharing. Developer mode can expose unredacted data.

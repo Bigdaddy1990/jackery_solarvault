@@ -148,4 +148,4 @@ Der Sensor für die Seriennummer des Ground-Zubehörs ist standardmäßig deakti
 
 Bei tragbaren Geräten zeigt der Parallelanschluss beim Laden den Wert 1 und beim Entladen den Wert 2. Der Temperaturwarncode 1 steht für eine zu hohe Temperatur, der Code 2 für eine zu niedrige. Bei anderen Werten erscheint für den jeweiligen Sensor kein Symbol.
 
-Normale Diagnoseexporte enthalten vollständige Geräte- und Systemkennungen, Seriennummern, Brokeradressen, MQTT-Benutzernamen und Client-IDs sowie MQTT-Topics. Passwörter, Tokens und kryptografische Schlüssel bleiben maskiert. Für Kennungen und Topics ist die Entwickler-Debugoption nicht erforderlich.
+Normale Diagnoseexporte gruppieren Messwerte unter Bezeichnungen wie `device_1`. Brokeradressen, MQTT-Benutzernamen, MAC-IDs, Passwörter, Tokens und kryptografische Schlüssel sind maskiert. Prüfe vor dem Teilen die Topics und die übrigen Gerätedaten. Im Entwicklermodus können unmaskierte Daten enthalten sein.

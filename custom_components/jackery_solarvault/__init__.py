@@ -3271,6 +3271,10 @@ def _migrate_battery_pack_registry_candidate(
         target_identifier,
     )
     if entity_updates is None:
+        # Never backfill an unresolved legacy history with a live slot identity.
+        coordinator.set_battery_pack_identity_override(
+            parent_device_id, pack_index, None
+        )
         return
 
     for entity, new_unique_id in entity_updates:
@@ -3319,6 +3323,39 @@ def _registered_battery_pack_index(
     return next(iter(indices)) if len(indices) == 1 else None
 
 
+def _resolve_legacy_battery_pack_serial(
+    coordinator: JackerySolarVaultCoordinator,
+    parent_device_id: str,
+    pack_index: int,
+    stored_serial: str | None,
+) -> str | None:
+    """Confirm a stored serial and block conflicting slots on partial reports."""
+    if stored_serial is None:
+        return None
+    expected = _battery_pack_serial_token(stored_serial, pack_index)
+    live_packs = _complete_battery_pack_topology(coordinator, parent_device_id)
+    if live_packs is None:
+        observed = coordinator.battery_pack_observed_serial(
+            parent_device_id, pack_index
+        )
+        if (
+            observed is not None
+            and _battery_pack_serial_token(observed, pack_index) != expected
+        ):
+            coordinator.set_battery_pack_identity_override(
+                parent_device_id, pack_index, None
+            )
+        return None
+    # A complete roster may have reordered packs since the last registration.
+    if any(
+        (serial := battery_pack_serial(pack)) is not None
+        and _battery_pack_serial_token(serial, pack_index) == expected
+        for pack in live_packs
+    ):
+        return stored_serial
+    return None
+
+
 def _async_migrate_battery_pack_identities(
     hass: HomeAssistant,
     entry: JackeryConfigEntry,
@@ -3359,19 +3396,10 @@ def _async_migrate_battery_pack_identities(
             continue
 
         remaining_old_indices.setdefault(parent_device_id, set()).add(numeric_index)
-        serial = stored_serial
-        if serial is None:
-            continue
-        live_packs = _complete_battery_pack_topology(
-            entry.runtime_data, parent_device_id
+        serial = _resolve_legacy_battery_pack_serial(
+            entry.runtime_data, parent_device_id, numeric_index, stored_serial
         )
-        if live_packs is None or not any(
-            (observed_serial := battery_pack_serial(pack)) is not None
-            and observed_serial.casefold() == serial.casefold()
-            and stable_subdevice_key("battery_pack", observed_serial, numeric_index)
-            == stable_subdevice_key("battery_pack", serial, numeric_index)
-            for pack in live_packs
-        ):
+        if serial is None:
             continue
         old_candidates.append((
             device,
@@ -3691,10 +3719,10 @@ def _move_numeric_battery_pack_entities_to_serial_target(
         include_disabled_entities=True,
     ):
         unique_id = entity.unique_id or ""
-        if entity.config_entry_id != entry.entry_id or entity.platform != DOMAIN:
-            continue
         if (
-            not unique_id.startswith(old_prefix)
+            entity.config_entry_id != entry.entry_id
+            or entity.platform != DOMAIN
+            or not unique_id.startswith(old_prefix)
             or entity.config_subentry_id != serial_device.config_subentry_id
         ):
             return None

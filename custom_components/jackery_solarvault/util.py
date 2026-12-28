@@ -2433,6 +2433,23 @@ def safe_int(value: object) -> int | None:  # integral payload value
     return None
 
 
+_CREDENTIAL_SUFFIXES: Final = (
+    "authorization",
+    "cookie",
+    "jwt",
+    "password",
+    "secret",
+    "seed",
+    "token",
+)
+
+
+def _is_sensitive_payload_key(key: object) -> bool:
+    """Mask credential aliases consistently in payloads and echoed values."""
+    name = str(key).casefold()
+    return name in _REDACT_KEYS_CASEFOLD or name.endswith(_CREDENTIAL_SUFFIXES)
+
+
 def _is_wifi_scan_envelope(value: dict[Any, Any]) -> bool:
     """Recognize App Wi-Fi-list envelopes without conflating OTA field `f`."""
     action = value.get("flags", value.get("actionId"))
@@ -2477,7 +2494,7 @@ def _payload_debug_redacted(  # ruff: ignore[too-many-return-statements]
             str(key): REDACTED_VALUE
             if not unredacted
             and (
-                str(key).casefold() in _REDACT_KEYS_CASEFOLD
+                _is_sensitive_payload_key(key)
                 or (scan_context and str(key) == "f" and isinstance(item, list))
                 or (scan_frame and str(key) in {"body_hex", "raw_hex"})
             )
@@ -2538,7 +2555,7 @@ def _sensitive_text_values(
                 or item.get("section") == "wifi_list"
             )
             for key, nested in item.items():
-                if str(key).casefold() in _REDACT_KEYS_CASEFOLD or (
+                if _is_sensitive_payload_key(key) or (
                     scan_context and str(key) == "f" and isinstance(nested, list)
                 ):
                     _collect_scalar(nested)
@@ -2939,14 +2956,15 @@ def _append_payload_debug_record(
 ) -> int:
     """Append a complete record, restoring the old boundary on write failure."""
     capture_unredacted = getattr(event, "capture_unredacted", None)
+    if capture_unredacted is not None:
+        # Either the receipt or the writer may require redaction.
+        unredacted = capture_unredacted and unredacted is not False
     encoded = (
         json.dumps(
             redacted_json_safe_payload(
                 event,
                 sensitive_sources=getattr(event, "sensitive_sources", ()),
-                unredacted=(
-                    capture_unredacted if capture_unredacted is not None else unredacted
-                ),
+                unredacted=unredacted,
             ),
             ensure_ascii=False,
             sort_keys=True,
