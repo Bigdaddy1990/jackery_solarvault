@@ -20,7 +20,10 @@ from custom_components.jackery_solarvault.descriptions.sensor import (
     JackerySensorDescription,
 )
 from custom_components.jackery_solarvault.guards import guard_total_increasing_jitter
-from custom_components.jackery_solarvault.util import payload_has_home_payload_evidence
+from custom_components.jackery_solarvault.util import (
+    is_portable_payload,
+    payload_has_home_payload_evidence,
+)
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntityDescription,
@@ -60,7 +63,7 @@ def test_payload_family_detection_uses_positive_protocol_evidence(
 ) -> None:
     """Home evidence wins; only legacy-bind metadata identifies portable payloads."""
     assert payload_has_home_payload_evidence(payload, props) is expected_home
-    assert sensor_module._is_portable_payload(payload, props) is expected_portable  # ruff: ignore[private-member-access]
+    assert is_portable_payload(payload, props) is expected_portable
 
 
 def test_payload_value_helpers_cover_invalid_and_fallback_shapes() -> None:
@@ -243,7 +246,21 @@ async def test_restored_lifetime_energy_rejects_invalid_recorder_state(
     expected: float | None,
 ) -> None:
     """Only finite, non-negative lifetime values in a compatible unit restore."""
-    entity = SimpleNamespace(async_get_last_sensor_data=AsyncMock(return_value=stored))
+    state = SimpleNamespace(
+        attributes={
+            "energy_owner": {"parent_serial": "parent-1"},
+            "source_unique_id": "dev-1_battery_charge_energy",
+        }
+    )
+    entity = SimpleNamespace(
+        _device_id="dev-1",
+        unique_id="dev-1_battery_charge_energy",
+        coordinator=SimpleNamespace(
+            _device_index={"dev-1": {"device_meta": {"deviceSn": "PARENT-1"}}}
+        ),
+        async_get_last_state=AsyncMock(return_value=state),
+        async_get_last_sensor_data=AsyncMock(return_value=stored),
+    )
 
     result = await sensor_module._async_restored_lifetime_energy_value(  # ruff: ignore[private-member-access]
         cast("Any", entity), "kWh"

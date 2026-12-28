@@ -209,15 +209,21 @@ async def test_connected_but_silent_local_client_does_not_pause_cloud(
 
 
 @pytest.mark.asyncio()
-async def test_local_mqtt_message_marks_local_channel_live() -> None:
-    """HA/local MQTT frames count as local activity even without direct-client state."""
+@pytest.mark.parametrize(
+    ["topic", "active"],
+    [["hb/app/test/device", True], ["jackery/local", False]],
+)
+async def test_local_mqtt_message_marks_local_channel_live(
+    topic: str, active: bool
+) -> None:
+    """Only a host telemetry topic may mark the device's live readings fresh."""
     coordinator = _bare_coordinator()
     handler = AsyncMock(return_value="device-1")
     coordinator.async_handle_mqtt_message = handler
 
     assert (
         await coordinator.async_handle_local_mqtt_message(
-            "jackery/local",
+            topic,
             {
                 "messageType": "UploadCombineData",
                 "body": {"pvPw": _LOCAL_MQTT_PAYLOAD_POWER},
@@ -226,5 +232,8 @@ async def test_local_mqtt_message_marks_local_channel_live() -> None:
         is True
     )
 
-    assert coordinator._local_mqtt_is_active() is True  # ruff: ignore[private-member-access]
+    is_active = coordinator._local_mqtt_is_active  # ruff: ignore[private-member-access]
+    assert is_active() is active
+    assert is_active(device_id="device-1") is active
+    assert not is_active(device_id="device-2")
     handler.assert_awaited_once()

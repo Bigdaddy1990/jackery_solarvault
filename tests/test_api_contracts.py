@@ -467,6 +467,7 @@ async def test_orphan_endpoint_contracts_normalize_non_dict_payloads() -> None:
         result = await api.async_check_accessories_exist(devices="dev-a")
 
     assert result == {}
+    assert api.last_payload_responses[ACCESSORIES_EXIST_PATH] == get_json.return_value
 
 
 @pytest.mark.asyncio()
@@ -558,10 +559,12 @@ async def test_async_get_ble_ota_link_uses_get_with_query() -> None:
     api = _make_api()
     get_json = AsyncMock(return_value={FIELD_DATA: {"url": "http://x"}})
     post_json = AsyncMock()
+    post_form = AsyncMock()
 
     with (
         patch.object(api, "_get_json", get_json),
         patch.object(api, "_post_json", post_json),
+        patch.object(api, "_post_form", post_form),
     ):
         await api.async_get_ble_ota_link(
             device_sn="SN-1",
@@ -580,6 +583,7 @@ async def test_async_get_ble_ota_link_uses_get_with_query() -> None:
         },
     )
     post_json.assert_not_awaited()
+    post_form.assert_not_awaited()
 
 
 @pytest.mark.asyncio()

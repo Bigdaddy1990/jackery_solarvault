@@ -77,7 +77,13 @@ def _finalize_coordinator(
     data: dict[str, dict[str, object]],
 ) -> JackerySolarVaultCoordinator:
     """Set the current wrapper seam and clean constructor background hooks."""
-    for attribute in ("_poll_watchdog_unsub", "_mqtt_poll_unsub"):
+    for attribute in (
+        "_poll_watchdog_unsub",
+        "_mqtt_poll_unsub",
+        "_statistics_http_unsub",
+        "_ble_poll_unsub",
+        "_local_mqtt_repair_unsub",
+    ):
         poll_unsub = getattr(coordinator, attribute, None)
         if poll_unsub is not None:
             poll_unsub()

@@ -7,13 +7,15 @@ from unittest.mock import Mock
 
 import pytest
 
-from custom_components.jackery_solarvault import coordinator as coordinator_module
+from custom_components.jackery_solarvault.client import recorder_reconcile
 from custom_components.jackery_solarvault.client.api import JackeryApiError
+from custom_components.jackery_solarvault.client.recorder_reconcile import (
+    _HttpDayBackfillCandidate,  # ruff: ignore[import-private-name]
+    _HttpDayBackfillProgress,  # ruff: ignore[import-private-name]
+)
 from custom_components.jackery_solarvault.const import APP_SECTION_PV_STAT
 from custom_components.jackery_solarvault.coordinator import (
     JackerySolarVaultCoordinator,
-    _HttpDayBackfillCandidate,  # ruff: ignore[import-private-name]
-    _HttpDayBackfillProgress,  # ruff: ignore[import-private-name]
 )
 
 _DEVICE_ID = "history-device"
@@ -132,7 +134,7 @@ def test_creation_parser_failure_retains_valid_system_creation_date(
             datetime(2025, 12, 1, tzinfo=UTC),
         ]
     )
-    monkeypatch.setattr(coordinator_module, "parse_utc_datetime", parser)
+    monkeypatch.setattr(recorder_reconcile, "parse_utc_datetime", parser)
     snapshot = {
         _DEVICE_ID: {
             "device": {"createTime": "broken"},

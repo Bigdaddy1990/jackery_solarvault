@@ -713,29 +713,44 @@ def test_total_revenue_uses_total_increasing_without_monetary_class() -> None:
     )
 
 
+def _statistics_sources() -> tuple[str, str, str]:
+    """Follow both mixins that implement the coordinator's recorder paths."""
+    coordinator = COORDINATOR_PATH.read_text(encoding="utf-8")
+    client = COMPONENT_PATH / "client"
+    engine = (client / "statistics_engine.py").read_text(encoding="utf-8")
+    recorder = (client / "recorder_reconcile.py").read_text(encoding="utf-8")
+    assert "JackeryStatisticsEngineMixin," in coordinator
+    assert "JackeryRecorderReconcileMixin," in coordinator
+    return coordinator, engine, recorder
+
+
 def test_statistics_backfill_state_is_persisted_on_demand() -> None:
     """Source/day progress survives restarts without extending setup latency."""
-    coordinator_source = COORDINATOR_PATH.read_text(encoding="utf-8")
+    coordinator_source, engine, _ = _statistics_sources()
     init_source = INIT_PATH.read_text(encoding="utf-8")
+    storage = (COMPONENT_PATH / "client" / "storage.py").read_text(encoding="utf-8")
 
-    assert "from homeassistant.helpers.storage import Store" in coordinator_source
+    assert "from homeassistant.helpers.storage import Store" in storage
+    assert "from .client.storage import JackeryStore as Store" in coordinator_source
     assert "_statistics_backfill_store" in coordinator_source
-    assert "async_load_statistics_backfill_state" in coordinator_source
-    assert "_async_save_statistics_backfill_state" in coordinator_source
-    assert "_async_ensure_statistics_backfill_state_loaded" in coordinator_source
-    assert "statistics_backfill_diagnostics" in coordinator_source
+    assert "async_load_statistics_backfill_state" in engine
+    assert "_async_save_statistics_backfill_state" in engine
+    assert "_async_ensure_statistics_backfill_state_loaded" in engine
+    assert "statistics_backfill_diagnostics" in engine
     assert "async_load_statistics_backfill_state" not in init_source
     assert "def statistics_import_diagnostics" in coordinator_source
 
 
 def test_week_month_year_statistic_polls_are_independent() -> None:
     """Closed W/M/Y App periods use their own persistent HTTP queue."""
-    coordinator_source = COORDINATOR_PATH.read_text(encoding="utf-8")
+    coordinator_source, engine, recorder = _statistics_sources()
     assert "def _enabled_app_chart_date_types" in coordinator_source
-    assert "async def _async_http_backfill_period_statistics" in coordinator_source
-    assert "_async_advance_statistics_backfill" in coordinator_source
-    assert "async def _async_import_app_chart_statistics" not in coordinator_source
-    assert "def _current_app_chart_entity_source_batches" not in coordinator_source
+    assert "async def _async_http_backfill_period_statistics" in recorder
+    assert "await self._async_http_backfill_period_statistics(" in engine
+    assert "_async_advance_statistics_backfill" in engine
+    for source in (coordinator_source, engine, recorder):
+        assert "async def _async_import_app_chart_statistics" not in source
+        assert "def _current_app_chart_entity_source_batches" not in source
 
     config_flow_source = (COMPONENT_PATH / "config_flow.py").read_text(encoding="utf-8")
     for key in (
@@ -761,23 +776,22 @@ def test_week_month_year_statistic_polls_are_independent() -> None:
 
 def test_history_import_uses_native_sensor_statistics_only() -> None:
     """Historical curves repair registered native sensor statistics only."""
-    coordinator_source = COORDINATOR_PATH.read_text(encoding="utf-8")
+    coordinator_source, engine, recorder = _statistics_sources()
 
     for removed in (
         "async def _async_import_day_chart_statistics",
         "async def _async_import_app_chart_statistics",
     ):
-        assert removed not in coordinator_source
-    assert "async def _import_collected_repair_buckets" in coordinator_source
-    native_import = coordinator_source.split(
-        "async def _import_collected_repair_buckets", 1
-    )[1].split("\n    async def _async_fill_power_statistic_day", 1)[0]
+        for source in (coordinator_source, engine, recorder):
+            assert removed not in source
+    assert "async def _import_collected_repair_buckets" in engine
+    native_import = engine.split("async def _import_collected_repair_buckets", 1)[1]
     assert "self._energy_statistic_targets" in native_import
     assert "self._async_reconcile_statistic_day" in native_import
     assert "jackery_solarvault:" not in native_import
-    history_import = coordinator_source.split(
+    history_import = recorder.split(
         "async def _async_import_historical_day_chart_statistics_for_device", 1
-    )[1].split("\n    def _verified_historical_day_totals", 1)[0]
+    )[1].split("\n    def _load_native_power_window", 1)[0]
     assert "entity_statistic_id=" not in history_import
 
 

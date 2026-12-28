@@ -2,11 +2,9 @@
 
 These extend :mod:`tests.test_coordinator_local_first_mqtt`. The governing
 invariant is that the HTTP/Layer-3 path stays primary: energy/stat endpoints
-that feed the recorder are *tracked* in a capped backoff window but their next
-scheduled HTTP attempt is never suppressed, while static diagnostic endpoints
-keep the long escalating ladder. Local MQTT counts as "live" on message
-freshness only — a merely-connected broker with no frames must not pause the
-cloud channel.
+that feed the recorder stay eligible except during busy or unsupported
+windows. Static diagnostic endpoints keep the long escalating ladder.
+Local MQTT liveness requires fresh telemetry from the relevant device.
 """
 
 import inspect
@@ -18,6 +16,7 @@ import pytest
 
 from custom_components.jackery_solarvault.client.api import JackeryApiError
 from custom_components.jackery_solarvault.const import (
+    ALARM_HTTP_INTERVAL_SEC,
     MQTT_LIVE_THRESHOLD_SEC,
     PAYLOAD_DYNAMIC_PRICE,
 )
@@ -40,6 +39,7 @@ def _bare_coordinator() -> JackerySolarVaultCoordinator:
     """Create a coordinator shell for backoff/liveness policy helpers."""
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
     coordinator._endpoint_backoff = {}  # ruff: ignore[private-member-access]
+    coordinator._local_mqtt_last_device_telemetry_monotonic = {}  # ruff: ignore[private-member-access]
     coordinator._local_mqtt_last_message_monotonic = float("-inf")  # ruff: ignore[private-member-access]
     return coordinator  # pyrefly: ignore [no-any-return-implicit]
 
@@ -47,6 +47,8 @@ def _bare_coordinator() -> JackerySolarVaultCoordinator:
 def _due_coordinator() -> JackerySolarVaultCoordinator:
     """Create a coordinator shell for slow-cache due-policy helpers."""
     coordinator = _bare_coordinator()
+    coordinator._alarm_http_interval_sec = ALARM_HTTP_INTERVAL_SEC  # ruff: ignore[private-member-access]
+    coordinator._historical_metrics_interval_sec = 1800  # ruff: ignore[private-member-access]
     coordinator._slow_metrics_interval_sec = 120  # ruff: ignore[private-member-access]
     coordinator._price_config_interval_sec = 600  # ruff: ignore[private-member-access]
     coordinator._slow_cache = {}  # ruff: ignore[private-member-access]
@@ -288,14 +290,19 @@ def test_diagnostics_reports_only_live_diagnostic_windows(
 def test_local_mqtt_active_on_fresh_message(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A message inside the live threshold marks local MQTT active."""
+    """Only recent telemetry marks its source device and the aggregate active."""
     _freeze(monkeypatch, _NOW)
     coordinator = _bare_coordinator()
-    coordinator._local_mqtt_last_message_monotonic = _NOW - (  # ruff: ignore[private-member-access]
-        MQTT_LIVE_THRESHOLD_SEC - 1
-    )
-
-    assert coordinator._local_mqtt_is_active() is True  # ruff: ignore[private-member-access]
+    timestamp = _NOW - (MQTT_LIVE_THRESHOLD_SEC - 1)
+    coordinator._local_mqtt_last_message_monotonic = timestamp  # ruff: ignore[private-member-access]
+    is_active = coordinator._local_mqtt_is_active  # ruff: ignore[private-member-access]
+    assert is_active() is False
+    coordinator._local_mqtt_last_device_telemetry_monotonic["device-a"] = timestamp  # ruff: ignore[private-member-access]
+    assert is_active() is True
+    assert is_active(device_id="device-a") is True
+    assert is_active(device_id="device-b") is False
+    assert is_active(timestamp + MQTT_LIVE_THRESHOLD_SEC) is True
+    assert is_active(timestamp + MQTT_LIVE_THRESHOLD_SEC + 1) is False
 
 
 def test_local_mqtt_inactive_on_stale_message(
@@ -304,9 +311,9 @@ def test_local_mqtt_inactive_on_stale_message(
     """A message older than the live threshold is not active."""
     _freeze(monkeypatch, _NOW)
     coordinator = _bare_coordinator()
-    coordinator._local_mqtt_last_message_monotonic = _NOW - (  # ruff: ignore[private-member-access]
-        MQTT_LIVE_THRESHOLD_SEC + 5
-    )
+    timestamp = _NOW - (MQTT_LIVE_THRESHOLD_SEC + 5)
+    coordinator._local_mqtt_last_message_monotonic = timestamp  # ruff: ignore[private-member-access]
+    coordinator._local_mqtt_last_device_telemetry_monotonic["device-a"] = timestamp  # ruff: ignore[private-member-access]
 
     assert coordinator._local_mqtt_is_active() is False  # ruff: ignore[private-member-access]
 
@@ -388,13 +395,10 @@ async def test_dynamic_price_backoff_suppresses_background_refresh_retry(
     hass: HomeAssistant,
 ) -> None:
     """A cold post-boot dynamic-price failure backs off in the background."""
-    coordinator = _bare_coordinator()
+    coordinator = _due_coordinator()
     coordinator.hass = hass
     coordinator._shutdown_started = False  # ruff: ignore[private-member-access]
     coordinator._slow_metrics_bg_task = None  # ruff: ignore[private-member-access]
-    coordinator._slow_metrics_interval_sec = 120  # ruff: ignore[private-member-access]
-    coordinator._price_config_interval_sec = 600  # ruff: ignore[private-member-access]
-    coordinator._slow_cache = {}  # ruff: ignore[private-member-access]
     coordinator._last_stat_import_monotonic = 0.0  # ruff: ignore[private-member-access]
     coordinator._trend_query_kwargs = MagicMock(return_value={})  # ruff: ignore[private-member-access]
     coordinator._app_period_section = MagicMock(  # ruff: ignore[private-member-access]
@@ -442,7 +446,8 @@ async def test_dynamic_price_backoff_suppresses_background_refresh_retry(
     # background refresh — proving its call now carries the backoff key too.
     assert f"dynamic_price:{SYSTEM_ID}" in coordinator._endpoint_backoff  # ruff: ignore[private-member-access]
     calls_after_first_cycle = dynamic_price.call_count
-    assert calls_after_first_cycle >= 1
+    dynamic_price.assert_awaited_once_with(SYSTEM_ID)
+    assert calls_after_first_cycle == 1
 
     coordinator._launch_background_slow_refresh({SYSTEM_ID}, get_with_ttl)  # ruff: ignore[private-member-access]
     second_task = coordinator._slow_metrics_bg_task  # ruff: ignore[private-member-access]

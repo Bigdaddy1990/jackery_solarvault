@@ -1,6 +1,7 @@
 """Optimistic and statistic updates never freeze socket discovery metadata."""
 
 from copy import deepcopy
+from datetime import date
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
@@ -42,6 +43,9 @@ def _coordinator(payload: dict[str, Any]) -> Any:
         "Any", JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
     )
     coordinator.data = {"parent": payload}
+    coordinator._device_index = {}  # ruff: ignore[private-member-access]
+    coordinator._shutdown_started = False  # ruff: ignore[private-member-access]
+    coordinator._local_today = lambda: date(2026, 12, 1)  # ruff: ignore[private-member-access]
     coordinator._push_partial_update = MagicMock(  # ruff: ignore[private-member-access]
         side_effect=lambda data: setattr(coordinator, "data", data)
     )

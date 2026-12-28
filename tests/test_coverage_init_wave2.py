@@ -1303,7 +1303,11 @@ def test_phantom_cleanup_removes_head_unit_duplicate_pack(
     )
 
     remaining = registry.async_get(child.id)
-    assert remaining is None or entry.entry_id not in remaining.config_entries
+    if remaining is not None:
+        if hasattr(remaining, "config_entry_id"):
+            assert remaining.config_entry_id != entry.entry_id
+        else:
+            assert entry.entry_id not in remaining.config_entries
 
 
 async def test_config_entry_device_removal_is_allowed(

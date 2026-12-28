@@ -77,11 +77,28 @@ async def test_socket_statistic_gets_by_socket_id() -> None:
 async def test_ble_ota_versions_posts_version_list() -> None:
     """BLE OTA versions POSTs the version list under the list field."""
     api = _api()
-    resp = {"code": 0}
+    versions = [
+        {FIELD_DEVICE_SN: "SN-9", "status": 0, "version": "v1"},
+        {FIELD_DEVICE_SN: "SN-8", "status": 0, "version": "v2"},
+    ]
+    resp = {"code": 0, FIELD_DATA: [{FIELD_DEVICE_SN: "SN-9"}]}
     post = AsyncMock(return_value=resp)
 
     with patch.object(api, "_post_json", post):
-        result = await api.async_get_ble_ota_versions("v1,v2")
+        result = await api.async_get_ble_ota_versions([row.copy() for row in versions])
 
     assert result is resp
-    post.assert_awaited_once_with(BLE_OTA_VERSIONS_PATH, {FIELD_LIST: "v1,v2"})
+    post.assert_awaited_once_with(BLE_OTA_VERSIONS_PATH, {FIELD_LIST: versions})
+
+
+@pytest.mark.asyncio()
+async def test_ble_ota_versions_rejects_csv_before_post() -> None:
+    """Reject CSV before sending a firmware query."""
+    api = _api()
+    post = AsyncMock()
+    with (
+        patch.object(api, "_post_json", post),
+        pytest.raises(TypeError, match="BLE OTA versions must be a list"),
+    ):
+        await api.async_get_ble_ota_versions("v1,v2")
+    post.assert_not_called()

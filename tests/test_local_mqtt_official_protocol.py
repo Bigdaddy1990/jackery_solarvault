@@ -48,6 +48,7 @@ def test_local_pack_list_body_reaches_pack_extraction(field: str) -> None:
 
 def _coordinator_shell() -> JackerySolarVaultCoordinator:
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
+    cast("Any", vars(coordinator))["_listeners"] = {}
     coordinator._device_index = {_DEVICE_ID: {"device_meta": {"deviceSn": _DEVICE_SN}}}  # ruff: ignore[private-member-access]
     coordinator.data = {
         _DEVICE_ID: {
@@ -63,6 +64,7 @@ def _coordinator_shell() -> JackerySolarVaultCoordinator:
     coordinator._local_mqtt_device_traffic_observed = False  # ruff: ignore[private-member-access]
     coordinator._local_mqtt_device_traffic_observed_ids = set()  # ruff: ignore[private-member-access]
     coordinator._shutdown_started = False  # ruff: ignore[private-member-access]
+    coordinator._device_registry_observer = None  # ruff: ignore[private-member-access]
     cast("Any", coordinator)._local_mqtt_device_token = lambda _device_id: _TOKEN  # ruff: ignore[private-member-access]
     return coordinator  # pyrefly: ignore [no-any-return-implicit]
 
@@ -437,27 +439,61 @@ async def test_topic_serial_is_not_used_as_broker_filter() -> None:
     assert getattr(coordinator, "_local_mqtt_rejection_reasons", {}) == {}
 
 
-@pytest.mark.asyncio()
-async def test_local_poll_publishes_official_request_family() -> None:
-    """The listener actively requests host, system, settings and child data."""
+def _local_poll_setup() -> tuple[JackerySolarVaultCoordinator, AsyncMock, AsyncMock]:
+    """Exercise serial-specific subscriptions without connecting to a broker."""
     coordinator = _coordinator_shell()
-    client = JackeryLocalMqttClient.__new__(JackeryLocalMqttClient)
+    coordinator._device_index[_DEVICE_ID]["device_meta"]["modelCode"] = 3001  # ruff: ignore[private-member-access]
+    client = JackeryLocalMqttClient(MagicMock(), host="mqtt.example")
     client._connected = True  # ruff: ignore[private-member-access]
+    client._client = MagicMock()  # ruff: ignore[private-member-access]
+    subscribe = AsyncMock()
     publish = AsyncMock()
+    cast("Any", client)._async_recover_broker_subscription = subscribe  # ruff: ignore[private-member-access]
     cast("Any", client).async_publish = publish
     coordinator._local_mqtt_client = client  # ruff: ignore[private-member-access]
+    return coordinator, subscribe, publish
+
+
+@pytest.mark.asyncio()
+async def test_local_poll_rejects_cloud_prefix() -> None:
+    """A cloud route must never receive local device tokens or subscriptions."""
+    coordinator, subscribe, publish = _local_poll_setup()
 
     sent = await coordinator.async_poll_local_mqtt_devices("hb/app/user123")
 
-    assert sent == 7  # ruff: ignore[magic-value-comparison]
+    assert sent == 0
+    subscribe.assert_not_called()
+    publish.assert_not_called()
+
+
+@pytest.mark.asyncio()
+async def test_local_poll_publishes_official_request_family() -> None:
+    """Poll host, system, settings, CT family and plugs on the local route."""
+    coordinator, subscribe, publish = _local_poll_setup()
+
+    sent = await coordinator.async_poll_local_mqtt_devices("hb")
+
+    assert [call.args[1] for call in subscribe.await_args_list] == [
+        f"hb/device/{_DEVICE_SN}/event",
+        f"hb/device/{_DEVICE_SN}/status",
+    ]
+    # Jackery-Official/jackery@cba34166, sensor.py, _send_all_poll_requests.
+    expected = [
+        (25, None),
+        (105, None),
+        (2, None),
+        (100, {"devType": 2}),
+        (100, {"devType": 6}),
+    ]
+    assert sent == len(expected)
     calls = publish.await_args_list
-    assert {call.args[1]["type"] for call in calls} == {2, 25, 100, 105}
-    assert [
-        call.args[1]["body"]["devType"]
-        for call in calls
-        if call.args[1]["type"] == 100  # ruff: ignore[magic-value-comparison]
-    ] == [1, 2, 5, 6]
-    assert all(
-        call.args[0] == f"hb/app/user123/device/{_DEVICE_SN}/action" for call in calls
-    )
-    assert all(call.args[1]["token"] == _TOKEN for call in calls)
+    assert [(call.args[1]["type"], call.args[1]["body"]) for call in calls] == expected
+    for request in calls:
+        topic, payload = request.args
+        assert topic == f"hb/device/{_DEVICE_SN}/action"
+        assert payload["token"] == _TOKEN
+        assert payload["eventId"] == 0
+        assert isinstance(payload["messageId"], int)
+        assert isinstance(payload["ts"], int)
+        assert request.kwargs["qos"] == 0
+        assert request.kwargs["retain"] is False

@@ -1,7 +1,8 @@
 """Focused statistic-sensor period resolution regressions."""
 
 from datetime import UTC, date, datetime
-from typing import Literal
+from types import SimpleNamespace
+from typing import Any, Literal, cast
 
 import pytest
 
@@ -202,6 +203,9 @@ def test_ct_period_never_borrows_device_grid_side_when_ct_chart_is_empty(  # ruf
         local_today=date(2026, 8, 21),
         local_daily_raw=None,
         local_period_raw=None,
+    )
+    cast("Any", sensor).coordinator = SimpleNamespace(
+        _local_today=lambda: context.local_today
     )
 
     snapshot = sensor._refresh_cache(context, {})  # ruff: ignore[private-member-access]

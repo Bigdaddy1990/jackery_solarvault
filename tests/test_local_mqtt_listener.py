@@ -50,7 +50,8 @@ class _FakeMqttClient:
     async def __aexit__(self, *_args: object) -> None:
         return None
 
-    async def subscribe(self, topic: str, *, qos: int) -> None:
+    async def subscribe(self, topic: str, *, qos: int, **options: float) -> None:
+        assert options == {"timeout": float("inf")}
         self.subscriptions.append((topic, qos))
 
     async def publish(
@@ -132,18 +133,23 @@ async def test_direct_client_subscribes_and_publishes(
     )
 
     await client.async_start()
-    broker = _FakeMqttClient.instances[-1]
-    assert broker.kwargs["hostname"] == "192.0.2.10"
-    assert broker.subscriptions == [("jackery/device/#", 1)]
+    try:
+        async with asyncio.timeout(1.5):
+            await client._connected_event.wait()  # ruff: ignore[private-member-access]
+        assert client.is_connected
+        broker = _FakeMqttClient.instances[-1]
+        assert broker.kwargs["hostname"] == "192.0.2.10"
+        assert broker.subscriptions == [("jackery/device/#", 1)]
 
-    payload = {"type": 25, "token": "123456789", "body": None}
-    await client.async_publish("hb/device/SERIAL/action", payload, qos=1)
-    topic, encoded, qos, retained = broker.publishes[-1]
-    assert topic == "hb/device/SERIAL/action"
-    assert json.loads(encoded) == payload
-    assert (qos, retained) == (1, False)
+        payload = {"type": 25, "token": "123456789", "body": None}
+        await client.async_publish("hb/device/SERIAL/action", payload, qos=1)
+        topic, encoded, qos, retained = broker.publishes[-1]
+        assert topic == "hb/device/SERIAL/action"
+        assert json.loads(encoded) == payload
+        assert (qos, retained) == (1, False)
 
-    await client.async_stop()
+    finally:
+        await client.async_stop()
     assert not client.is_started
 
 
@@ -159,12 +165,14 @@ async def test_periodic_snapshot_requests_keep_counters_live(
     client.set_snapshot_requester(requester, interval_sec=1)
 
     await client.async_start()
-    async with asyncio.timeout(1.5):
-        while requester.await_count < 2:  # ruff: ignore[async-busy-wait, magic-value-comparison]
-            await asyncio.sleep(0.02)
+    try:
+        async with asyncio.timeout(1.5):
+            while requester.await_count < 2:  # ruff: ignore[async-busy-wait, magic-value-comparison]
+                await asyncio.sleep(0.02)
 
-    assert client.diagnostics_snapshot(redact=False)["periodic_requests_active"]
-    await client.async_stop()
+        assert client.diagnostics_snapshot(redact=False)["periodic_requests_active"]
+    finally:
+        await client.async_stop()
     assert client._periodic_snapshot_task is None  # ruff: ignore[private-member-access]
 
 

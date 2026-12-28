@@ -80,7 +80,8 @@ class _BrokerClient:
     async def __aexit__(self, *_args: object) -> None:
         return None
 
-    async def subscribe(self, topic: str, *, qos: int) -> None:
+    async def subscribe(self, topic: str, *, qos: int, **options: float) -> None:
+        assert options == {"timeout": float("inf")}
         self.subscriptions.append((topic, qos))
         if self.subscribe_error is not None:
             raise self.subscribe_error
@@ -135,7 +136,8 @@ async def test_cloud_session_subscribes_and_delivers_every_payload(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A Cloud session subscribes all app topics and forwards a valid frame."""
-    message_callback = AsyncMock()
+    delivered = asyncio.Event()
+    message_callback = AsyncMock(side_effect=lambda *_args: delivered.set())
     disconnect_callback = AsyncMock()
     client = _client(
         hass,
@@ -157,12 +159,12 @@ async def test_cloud_session_subscribes_and_delivers_every_payload(
     )
 
     session = asyncio.create_task(_run_owned_session(client, topics=topics))
-    for _ in range(10):
-        if message_callback.await_count:
-            break
-        await asyncio.sleep(0)
-    finish_event.set()
-    await session
+    try:
+        await asyncio.wait_for(delivered.wait(), timeout=5.0)
+    finally:
+        finish_event.set()
+        await session
+        await client.async_wait_message_queue_idle()
     await hass.async_block_till_done()
 
     assert broker.subscriptions == [(topic, 0) for topic in topics]
@@ -207,14 +209,15 @@ async def test_stop_does_not_cancel_pending_cloud_subscription(
 
     class _SlowBroker(_BrokerClient):
         @override
-        async def subscribe(self, topic: str, *, qos: int) -> None:
+        async def subscribe(self, topic: str, *, qos: int, **options: float) -> None:
+            assert options == {"timeout": float("inf")}
             subscribe_started.set()
             try:
                 await release_subscribe.wait()
             except asyncio.CancelledError:
                 subscribe_cancelled.set()
                 raise
-            await super().subscribe(topic, qos=qos)
+            await super().subscribe(topic, qos=qos, **options)
 
     broker = _SlowBroker()
     monkeypatch.setattr(mqtt_push.aiomqtt, "Client", lambda **_kwargs: broker)
@@ -301,12 +304,18 @@ async def test_publish_error_invalidates_only_current_cloud_session(
     client._connected = True  # ruff: ignore[private-member-access]
     client._connected_event.set()  # ruff: ignore[private-member-access]
 
-    with pytest.raises(RuntimeError, match="MQTT publish failed: socket lost"):
+    with pytest.raises(RuntimeError) as caught:
         await client.async_publish_json("hb/app/user/action", {"cmd": 110})
+
+    assert str(caught.value) == "MQTT publish failed: MqttError: **REDACTED**"
+    assert isinstance(caught.value.__cause__, MqttError)
+    assert str(caught.value.__cause__) == "socket lost"
 
     assert client.is_connected is False
     assert not client._connected_event.is_set()  # ruff: ignore[private-member-access]
-    assert client.diagnostics_snapshot()["last_error"] == "publish failed: socket lost"
+    assert client.diagnostics_snapshot()["last_error"] == (
+        "publish failed: MqttError: **REDACTED**"
+    )
 
 
 async def test_publish_rejects_session_generation_change_while_waiting(

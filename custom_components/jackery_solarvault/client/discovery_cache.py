@@ -1,15 +1,9 @@
 """Persistent discovery cache for local offline startup."""
 
-
-
 import asyncio
 import copy
 import logging
-from collections.abc import Mapping
-from typing import Any, Final, TYPE_CHECKING
-
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
+from typing import TYPE_CHECKING, Any, Final
 
 from ..const import (
     CACHE_ENTRIES_KEY,
@@ -18,6 +12,7 @@ from ..const import (
     DISCOVERY_CACHE_STORAGE_KEY,
     DOMAIN,
 )
+from .storage import JackeryStore as Store
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant

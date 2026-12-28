@@ -46,7 +46,12 @@ async def test_system_id_dict_endpoints(method: str, path: str) -> None:
         result = await getattr(api, method)(_SYS)
 
     assert result == payload
-    get_json.assert_awaited_once_with(path, params={FIELD_SYSTEM_ID: _SYS})
+    if path == SYSTEM_STATISTIC_PATH:
+        get_json.assert_awaited_once_with(
+            path, params={FIELD_SYSTEM_ID: _SYS}, retry_transport_once=True
+        )
+    else:
+        get_json.assert_awaited_once_with(path, params={FIELD_SYSTEM_ID: _SYS})
 
 
 @pytest.mark.asyncio()

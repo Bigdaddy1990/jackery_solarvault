@@ -19,31 +19,31 @@ def test_local_and_third_party_mqtt_credentials_redacted_from_options() -> None:
     `async_get_config_entry_diagnostics` redacts `entry.options` with
     `async_redact_data(dict(entry.options), active_redact_keys(entry))`
     (diagnostics.py). Every credential-bearing MQTT broker option key —
-    both the canonical local-broker keys and their legacy
-    ``third_party_mqtt_*`` aliases, which are also real persisted option
+    both the legacy local-broker keys and the
+    ``third_party_mqtt_*`` keys, which are also real persisted option
     keys for the separate third-party-broker feature — must be listed in
     `REDACT_KEYS`, or a diagnostics export leaks broker passwords/tokens
     in cleartext.
     """
     entry = SimpleNamespace(
         options={
-            CONF_THIRD_PARTY_MQTT_IP: "192.168.1.50",
-            CONF_THIRD_PARTY_MQTT_USERNAME: "mqtt-user",
-            CONF_THIRD_PARTY_MQTT_PASSWORD: "super-secret",
-            CONF_THIRD_PARTY_MQTT_IP: "192.168.1.60",  # ruff: ignore[multi-value-repeated-key-variable]
-            CONF_THIRD_PARTY_MQTT_USERNAME: "third-party-user",  # ruff: ignore[multi-value-repeated-key-variable]
-            CONF_THIRD_PARTY_MQTT_PASSWORD: "third-party-secret",  # ruff: ignore[multi-value-repeated-key-variable]
+            "local_mqtt_host": "192.168.1.50",
+            "local_mqtt_username": "mqtt-user",
+            "local_mqtt_password": "super-secret",
+            CONF_THIRD_PARTY_MQTT_IP: "192.168.1.60",
+            CONF_THIRD_PARTY_MQTT_USERNAME: "third-party-user",
+            CONF_THIRD_PARTY_MQTT_PASSWORD: "third-party-secret",
             CONF_THIRD_PARTY_MQTT_TOKEN: "third-party-token",
         },
     )
 
     redacted = async_redact_data(dict(entry.options), active_redact_keys())
 
-    assert redacted[CONF_THIRD_PARTY_MQTT_IP] == "192.168.1.60"
-    assert redacted[CONF_THIRD_PARTY_MQTT_USERNAME] == "third-party-user"
-    assert redacted[CONF_THIRD_PARTY_MQTT_PASSWORD] == REDACTED
-    assert redacted[CONF_THIRD_PARTY_MQTT_IP] == "192.168.1.60"
-    assert redacted[CONF_THIRD_PARTY_MQTT_USERNAME] == "third-party-user"
+    assert redacted["local_mqtt_host"] == REDACTED
+    assert redacted["local_mqtt_username"] == REDACTED
+    assert redacted["local_mqtt_password"] == REDACTED
+    assert redacted[CONF_THIRD_PARTY_MQTT_IP] == REDACTED
+    assert redacted[CONF_THIRD_PARTY_MQTT_USERNAME] == REDACTED
     assert redacted[CONF_THIRD_PARTY_MQTT_PASSWORD] == REDACTED
     assert redacted[CONF_THIRD_PARTY_MQTT_TOKEN] == REDACTED
 

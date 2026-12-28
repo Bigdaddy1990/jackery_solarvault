@@ -118,6 +118,7 @@ def test_battery_pack_merge_prunes_persisted_request_selector() -> None:
 def test_parent_serial_repeated_on_mqtt_pack_rows_keeps_all_packs() -> None:
     """The parent serial on each row is not a unique pack identity."""
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
+    coordinator.data = {}
     rows = [{FIELD_DEVICE_SN: "head", FIELD_OUT_PW: power} for power in (107, 99, 128)]
     normalized = coordinator._drop_head_unit_packs(  # ruff: ignore[private-member-access]
         rows,
@@ -164,6 +165,7 @@ def test_battery_pack_temperature_is_also_a_diagnostic_attribute() -> None:
     )
     sensor = JackeryBatteryPackSensor.__new__(JackeryBatteryPackSensor)
     sensor._pack_index = 1  # ruff: ignore[private-member-access]
+    sensor._pack_sn = None  # ruff: ignore[private-member-access]
     sensor.entity_description = diagnostic
     attrs = sensor._attrs_from_pack({"cellTemp": 259})  # ruff: ignore[private-member-access]
     assert attrs["cell_temperature"] == pytest.approx(25.9)

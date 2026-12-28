@@ -25,7 +25,10 @@ from custom_components.jackery_solarvault.switch import (
     JackerySmartPlugSwitch,
     JackerySwitchDescription,
 )
-from custom_components.jackery_solarvault.util import payload_has_home_payload_evidence
+from custom_components.jackery_solarvault.util import (
+    is_portable_payload,
+    payload_has_home_payload_evidence,
+)
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 
 if TYPE_CHECKING:
@@ -114,9 +117,9 @@ def test_payload_family_detection_prefers_home_evidence() -> None:
             PAYLOAD_DISCOVERY_SOURCE: DISCOVERY_SOURCE_LEGACY_BIND_LIST,
         }
     }
-    assert switch_mod._is_portable_payload(portable) is True  # ruff: ignore[private-member-access]
+    assert is_portable_payload(portable) is True
     assert (
-        switch_mod._is_portable_payload(  # ruff: ignore[private-member-access]
+        is_portable_payload(
             portable,
             {"swEps": 1},
         )
@@ -131,7 +134,7 @@ def test_payload_family_detection_prefers_home_evidence() -> None:
         # pyrefly: ignore [missing-attribute]
         payload_has_home_payload_evidence({"http_properties": {"batSoc": 50}}) is True
     )
-    assert switch_mod._is_portable_payload({}) is False  # ruff: ignore[private-member-access]
+    assert is_portable_payload({}) is False
 
 
 def test_description_resolves_app_and_transport_sources() -> None:

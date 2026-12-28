@@ -122,7 +122,7 @@ def _capture_named_background_task(captured: dict[str, Any], wanted_prefix: str)
 
 def _symmetry_side_effect(*, device_sn: str, **_kwargs: Any) -> dict[str, Any]:
     """Fail every call attributed to device A, succeed for device B."""
-    if device_sn == _DEVICE_A_ID:
+    if device_sn == _DEVICE_A_SN:
         raise _UNSUPPORTED_ERROR
     return {}
 
@@ -139,11 +139,8 @@ async def test_symmetry_backoff_does_not_suppress_sibling_device(
         async_get_symmetry_stat=AsyncMock(side_effect=_symmetry_side_effect),
     )
     coordinator, entry, _api = await setup_update_cycle_coordinator(hass, api=api)
-    # ``self.data`` only needs the device keys to exist so the symmetry
-    # fetcher's ``self.data[dev_id]`` lookup does not raise; the real
-    # per-device snapshot has no top-level FIELD_DEVICE_SN key either (it
-    # lives nested under PAYLOAD_DEVICE), so production already falls back to
-    # ``dev_id`` here — the mock's side effect above matches that.
+    # The HTTP statistics poll resolves the host serial from discovery
+    # when the property payload contains only the device ID.
     coordinator.data = {_DEVICE_A_ID: {}, _DEVICE_B_ID: {}}
 
     captured: dict[str, Any] = {}
@@ -167,13 +164,19 @@ async def test_symmetry_backoff_does_not_suppress_sibling_device(
     a_calls = [
         call
         for call in api.async_get_symmetry_stat.await_args_list
-        if call.kwargs.get("device_sn") == _DEVICE_A_ID
+        if call.kwargs.get("device_sn") == _DEVICE_A_SN
     ]
     b_calls = [
         call
         for call in api.async_get_symmetry_stat.await_args_list
-        if call.kwargs.get("device_sn") == _DEVICE_B_ID
+        if call.kwargs.get("device_sn") == _DEVICE_B_SN
     ]
+    assert {
+        call.kwargs["device_sn"] for call in api.async_get_symmetry_stat.await_args_list
+    } == {
+        _DEVICE_A_SN,
+        _DEVICE_B_SN,
+    }
     assert a_calls, "sanity: device A's symmetry endpoint must have been attempted"
     assert b_calls, (
         "device B's symmetry endpoint must still be fetched after device A's "

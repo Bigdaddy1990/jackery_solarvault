@@ -8,6 +8,7 @@ stale snapshots until their TTL lapses.
 
 import asyncio
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
 from custom_components.jackery_solarvault.const import (
@@ -53,6 +54,7 @@ def _coordinator(data: dict[str, dict[str, Any]] | None = None) -> Any:
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
     shell = cast("Any", coordinator)
     shell.data = data
+    shell.hass = SimpleNamespace(config=SimpleNamespace(time_zone="UTC"))
     shell._shutdown_started = False  # ruff: ignore[private-member-access]
     shell._property_overrides = {}  # ruff: ignore[private-member-access]
     shell._price_overrides = {}  # ruff: ignore[private-member-access]

@@ -26,6 +26,9 @@ def _make_coordinator_stub() -> JackerySolarVaultCoordinator:
     from types import SimpleNamespace  # ruff: ignore[import-outside-top-level]
 
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
+    coordinator.hass = cast(
+        "HomeAssistant", SimpleNamespace(config=SimpleNamespace(time_zone="UTC"))
+    )
     coordinator._shutdown_started = False  # ruff: ignore[private-member-access]
     coordinator.data = {}
     coordinator._device_index = {}  # ruff: ignore[private-member-access]
@@ -128,7 +131,7 @@ async def test_merge_concurrent_updates_prioritizes_http_properties() -> None:  
         side_effect=lambda *args, **kwargs: args[1]
     )
     coordinator._concurrent_property_delta_metadata = MagicMock(  # ruff: ignore[private-member-access]
-        return_value=(TransportSource.HTTP, datetime.now())
+        return_value=(TransportSource.HTTP, datetime.now(), "unknown", None, None)
     )
 
     merged = coordinator._merge_concurrent_coordinator_updates(baseline, result)  # ruff: ignore[private-member-access]
@@ -183,7 +186,6 @@ async def test_shadow_queries_do_not_block_primary_http() -> None:  # ruff: igno
     """  # ruff: ignore[incorrect-blank-line-after-docstring-summary]
     # Test that _schedule_background_once is called for shadow queries
     # by mocking the relevant internal methods
-    from types import SimpleNamespace  # ruff: ignore[import-outside-top-level]
     from unittest.mock import Mock  # ruff: ignore[import-outside-top-level]
 
     coordinator = _make_coordinator_stub()
@@ -194,10 +196,6 @@ async def test_shadow_queries_do_not_block_primary_http() -> None:  # ruff: igno
     # pyrefly: ignore [bad-assignment]
     coordinator._device_index = {"sys1": ["dev1"]}  # ruff: ignore[private-member-access]
     coordinator.data = {"dev1": {"device_sn": "sn1"}}
-    # Add hass for _local_timezone
-    coordinator.hass = cast(
-        "HomeAssistant", SimpleNamespace(config=SimpleNamespace(time_zone="UTC"))
-    )
     # Add _local_today method mock
     coordinator._local_today = Mock(return_value=datetime.now().date())  # ruff: ignore[private-member-access]
     # Add _cached_date for _async_update_data_guarded
@@ -295,7 +293,7 @@ async def test_merge_handles_missing_property_source_state() -> None:  # ruff: i
         side_effect=lambda *args, **kwargs: args[1]
     )
     coordinator._concurrent_property_delta_metadata = MagicMock(  # ruff: ignore[private-member-access]
-        return_value=(None, None)
+        return_value=(None, None, "unknown", None, None)
     )
 
     merged = coordinator._merge_concurrent_coordinator_updates(baseline, result)  # ruff: ignore[private-member-access]

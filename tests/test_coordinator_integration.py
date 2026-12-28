@@ -30,7 +30,13 @@ _TEST_HTTP_DATA = {
 
 def _cancel_poll_watchdog(coordinator: JackerySolarVaultCoordinator) -> None:
     """Cancel constructor-owned timers in these lightweight coordinator tests."""
-    for attribute in ("_poll_watchdog_unsub", "_mqtt_poll_unsub"):
+    for attribute in (
+        "_poll_watchdog_unsub",
+        "_mqtt_poll_unsub",
+        "_statistics_http_unsub",
+        "_ble_poll_unsub",
+        "_local_mqtt_repair_unsub",
+    ):
         obj = getattr(coordinator, attribute, None)
         if obj is not None:
             obj()

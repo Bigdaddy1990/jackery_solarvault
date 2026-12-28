@@ -279,6 +279,7 @@ async def test_ble_start_rechecks_shutdown_after_executor_import() -> None:
         options={CONF_ENABLE_BLE_TRANSPORT: True},
     )
     coordinator._ble_start_lock = asyncio.Lock()  # ruff: ignore[private-member-access]
+    coordinator._ble_ota_pending = {}  # ruff: ignore[private-member-access]
     coordinator._ble_listener = None  # ruff: ignore[private-member-access]
     coordinator._shutdown_started = False  # ruff: ignore[private-member-access]
     coordinator._device_index = {"dev": {}}  # ruff: ignore[private-member-access]
@@ -332,6 +333,7 @@ async def test_partial_ble_start_cleanup_failure_retains_exact_owner() -> None:
         options={CONF_ENABLE_BLE_TRANSPORT: True},
     )
     coordinator._ble_start_lock = asyncio.Lock()  # ruff: ignore[private-member-access]
+    coordinator._ble_ota_pending = {}  # ruff: ignore[private-member-access]
     coordinator._ble_listener = None  # ruff: ignore[private-member-access]
     coordinator._shutdown_started = False  # ruff: ignore[private-member-access]
     coordinator._device_index = {"dev": {}}  # ruff: ignore[private-member-access]

@@ -143,6 +143,11 @@ jobs:
             requirements-test.txt
             pyproject.toml
 
+      - name: Create isolated test environment
+        run: |
+          python -m venv "$RUNNER_TEMP/pytest-venv"
+          echo "$RUNNER_TEMP/pytest-venv/bin" >> "$GITHUB_PATH"
+
       - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip

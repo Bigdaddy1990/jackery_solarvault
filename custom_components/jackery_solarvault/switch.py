@@ -47,6 +47,7 @@ from .const import (
     FIELD_SOCKET_PRIORITY,
     FIELD_SPH,
     FIELD_SPH_PC,
+    FIELD_SRFC,
     FIELD_SW,
     FIELD_SWITCH_STATE,
     FIELD_SYS_SWITCH,
@@ -55,6 +56,8 @@ from .const import (
     FIELD_WPS,
     MANUFACTURER,
     PAYLOAD_CIRCUIT_PROPERTY,
+    PORTABLE_OUTPUT_PRIORITY_MODELS,
+    PORTABLE_RESERVE_MODELS,
     SUBDEVICE_DEV_TYPE_BREAKER,
 )
 from .coordinator import (
@@ -99,7 +102,6 @@ from .util import (
     append_unique_entity,
     async_setup_entity_discovery,
     circuit_id,
-    is_portable_payload as _is_portable_payload,
     safe_bool,
     sorted_circuits,
     stable_subdevice_key,
@@ -223,6 +225,60 @@ class JackerySwitch(JackeryEntity, SwitchEntity):
             raise_entity_action_error(self.entity_description.key, self._device_id, err)
 
 
+class JackeryBoxChargeNowSwitch(JackerySwitch):
+    """Box charge-now control requiring fresh App safety evidence."""
+
+    @property
+    def available(self) -> bool:
+        state = self.is_on
+        return (
+            state is not None
+            and self.coordinator.device_family(self._device_id) == "box"
+            and self.coordinator.property_fields_match_family(self._device_id, ("rc",))
+            and self.coordinator.box_charge_now_allowed(
+                self._device_id, not state, require_rc=True
+            )
+            and super().available
+        )
+
+
+class JackeryPortableEmergencySwitch(JackerySwitch):
+    """Switch restricted to Portable models supporting emergency discharge."""
+
+    @property
+    def available(self) -> bool:
+        """Hide the switch if its device family or model changes."""
+        return (
+            self.coordinator.device_family(self._device_id) == "portable"
+            and self.coordinator.device_model_code(self._device_id)
+            in PORTABLE_RESERVE_MODELS
+            and super().available
+        )
+
+
+_PORTABLE_PRIORITY_SWITCH_FIELDS = {
+    "portable_output_priority_switch": "outPrio",
+    "portable_ac1_priority_switch": "oac1Prio",
+    "portable_ac2_priority_switch": "oac2Prio",
+    "portable_dc_priority_switch": "odcPrio",
+}
+
+
+class JackeryPortablePrioritySwitch(JackerySwitch):
+    """App priority switch bound to model and field ownership."""
+
+    @property
+    def available(self) -> bool:
+        field = _PORTABLE_PRIORITY_SWITCH_FIELDS[self.entity_description.key]
+        return (
+            self.coordinator.device_family(self._device_id) == "portable"
+            and self.coordinator.device_model_code(self._device_id)
+            in PORTABLE_OUTPUT_PRIORITY_MODELS
+            and self.coordinator.property_fields_match_family(self._device_id, (field,))
+            and super().available
+        )
+
+
 class JackerySmartPlugSwitch(JackeryEntity, SwitchEntity):
     """Writable switch for one smart-plug subdevice."""
 
@@ -277,10 +333,14 @@ class JackerySmartPlugSwitch(JackeryEntity, SwitchEntity):
     @override
     def _source_capability_contract(
         self,
+        *,
+        command_fields_only: bool = False,
     ) -> tuple[bool, tuple[str, ...], tuple[str, ...], tuple[str, ...], bool]:
         """Refresh executable sources before availability or capability checks."""
         self.command_sources = self._current_command_sources()
-        return super()._source_capability_contract()
+        return super()._source_capability_contract(
+            command_fields_only=command_fields_only
+        )
 
     @staticmethod
     def _is_cloud_plug(plug: dict[str, Any]) -> bool:
@@ -294,8 +354,6 @@ class JackerySmartPlugSwitch(JackeryEntity, SwitchEntity):
     def is_on(self) -> bool | None:
         """Determine whether the smart plug's output is active."""
         raw = self._plug.get(FIELD_SWITCH_STATE)
-        if raw is None:
-            raw = self._plug.get(FIELD_SYS_SWITCH)
         return safe_bool(raw)
 
     @staticmethod
@@ -437,15 +495,25 @@ class JackeryBreakerSwitch(JackeryEntity, SwitchEntity):
 
     async def async_turn_on(self, **kwargs: object) -> None:
         """Close the breaker relay."""
-        await self.coordinator.async_set_breaker_switch(
-            self._device_id, self._breaker_id, True
-        )
+        try:
+            await self.coordinator.async_set_breaker_switch(
+                self._device_id, self._breaker_id, True
+            )
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+            raise_entity_action_error(
+                f"{self._breaker_key}_switch", self._device_id, err
+            )
 
     async def async_turn_off(self, **kwargs: object) -> None:
         """Open the breaker relay."""
-        await self.coordinator.async_set_breaker_switch(
-            self._device_id, self._breaker_id, False
-        )
+        try:
+            await self.coordinator.async_set_breaker_switch(
+                self._device_id, self._breaker_id, False
+            )
+        except Exception as err:  # ruff: ignore[catch-exception-or-base-exception]
+            raise_entity_action_error(
+                f"{self._breaker_key}_switch", self._device_id, err
+            )
 
     def _build_breaker_device_info(
         self,
@@ -562,6 +630,7 @@ class JackerySmartPlugPrioritySwitch(JackerySmartPlugSwitch):
 
 # Home Assistant invokes platform setup as an awaitable callback.
 _SWITCH_GATING: dict[str, Callable[[dict[str, Any], bool], bool]] = {
+    "box_charge_now_control": lambda props, _advanced: "rc" in props,
     "eps_output": lambda _props, _advanced: True,
     "auto_standby_set": lambda props, advanced: (
         advanced or FIELD_IS_AUTO_STANDBY in props or FIELD_AUTO_STANDBY in props
@@ -664,12 +733,39 @@ def _collect_switch_entities(
     entities: list[SwitchEntity] = []
     for dev_id, payload in (coordinator.data or {}).items():
         props = payload_properties_for_sources(payload)
-        is_portable = _is_portable_payload(payload, props)
+        family = coordinator.device_family(dev_id)
+        if family == "unknown":
+            continue
+        is_portable = family == "portable"
         supports_advanced = coordinator.device_supports_advanced(dev_id)
         for description in SWITCH_DESCRIPTIONS:
             portable_description = description.key.startswith("portable_")
             if portable_description != is_portable:
                 continue
+            switch_type: type[JackerySwitch] = JackerySwitch
+            if description.key == "box_charge_now_control":
+                if family != "box" or coordinator.device_model_code(dev_id) not in {
+                    2001,
+                    2002,
+                }:
+                    continue
+                switch_type = JackeryBoxChargeNowSwitch
+            priority_field = _PORTABLE_PRIORITY_SWITCH_FIELDS.get(description.key)
+            if priority_field is not None:
+                if (
+                    coordinator.device_model_code(dev_id)
+                    not in PORTABLE_OUTPUT_PRIORITY_MODELS
+                    or props.get(priority_field) is None
+                ):
+                    continue
+                switch_type = JackeryPortablePrioritySwitch
+            if description.key == "portable_emergency_full_discharge":
+                if (
+                    coordinator.device_model_code(dev_id) not in PORTABLE_RESERVE_MODELS
+                    or props.get(FIELD_SRFC) is None
+                ):
+                    continue
+                switch_type = JackeryPortableEmergencySwitch
             predicate = _SWITCH_GATING.get(description.key)
             if portable_description or (
                 predicate is not None and predicate(props, supports_advanced)
@@ -677,7 +773,7 @@ def _collect_switch_entities(
                 _append_switch_entity(
                     entities,
                     seen_unique_ids,
-                    JackerySwitch(coordinator, dev_id, description),
+                    switch_type(coordinator, dev_id, description),
                 )
         if is_portable:
             continue
@@ -698,7 +794,7 @@ def _collect_switch_entities(
     return entities
 
 
-async def async_setup_entry(  # ruff:ignore[unused-async]
+async def async_setup_entry(  # ruff: ignore[unused-async]
     hass: HomeAssistant,
     entry: JackeryConfigEntry,
     async_add_entities: AddEntitiesCallback,
@@ -711,8 +807,42 @@ async def async_setup_entry(  # ruff:ignore[unused-async]
         """Collect switches from the current coordinator payload."""
         return _collect_switch_entities(coordinator, seen_unique_ids)
 
+    def _switch_eligibility() -> tuple[
+        tuple[str, str, int | None, tuple[str, ...]], ...
+    ]:
+        """Detect newly supported switches without tracking live state values."""
+        eligible = []
+        for device_id, payload in sorted((coordinator.data or {}).items()):
+            family = coordinator.device_family(device_id)
+            if family == "unknown":
+                continue
+            model = coordinator.device_model_code(device_id)
+            props = payload_properties_for_sources(payload)
+            if family == "portable":
+                keys = tuple(
+                    field
+                    for field in (
+                        *_PORTABLE_PRIORITY_SWITCH_FIELDS.values(),
+                        FIELD_SRFC,
+                    )
+                    if props.get(field) is not None
+                )
+            else:
+                advanced = coordinator.device_supports_advanced(device_id)
+                keys = tuple(
+                    key
+                    for key, predicate in _SWITCH_GATING.items()
+                    if predicate(props, advanced)
+                )
+            eligible.append((device_id, family, model, keys))
+        return tuple(eligible)
+
     async_setup_entity_discovery(
-        entry, coordinator, _collect_entities, async_add_entities
+        entry,
+        coordinator,
+        _collect_entities,
+        async_add_entities,
+        eligibility_signature=_switch_eligibility,
     )
 
 

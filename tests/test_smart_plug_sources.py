@@ -1,6 +1,8 @@
 """Smart-plug entities keep their physical identity across payload sources."""
 
 from copy import deepcopy
+from datetime import date
+import hashlib
 from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
@@ -41,6 +43,7 @@ from custom_components.jackery_solarvault.coordinator import (
 )
 from custom_components.jackery_solarvault.util import smart_plug_serial
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util import dt as dt_util
 
 _DEVICE = "parent-1"
 _SERIAL = "PLUG-A"
@@ -83,6 +86,10 @@ def _coordinator(payload: dict[str, Any]) -> MagicMock:
     coordinator.data = {_DEVICE: payload}
     coordinator.last_update_success = True
     coordinator.config_entry = None
+    coordinator._resolve_device_sn.return_value = "parent"  # ruff: ignore[private-member-access]
+    coordinator._http_parent_identity_epochs = {}  # ruff: ignore[private-member-access]
+    coordinator._system_binding_epochs = {}  # ruff: ignore[private-member-access]
+    coordinator._subdevice_stat_id.return_value = "stat-id-a"  # ruff: ignore[private-member-access]
     coordinator.is_device_reachable.return_value = True
     coordinator.device_supports_advanced.return_value = False
     coordinator.async_add_listener.return_value = lambda: None
@@ -161,7 +168,17 @@ def test_runtime_source_changes_preserve_values_and_physical_identity(
             serial_field: _SERIAL,
             FIELD_IP: value,
             FIELD_OP: value,
+            FIELD_DEVICE_ID: "stat-id-a",
             FIELD_TODAY_ENERGY: float(value),
+            "_jackery_http_today_energy_receipt": {
+                "field": FIELD_TODAY_ENERGY,
+                "day": dt_util.now().date().isoformat(),
+                "value": float(value),
+                "parent_serial": "parent",
+                "parent_epoch": 0,
+                "plug_serial": _SERIAL.casefold(),
+                "stat_id": "stat-id-a",
+            },
             FIELD_TOTAL_ENERGY: 9.0 + value,
             FIELD_SYS_SWITCH: int(value != 0),
             FIELD_SOCKET_PRIORITY: int(value != 0),
@@ -514,6 +531,10 @@ async def test_socket_statistics_enrich_discovery_only_sources() -> None:
         before = deepcopy(entry)
         coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
         mutable = cast("Any", coordinator)
+        mutable.data = {_DEVICE: entry}
+        mutable._device_index = {}  # ruff: ignore[private-member-access]
+        mutable._shutdown_started = False  # ruff: ignore[private-member-access]
+        mutable._local_today = lambda: date(2026, 12, 1)  # ruff: ignore[private-member-access]
         mutable._slow_cache = {}  # ruff: ignore[private-member-access]
         mutable._slow_metrics_interval_sec = 60  # ruff: ignore[private-member-access]
         mutable.api = MagicMock()
@@ -529,7 +550,10 @@ async def test_socket_statistics_enrich_discovery_only_sources() -> None:
         mutable._async_get_with_ttl_for.assert_awaited_once()  # ruff: ignore[private-member-access]
         await_args = mutable._async_get_with_ttl_for.await_args  # ruff: ignore[private-member-access]
         assert await_args is not None
-        assert await_args.args[1] == "smart_socket_statistic:stat-id-a"
+        owner = ((None, 0, None), "plug-a")
+        digest = hashlib.sha256(repr(owner).encode()).hexdigest()
+        expected_key = f"smart_socket_statistic:stat-id-a:2026-12-01:{digest}"
+        assert await_args.args[1] == expected_key
         for key, value in before.items():
             assert entry[key] == value
 
@@ -540,6 +564,10 @@ async def test_statistics_never_borrow_the_only_other_socket_id() -> None:
     entry[PAYLOAD_SMART_PLUGS] = [_plug()]
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
     mutable = cast("Any", coordinator)
+    mutable.data = {_DEVICE: entry}
+    mutable._device_index = {}  # ruff: ignore[private-member-access]
+    mutable._shutdown_started = False  # ruff: ignore[private-member-access]
+    mutable._local_today = lambda: date(2026, 12, 1)  # ruff: ignore[private-member-access]
     mutable._slow_cache = {}  # ruff: ignore[private-member-access]
     mutable._slow_metrics_interval_sec = 60  # ruff: ignore[private-member-access]
     mutable.api = MagicMock()
@@ -555,7 +583,10 @@ async def test_statistics_never_borrow_the_only_other_socket_id() -> None:
     mutable._async_get_with_ttl_for.assert_awaited_once()  # ruff: ignore[private-member-access]
     await_args = mutable._async_get_with_ttl_for.await_args  # ruff: ignore[private-member-access]
     assert await_args is not None
-    assert await_args.args[1] == "smart_socket_statistic:stat-id-b"
+    owner = ((None, 0, None), "plug-b")
+    digest = hashlib.sha256(repr(owner).encode()).hexdigest()
+    expected_key = f"smart_socket_statistic:stat-id-b:2026-12-01:{digest}"
+    assert await_args.args[1] == expected_key
 
 
 @pytest.mark.parametrize(

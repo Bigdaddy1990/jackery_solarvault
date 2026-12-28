@@ -9,6 +9,7 @@ Layer-5 transport that must never gate the HTTP path or open HA reauth.
 
 import asyncio
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -16,6 +17,7 @@ import pytest
 from pytest_homeassistant.common import async_fire_time_changed
 
 from custom_components.jackery_solarvault.const import (
+    CONF_THIRD_PARTY_MQTT_ENABLE,
     MQTT_CREDENTIAL_CLIENT_ID,
     MQTT_CREDENTIAL_PASSWORD,
     MQTT_CREDENTIAL_USERNAME,
@@ -52,6 +54,7 @@ def _fake_mqtt(*, connected: bool = False, last_error: Any = None) -> MagicMock:
     mqtt.is_connected = connected
     mqtt.is_started = connected
     mqtt.async_start = AsyncMock(return_value=None)
+    mqtt.async_stop = AsyncMock(return_value=None)
     mqtt.async_wait_until_connected = AsyncMock(return_value=None)
     mqtt.diagnostics = {"last_error": last_error} if last_error else {}
     mqtt.consecutive_auth_failures = 0
@@ -115,7 +118,6 @@ async def test_mqtt_pack_poll_clock_survives_http_stall(
             pack_requested.set()
 
     mqtt.async_publish_json = AsyncMock(side_effect=published)
-    mqtt.async_stop = AsyncMock()
     monkeypatch.setattr(coordinator, "_mqtt", mqtt)
     coordinator.api.get_cached_mqtt_credentials.return_value = _credential_dict()
     coordinator.api.async_get_device_property.side_effect = stalled_property
@@ -129,6 +131,7 @@ async def test_mqtt_pack_poll_clock_survives_http_stall(
         await asyncio.wait_for(pack_requested.wait(), timeout=2)
         assert not primary.done()
     finally:
+        http_release.set()
         primary.cancel()
         await asyncio.gather(primary, return_exceptions=True)
 
@@ -415,7 +418,7 @@ async def test_mqtt_connected_records_success_and_queries_missing(
         await coordinator._async_mqtt_connected()  # ruff: ignore[private-member-access]
 
     assert coordinator._mqtt_mgr.fingerprint == fingerprint  # ruff: ignore[private-member-access]
-    schedule_config.assert_called_once()
+    schedule_config.assert_called_once_with()
     query_system.assert_awaited_once_with(
         force=True,
         ensure_mqtt=False,
@@ -434,6 +437,39 @@ async def test_mqtt_connected_records_success_and_queries_missing(
         allow_ble=False,
         snapshot={"device-1": {}},
     )
+
+
+@pytest.mark.asyncio()
+async def test_local_repair_schedules_one_retry_after_transport_failure(
+    coordinator: Any,
+) -> None:
+    """An opted-in local repair tick owns the retry independently of Cloud."""
+    entry = SimpleNamespace(options={CONF_THIRD_PARTY_MQTT_ENABLE: False}, data={})
+    with (
+        patch.object(coordinator, "entry", entry),
+        patch.object(
+            coordinator, "_local_mqtt_stale_bridge_rearm_due", return_value=False
+        ),
+        patch.object(
+            coordinator,
+            "_local_mqtt_config_diagnostics",
+            {"last_status": "transport_failed"},
+        ),
+        patch.object(
+            coordinator,
+            "async_schedule_local_mqtt_device_config",
+            return_value=None,
+        ) as schedule_config,
+    ):
+        now = dt_util.utcnow()
+        repair = coordinator._async_poll_local_mqtt_repair  # ruff: ignore[private-member-access]
+        await repair(now)
+        schedule_config.assert_not_called()
+        entry.options[CONF_THIRD_PARTY_MQTT_ENABLE] = True
+        await repair(now)
+        await repair(now)
+
+    schedule_config.assert_called_once_with()
 
 
 @pytest.mark.asyncio()
@@ -456,7 +492,7 @@ async def test_mqtt_birth_and_poll_overlap_share_one_query_flight(
             coordinator,
             "async_schedule_local_mqtt_device_config",
             return_value=None,
-        ),
+        ) as schedule_config,
         patch.object(
             coordinator,
             "_async_query_third_party_mqtt_configs",
@@ -478,19 +514,29 @@ async def test_mqtt_birth_and_poll_overlap_share_one_query_flight(
             AsyncMock(return_value=None),
         ) as query_weather,
     ):
-        connect_task = asyncio.create_task(coordinator._async_mqtt_connected())  # ruff: ignore[private-member-access]
-        await entered.wait()
-        poll_task = asyncio.create_task(
-            coordinator._async_mqtt_poll_queries({"device-1": {}})  # ruff: ignore[private-member-access]
-        )
-        await asyncio.sleep(0)
-        release.set()
-        await asyncio.gather(connect_task, poll_task)
+        async with asyncio.TaskGroup() as group:
+            connect_task = group.create_task(coordinator._async_mqtt_connected())  # ruff: ignore[private-member-access]
+            started = group.create_task(entered.wait())
+            done, _ = await asyncio.wait(
+                (started, connect_task), timeout=5, return_when=asyncio.FIRST_COMPLETED
+            )
+            assert started in done
+            assert not connect_task.done()
+            group.create_task(
+                coordinator._async_mqtt_poll_queries({"device-1": {}})  # ruff: ignore[private-member-access]
+            )
+            await asyncio.sleep(0)
+            release.set()
 
+    schedule_config.assert_called_once_with()
     query_third_party.assert_awaited_once_with({"device-1": {}})
-    query_sub.assert_awaited_once()
-    query_system.assert_awaited_once()
-    query_weather.assert_awaited_once()
+    for query in (query_sub, query_system, query_weather):
+        query.assert_awaited_once_with(
+            force=True,
+            ensure_mqtt=False,
+            allow_ble=False,
+            snapshot={"device-1": {}},
+        )
 
 
 @pytest.mark.asyncio()

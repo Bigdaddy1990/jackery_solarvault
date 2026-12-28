@@ -187,6 +187,16 @@ async def test_get_json_rejects_invalid_success_body_and_counts_timeout() -> Non
         "requests_failed": 1,
         "timeouts_total": 1,
         "auth_retries": 0,
+        "operation_errors": {
+            "errors": 1,
+            "last_error": {
+                "entity": "http_api",
+                "error": "TimeoutError: (no message)",
+                "operation": "GET",
+                "qos": None,
+                "target": "/slow",
+            },
+        },
     }
 
 

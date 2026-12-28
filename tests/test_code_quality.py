@@ -651,53 +651,80 @@ def test_polling_diagnostic_counter_uses_safe_int_parser() -> None:
     assert " = int(values.get" not in block
 
 
-def test_coordinator_interval_seconds_use_safe_int_parser() -> None:
-    """Coordinator interval-derived seconds should avoid raw int casts."""
-    source = (CUSTOM_COMPONENT / "coordinator.py").read_text(encoding="utf-8")
-    module = ast.parse(source)
-    coordinator_class = next(
+def _class_methods(
+    path: pathlib.Path, class_name: str
+) -> dict[str, ast.FunctionDef | ast.AsyncFunctionDef]:
+    """Scope source checks to methods defined directly on the named class."""
+    module = ast.parse(path.read_text(encoding="utf-8"))
+    owner = next(
         node
         for node in module.body
-        if isinstance(node, ast.ClassDef)
-        and node.name == "JackerySolarVaultCoordinator"
+        if isinstance(node, ast.ClassDef) and node.name == class_name
     )
-    interval_setup = next(
-        node
-        for node in coordinator_class.body
-        if isinstance(node, ast.FunctionDef) and node.name == "_init_api_http_state"
-    )
-    interval_setup_block = ast.get_source_segment(source, interval_setup)
-    assert interval_setup_block is not None
-
-    assert (
-        "interval_sec = max(15, safe_int(update_interval.total_seconds()) or 15)"
-        in interval_setup_block
-    )
-    assert "interval_sec = max(15, int(" not in interval_setup_block
-
-
-def test_diagnostics_redaction_preserves_routing_and_raw_frame_fields() -> None:
-    """Protect credentials without destroying identity and frame evidence."""
-    required = {
-        getattr(const_module, name)
-        for name in (
-            "FIELD_TOKEN",
-            "FIELD_MQTT_PASSWORD",
-        )
+    return {
+        method.name: method
+        for method in owner.body
+        if isinstance(method, ast.FunctionDef | ast.AsyncFunctionDef)
     }
-    preserved = {
+
+
+def test_coordinator_interval_seconds_use_safe_int_parser() -> None:
+    """Clamp safely parsed seconds to the configured minimum and use the default."""
+    methods = _class_methods(
+        CUSTOM_COMPONENT / "coordinator.py", "JackerySolarVaultCoordinator"
+    )
+    setup = methods["_init_api_http_state"]
+    assignments = [
+        ast.unparse(node.value)
+        for node in ast.walk(setup)
+        if isinstance(node, ast.Assign)
+        and any(ast.unparse(target) == "interval_sec" for target in node.targets)
+    ]
+    assert assignments == [
+        (
+            "max(MIN_SCAN_INTERVAL_SEC, safe_int(update_interval.total_seconds()) "
+            "or DEFAULT_SCAN_INTERVAL_SEC)"
+        )
+    ]
+    assert not any(
+        isinstance(node, ast.Call) and ast.unparse(node.func) == "int"
+        for node in ast.walk(setup)
+    )
+
+
+def test_diagnostics_redaction_preserves_routing_and_masks_raw_frames() -> None:
+    """Keep structural metadata while masking credentials, location and frame data."""
+    required = {
+        const_module.FIELD_TOKEN,
+        const_module.FIELD_MQTT_PASSWORD,
+        const_module.FIELD_MAC_ID,
+        const_module.FIELD_BLUETOOTH_KEY,
+        const_module.FIELD_LATITUDE,
+        const_module.FIELD_LONGITUDE,
+        const_module.CONF_THIRD_PARTY_MQTT_IP,
+        const_module.CONF_THIRD_PARTY_MQTT_USERNAME,
+        const_module.CONF_THIRD_PARTY_MQTT_PASSWORD,
+        const_module.CONF_THIRD_PARTY_MQTT_TOKEN,
         "base64_encoded",
-        "body_preview",
         "email",
         "phone",
         "raw_bytes",
+        "raw_hex",
         "trailer_hex",
     }
-
+    routing = {"cmd": 107, "flags": 3022, "frame_index": 1, "chunk_count": 2}
     assert isinstance(util.REDACT_KEYS, frozenset)
-    assert "raw_hex" in util.REDACT_KEYS
     assert required <= util.REDACT_KEYS
-    assert preserved.isdisjoint(util.REDACT_KEYS)
+    assert util.REDACT_KEYS.isdisjoint(routing)
+    assert "body_preview" not in util.REDACT_KEYS
+    payload = {key: f"synthetic-{key}" for key in required}
+    payload["body_preview"] = "received synthetic-raw_hex"
+    result = util.redacted_json_safe_payload({**routing, **payload}, unredacted=False)
+    assert result == {
+        **routing,
+        **dict.fromkeys(required, "**REDACTED**"),
+        "body_preview": "received **REDACTED**",
+    }
 
 
 def test_ble_transport_debug_logs_do_not_expose_raw_payloads() -> None:
@@ -778,12 +805,15 @@ def test_diagnostics_redaction_has_no_runtime_bypass_surface() -> None:
 
 
 def test_payload_debug_redaction_is_recursive_casefolded_and_mandatory() -> None:
-    """Every payload-log path applies the same recursive mandatory redaction."""
+    """Default payload logging and entity attributes mask nested sensitive fields."""
     event = {
+        "cmd": 107,
         "password": "account-secret",
         "nested": {
             "MQTTPASSWORD": "mqtt-seed",
             "LATITUDE": "52.520008",
+            "LONGITUDE": "13.404954",
+            "Third_Party_MQTT_Username": "example-user",
         },
         "items": ({"BLUETOOTHKEY": "ble-key"},),
     }
@@ -793,14 +823,19 @@ def test_payload_debug_redaction_is_recursive_casefolded_and_mandatory() -> None
     assert util.active_redact_keys() is util.REDACT_KEYS
     assert util._payload_debug_redacted.__code__.co_argcount == 1  # ruff: ignore[private-member-access]
     assert util.append_payload_debug_line.__code__.co_argcount == 2  # ruff: ignore[magic-value-comparison]
-    assert redacted["password"] == "**REDACTED**"
-    assert redacted["nested"]["MQTTPASSWORD"] == "**REDACTED**"
-    assert redacted["nested"]["LATITUDE"] == "52.520008"
-    assert redacted["items"][0]["BLUETOOTHKEY"] == "**REDACTED**"
-    assert entity_attrs["password"] == "**REDACTED**"
-    assert entity_attrs["nested"]["MQTTPASSWORD"] == "**REDACTED**"
-    assert entity_attrs["nested"]["LATITUDE"] == "52.520008"
-    assert entity_attrs["items"][0]["BLUETOOTHKEY"] == "**REDACTED**"
+    expected = {
+        "cmd": 107,
+        "password": "**REDACTED**",
+        "nested": {
+            "MQTTPASSWORD": "**REDACTED**",
+            "LATITUDE": "**REDACTED**",
+            "LONGITUDE": "**REDACTED**",
+            "Third_Party_MQTT_Username": "**REDACTED**",
+        },
+        "items": [{"BLUETOOTHKEY": "**REDACTED**"}],
+    }
+    assert redacted == expected
+    assert entity_attrs == expected
 
 
 def test_config_flow_connection_failures_are_not_error_logged() -> None:
@@ -1216,23 +1251,46 @@ def test_ota_info_accepts_single_dict_payload_shapes() -> None:
 
 
 def test_ota_info_selects_requested_device_from_multi_item_response() -> None:
-    """OTA list responses must not use the main-device item for a battery pack."""
-    api_source = API_IMPLEMENTATION.read_text(encoding="utf-8")
+    """Reject foreign firmware details even in a single-item response."""
+    methods = _class_methods(API_IMPLEMENTATION, "JackeryApi")
+    selector = methods["_select_ota_item"]
+    request, search, fallback, missing = (
+        node for node in selector.body if not isinstance(node, ast.Expr)
+    )
+    assert ast.unparse(request) == "requested_sn = str(device_sn)"
+    assert ast.unparse(search) == (
+        "for item in items:\n"
+        "    if str(item.get(FIELD_DEVICE_SN) or '') == requested_sn:\n"
+        "        return item"
+    )
+    assert isinstance(fallback, ast.If)
+    assert isinstance(fallback.test, ast.BoolOp)
+    assert isinstance(fallback.test.op, ast.And)
+    assert [ast.unparse(term) for term in fallback.test.values] == [
+        "len(items) == 1",
+        "not items[0].get(FIELD_DEVICE_SN)",
+    ]
+    assert [ast.unparse(node) for node in fallback.body] == ["return items[0]"]
+    assert not fallback.orelse
+    assert ast.unparse(missing) == "return {}"
 
-    assert "def _select_ota_item(" in api_source
-    selector = api_source.split("def _select_ota_item(", 1)[1].split(
-        "# --- generic GET with auto re-login", 1
-    )[0]
-    ota_block = api_source.split("async def async_get_ota_info", 1)[1].split(
-        "async def async_get_location", 1
-    )[0]
-
-    assert "requested_sn = str(device_sn)" in selector
-    assert "item.get(FIELD_DEVICE_SN)" in selector
-    assert "return item" in selector
-    assert "return items[0] if items else {}" in selector
-    assert "return self._select_ota_item(items, device_sn)" in ota_block
-    assert "return items[0]" not in ota_block
+    lookup = methods["async_get_ota_info"]
+    source = ast.unparse(lookup)
+    assert any(
+        isinstance(node, ast.If)
+        and ast.unparse(node.test) == "not self._select_ota_item([raw], device_sn)"
+        and ast.unparse(node.body[0]) == "return {}"
+        for node in ast.walk(lookup)
+    )
+    assert "selected = self._select_ota_item(body_items, device_sn)" in source
+    assert {
+        ast.unparse(node) for node in ast.walk(lookup) if isinstance(node, ast.Return)
+    } == {
+        "return {}",
+        "return selected",
+        "return self._select_ota_item(items, device_sn)",
+        "return self._select_ota_item([candidate], device_sn)",
+    }
 
 
 def test_battery_pack_single_object_detection_accepts_firmware_only_payloads() -> None:
@@ -1461,69 +1519,145 @@ def test_services_yaml_uses_device_selector_for_device_id_fields() -> None:
     assert "text" in (rename_field.get("selector") or {})
 
 
-def test_ble_first_setter_routing_is_scoped_to_positive_cmd_commands() -> None:
-    """Only user-driven positive-cmd commands use BLE-first routing."""
-    source = (CUSTOM_COMPONENT / "coordinator.py").read_text(encoding="utf-8")
+def _publish_options(method: ast.AST, publisher: str) -> dict[str, str]:
+    """Require one awaited command publication via the expected transport path."""
+    calls = [
+        node.value
+        for node in ast.walk(method)
+        if isinstance(node, ast.Await)
+        and isinstance(node.value, ast.Call)
+        and ast.unparse(node.value.func).startswith("self._async_publish_command")
+    ]
+    (call,) = calls
+    assert ast.unparse(call.func) == f"self.{publisher}"
+    return {kw.arg: ast.unparse(kw.value) for kw in call.keywords if kw.arg is not None}
 
-    def _block(name: str) -> str:
-        return source.split(f"async def {name}", 1)[1].split("\n    async def ", 1)[0]
 
-    for name in (
-        "async_set_eps",
-        "async_set_soc_limits",
-        "async_set_max_feed_grid",
-        "async_set_max_output_power",
-        "async_set_auto_standby_hours",
-        "async_set_standby",
-        "async_set_work_model",
-        "async_set_off_grid_shutdown",
-        "async_set_off_grid_time",
-        "async_set_default_power",
-        "async_set_follow_meter",
-        "async_set_temp_unit",
-        "async_set_smart_plug_switch",
-        "async_set_smart_plug_priority",
-        "async_set_ct_phase",
-    ):
-        block = _block(name)
-        assert "_async_publish_command_ble_first(" in block, name
+def _home_ble_pairs(path: pathlib.Path) -> set[tuple[int, int]]:
+    """Read the explicit Home BLE command allowlist."""
+    pairs = next(
+        node.value
+        for node in ast.parse(path.read_text(encoding="utf-8")).body
+        if isinstance(node, ast.AnnAssign)
+        and ast.unparse(node.target) == "_HOME_BLE_COMMAND_PAIRS"
+    )
+    assert isinstance(pairs, ast.Call)
+    assert ast.unparse(pairs.func) == "frozenset"
+    return ast.literal_eval(pairs.args[0])
 
-    for name in (
-        "async_set_third_party_mqtt_config",
-        "async_query_third_party_mqtt_config",
-    ):
-        block = _block(name)
-        assert "_async_publish_command_ble_first(" in block, name
 
-    for name in (
-        "async_set_storm_warning",
-        "async_set_storm_minutes",
-        "async_delete_storm_alert",
-    ):
-        block = _block(name)
-        assert "_async_publish_command_ble_first(" not in block, name
-        assert "_async_publish_command(" in block, name
+def test_ble_first_setter_routing_uses_supported_command_pairs() -> None:
+    """Check each setter's command and the explicit storm cancellation exception."""
+    path = CLIENT_PACKAGE / "command_dispatcher.py"
+    methods = _class_methods(path, "JackeryCommandDispatcherMixin")
+    allowed = _home_ble_pairs(path)
+    assert allowed == _home_ble_pairs(CUSTOM_COMPONENT / "coordinator.py")
+    ble = "_async_publish_command_ble_first"
+    commands = {
+        "async_set_eps": "MQTT_CMD_DEVICE_PROPERTY_CHANGE",
+        "async_set_soc_limits": "MQTT_CMD_DEVICE_PROPERTY_CHANGE",
+        "async_set_max_feed_grid": "MQTT_CMD_CONTROL_COMBINE",
+        "async_set_max_output_power": "MQTT_CMD_DEVICE_PROPERTY_CHANGE",
+        "async_set_auto_standby_hours": "MQTT_CMD_CONTROL_COMBINE",
+        "async_set_standby": "MQTT_CMD_DEVICE_PROPERTY_CHANGE",
+        "async_set_work_model": "MQTT_CMD_CONTROL_COMBINE",
+        "async_set_off_grid_shutdown": "MQTT_CMD_CONTROL_COMBINE",
+        "async_set_off_grid_time": "MQTT_CMD_CONTROL_COMBINE",
+        "async_set_default_power": "MQTT_CMD_CONTROL_COMBINE",
+        "async_set_follow_meter": "MQTT_CMD_CONTROL_COMBINE",
+        "async_set_temp_unit": "MQTT_CMD_CONTROL_COMBINE",
+        "async_set_smart_plug_switch": "MQTT_CMD_CONTROL_SUB_DEVICE",
+        "async_set_smart_plug_priority": "MQTT_CMD_CONTROL_SUB_DEVICE",
+        "async_set_ct_phase": "MQTT_CMD_CONTROL_SUB_DEVICE",
+        "async_query_third_party_mqtt_config": "MQTT_CMD_QUERY_THIRD_PARTY_MQTT_CONFIG",
+    }
+    for name, command in commands.items():
+        options = _publish_options(methods[name], ble)
+        assert options["cmd"] == command, name
+        cmd = getattr(const_module, command)
+        assert cmd > 0, name
+        assert (getattr(const_module, options["action_id"]), cmd) in allowed, name
+
+    assert const_module.MQTT_CMD_NONE == 0
+    for name in ("async_set_storm_warning", "async_set_storm_minutes"):
+        options = _publish_options(methods[name], "_async_publish_command")
+        assert options["cmd"] == "MQTT_CMD_NONE", name
+
+    delete = _publish_options(methods["async_delete_storm_alert"], ble)
+    assert delete["cmd"] == "MQTT_CMD_NONE"
+    assert delete["action_id"] == (
+        "21 if self.device_ble_profile(device_id) == 'box_fixed' "
+        "else ACTION_ID_DELETE_STORM_ALERT"
+    )
+    assert (const_module.ACTION_ID_DELETE_STORM_ALERT, 0) in allowed
+    assert (3040, 0) not in allowed
+    routing = ast.unparse(methods["_command_transport_operations"])
+    assert "(action_id, cmd_value) in _HOME_BLE_COMMAND_PAIRS" in routing
+    assert "if options.get('allow_ble', True) and ble_supported:" in routing
+
+
+def test_third_party_mqtt_config_uses_one_identity_guarded_transport() -> None:
+    """Serialize bridge writes and require an independent readback."""
+    methods = _class_methods(
+        CLIENT_PACKAGE / "command_dispatcher.py", "JackeryCommandDispatcherMixin"
+    )
+    setter = methods["async_set_third_party_mqtt_config"]
+    locked = methods["_async_set_third_party_mqtt_config_locked"]
+    (transaction,) = (node for node in setter.body if isinstance(node, ast.AsyncWith))
+    assert ast.unparse(transaction.items[0].context_expr) == (
+        "self._third_party_mqtt_transaction_lock(device_id)"
+    )
+    assert ast.unparse(transaction.body[-1]) == (
+        "await self._async_set_third_party_mqtt_config_locked(device_id, **options)"
+    )
+    options = _publish_options(locked, "_async_publish_command_ble_first")
+    assert options["cmd"] == "MQTT_CMD_THIRD_PARTY_MQTT_CONFIG"
+    assert const_module.MQTT_CMD_THIRD_PARTY_MQTT_CONFIG > 0
+    assert options["allow_ble"] == "ble_ready"
+    assert options["allow_cloud"] == "not ble_ready"
+    assert options["allow_local_mqtt"] == "False"
+    assert options["wait_for_all_transports"] == "True"
+    assert options["identity_guard"] == "owner_is_current"
+    readback = "await self._async_confirm_third_party_mqtt_config(device_id, expected)"
+    assert readback in ast.unparse(locked)
 
 
 def test_third_party_mqtt_logs_do_not_emit_warning_noise() -> None:
-    """Explicit experimental service calls should not pollute HA system warnings."""
-    source = (CUSTOM_COMPONENT / "coordinator.py").read_text(encoding="utf-8")
-    set_block = source.split("async def async_set_third_party_mqtt_config", 1)[1].split(
-        "\n    async def async_query_third_party_mqtt_config",
-        1,
-    )[0]
-    query_block = source.split("async def async_query_third_party_mqtt_config", 1)[
-        1
-    ].split(
-        "\n    async def ",
-        1,
-    )[0]
-
-    assert "_LOGGER.info(" in set_block
-    assert "_LOGGER.warning(" not in set_block
-    assert "user=%r" not in set_block
-    assert "_LOGGER.info(" in query_block
-    assert "_LOGGER.warning(" not in query_block
+    """Allow info logs with a device ID and only boolean configuration metadata."""
+    methods = _class_methods(
+        CLIENT_PACKAGE / "command_dispatcher.py", "JackeryCommandDispatcherMixin"
+    )
+    expected = {
+        "async_set_third_party_mqtt_config": [],
+        "_async_set_third_party_mqtt_config_locked": [
+            [
+                "device_id",
+                "bool(expected[FIELD_THIRD_PARTY_MQTT_ENABLE])",
+                (
+                    "bool(expected[FIELD_THIRD_PARTY_MQTT_IP]) and "
+                    "int(expected[FIELD_THIRD_PARTY_MQTT_PORT]) > 0"
+                ),
+                "bool(expected[FIELD_THIRD_PARTY_MQTT_USERNAME])",
+                "bool(expected[FIELD_THIRD_PARTY_MQTT_TOKEN])",
+            ],
+            ["device_id"],
+        ],
+        "async_query_third_party_mqtt_config": [["device_id"]],
+    }
+    for name, arguments in expected.items():
+        logs = [
+            node
+            for node in ast.walk(methods[name])
+            if isinstance(node, ast.Call)
+            and ast.unparse(node.func).startswith("_LOGGER.")
+        ]
+        for log in logs:
+            assert ast.unparse(log.func) == "_LOGGER.info"
+            assert isinstance(log.args[0], ast.Constant)
+            assert isinstance(log.args[0].value, str)
+            assert "user=%r" not in log.args[0].value
+            assert not log.keywords
+        assert [[ast.unparse(arg) for arg in log.args[1:]] for log in logs] == arguments
 
 
 def test_component_modules_import_all_referenced_const_names() -> None:  # ruff: ignore[too-many-branches]
@@ -1657,28 +1791,26 @@ def test_sensor_source_has_no_duplicate_battery_pack_ot_attribute_entry() -> Non
 
 
 def test_battery_pack_sensor_uses_ota_fallback_fields() -> None:
-    """Pack firmware/update diagnostics must read the OTA-enriched fields."""
-    sensor_source = (CUSTOM_COMPONENT / "sensor.py").read_text(encoding="utf-8")
-
-    # The implementation lives in the module-level function _battery_pack_description_value  # ruff: ignore[line-too-long]
-    # which is called by JackeryBatteryPackSensor._value_from_pack
-    impl_block = sensor_source.split("def _battery_pack_description_value(", 1)[
-        1
-    ].split("def _smart_meter_description_value", 1)[0]
-
-    assert "raw = pack.get(FIELD_CURRENT_VERSION)" in impl_block
-    assert "raw = pack.get(FIELD_IS_FIRMWARE_UPGRADE)" in impl_block
-    # Verify the class calls the implementation
-    class_block = sensor_source.split(
-        "class JackeryBatteryPackSensor(JackeryEntity, RestoreSensor):", 1
-    )[1].split("class JackerySmartMeterSensor", 1)[0]
-    assert "_battery_pack_description_value" in class_block
-    assert "def _refresh_cache(self) -> None:" in class_block
-    # Fields that are actually used in the fallback logic within _battery_pack_description_value  # ruff: ignore[line-too-long]
-    for field in (
+    """Check pack diagnostics and the shared firmware status fallback."""
+    path = CUSTOM_COMPONENT / "sensor.py"
+    source = path.read_text(encoding="utf-8")
+    assert "from .firmware import firmware_upgrade_available" in source
+    impl = next(
+        node
+        for node in ast.parse(source).body
+        if isinstance(node, ast.FunctionDef)
+        and node.name == "_battery_pack_description_value"
+    )
+    block = ast.unparse(impl)
+    assert "raw = pack.get(FIELD_CURRENT_VERSION)" in block
+    assert (
+        "raw = firmware_upgrade_available(pack) if field == FIELD_IS_FIRMWARE_UPGRADE "
+        "else pack.get(field)" in block
+    )
+    fields = {node.id for node in ast.walk(impl) if isinstance(node, ast.Name)}
+    assert {
         "FIELD_VERSION",
         "FIELD_CURRENT_VERSION",
-        "FIELD_UPDATE_STATUS",
         "FIELD_IS_FIRMWARE_UPGRADE",
         "FIELD_IN_PW",
         "FIELD_OUT_PW",
@@ -1690,19 +1822,46 @@ def test_battery_pack_sensor_uses_ota_fallback_fields() -> None:
         "FIELD_COMM_STATE",
         "FIELD_BAT_SOC",
         "FIELD_CELL_TEMP",
-    ):
-        assert field in impl_block
-    # OTA/diagnostic fields are collected in _attrs_from_pack for DIAGNOSTIC entities
-    attrs_block = sensor_source.split("def _attrs_from_pack(", 1)[1].split(
-        "def _refresh_cache", 1
-    )[0]
-    for field in (
+    } <= fields
+
+    methods = _class_methods(path, "JackeryBatteryPackSensor")
+    assert "_refresh_cache" in methods
+    assert "return _battery_pack_description_value(pack, self.entity_description)" in (
+        ast.unparse(methods["_value_from_pack"])
+    )
+    attrs = {
+        node.id
+        for node in ast.walk(methods["_attrs_from_pack"])
+        if isinstance(node, ast.Name)
+    }
+    assert {
+        "FIELD_IS_FIRMWARE_UPGRADE",
+        "FIELD_UPDATE_STATUS",
         "FIELD_TARGET_VERSION",
         "FIELD_TARGET_MODULE_VERSION",
         "FIELD_UPDATE_CONTENT",
         "FIELD_UPGRADE_TYPE",
-    ):
-        assert field in attrs_block
+    } <= attrs
+
+    firmware = (CUSTOM_COMPONENT / "firmware.py").read_text(encoding="utf-8")
+    helper = next(
+        node
+        for node in ast.parse(firmware).body
+        if isinstance(node, ast.FunctionDef)
+        and node.name == "firmware_upgrade_available"
+    )
+    assert [
+        ast.unparse(node) for node in helper.body if not isinstance(node, ast.Expr)
+    ] == [
+        "if not isinstance(payload, Mapping):\n    return None",
+        "flag = payload.get(FIELD_IS_FIRMWARE_UPGRADE)",
+        "if isinstance(flag, bool):\n    return flag",
+        "status = payload.get(FIELD_UPDATE_STATUS)",
+        "if type(status) is not int:\n    return None",
+        "if status == 0:\n    return True",
+        "if status == 6:\n    return False",
+        "return None",
+    ]
 
 
 def test_data_quality_warnings_do_not_hide_sensor_states() -> None:
@@ -2088,24 +2247,38 @@ def test_battery_pack_lifetime_entities_exist() -> None:
 
 
 def test_ble_listener_stats_track_unrouted_cmd_counter() -> None:
-    """Pin Phase 9 — unrouted-frame counter on listener stats.
-
-    The sink increments ``stats.unrouted_frames_by_cmd[cmd]`` for
-    every cmd=120 system/per-device/CT variant it deliberately
-    leaves unmerged. The counter must be exposed in
-    ``ble_observations()`` so the maintainer can see at a glance
-    what BLE telemetry currently flows past unused.
-    """
-    transport = (CUSTOM_COMPONENT / "client" / "ble_transport.py").read_text(
-        encoding="utf-8"
+    """Count parsed, unrouted frames by device and command and expose a copy."""
+    transport = (CLIENT_PACKAGE / "ble_transport.py").read_text(encoding="utf-8")
+    stats = next(
+        node
+        for node in ast.parse(transport).body
+        if isinstance(node, ast.ClassDef) and node.name == "BleListenerStats"
     )
-    assert "unrouted_frames_by_cmd: dict[int, int]" in transport, (
-        "BleListenerStats must declare unrouted_frames_by_cmd"
+    assert "unrouted_frames_by_cmd: dict[int, int] = field(default_factory=dict)" in (
+        ast.unparse(stats)
     )
-    coord = (CUSTOM_COMPONENT / "coordinator.py").read_text(encoding="utf-8")
-    assert "stats.unrouted_frames_by_cmd[cmd]" in coord, (
-        "BLE sink must increment unrouted_frames_by_cmd"
+    events = _class_methods(
+        CLIENT_PACKAGE / "ble_events.py", "JackeryBleEventAdapterMixin"
     )
-    assert '"unrouted_frames_by_cmd"' in coord, (
-        "ble_observations() must expose unrouted_frames_by_cmd in diagnostics"
+    route = events["_finalize_ble_observation_route"]
+    unrouted = next(
+        node
+        for node in route.body
+        if isinstance(node, ast.If) and ast.unparse(node.test) == "not touched"
+    )
+    assert ast.unparse(unrouted) == (
+        "if not touched:\n"
+        "    if self._ble_listener is not None and observation.parsed is not None:\n"
+        "        cmd = observation.parsed.cmd\n"
+        "        stats = self._ble_listener.stats_for(device_id)\n"
+        "        stats.unrouted_frames_by_cmd[cmd] = "
+        "stats.unrouted_frames_by_cmd.get(cmd, 0) + 1\n"
+        "    return BleProcessDisposition.UNROUTED"
+    )
+    methods = _class_methods(
+        CUSTOM_COMPONENT / "coordinator.py", "JackerySolarVaultCoordinator"
+    )
+    assert (
+        "'unrouted_frames_by_cmd': dict(getattr(stats, 'unrouted_frames_by_cmd', {}))"
+        in ast.unparse(methods["ble_observations"])
     )

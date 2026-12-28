@@ -48,7 +48,7 @@ async def test_device_statistic_unwraps_dict() -> None:
 
     assert result == payload
     get_json.assert_awaited_once_with(
-        DEVICE_STATISTIC_PATH, params={FIELD_DEVICE_ID: "5"}
+        DEVICE_STATISTIC_PATH, params={FIELD_DEVICE_ID: "5"}, retry_transport_once=True
     )
 
 

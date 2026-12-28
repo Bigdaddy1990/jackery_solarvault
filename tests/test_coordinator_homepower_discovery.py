@@ -12,7 +12,7 @@ the modelCode, the literal integer is) must be:
 2. discovered into ``_device_index`` with the same shape ``async_discover``
    produces for any system/list device;
 3. classified as a Home (non-portable) payload by ``has_home_payload_evidence``
-   (util.py) / ``_is_portable_payload`` (sensor.py);
+   (util.py) / ``is_portable_payload`` (util.py);
 4. eligible for the same Home-only sensor description
    (``SMART_MODE_SENSOR_DESCRIPTIONS``) SolarVault gets — proven by
    constructing the real ``JackerySensor`` entity class against it.
@@ -20,6 +20,7 @@ the modelCode, the literal integer is) must be:
 This is a TEST-ONLY regression lock: no production code changes accompany it.
 """
 
+import asyncio
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock
@@ -61,9 +62,11 @@ from custom_components.jackery_solarvault.entity import payload_properties_for_s
 from custom_components.jackery_solarvault.sensor import (
     SMART_MODE_SENSOR_DESCRIPTIONS,
     JackerySensor,
-    _is_portable_payload,  # test drives the module-private Home/Portable classifier  # ruff: ignore[import-private-name]
 )
-from custom_components.jackery_solarvault.util import has_home_payload_evidence
+from custom_components.jackery_solarvault.util import (
+    has_home_payload_evidence,
+    is_portable_payload,
+)
 
 if TYPE_CHECKING:
     from custom_components.jackery_solarvault.descriptions import (
@@ -128,15 +131,14 @@ def _discovery_coordinator(*, systems: list[Any]) -> JackerySolarVaultCoordinato
     Mirrors the pattern in ``test_coordinator_discovery_filter.py`` — a
     ``JackerySolarVaultCoordinator.__new__`` instance with only the discovery
     I/O boundary mocked, so ``async_discover`` runs its real admission and
-    classification logic unmocked. ``_async_enumerate_http_accessories`` is
-    also stubbed: it is an HTTP-accessories overlay step orthogonal to
-    admission/index-population, and otherwise reads ``_endpoint_backoff``
-    state that only the real ``__init__`` (skipped here) initialises.
+    classification logic unmocked. Both discovery requests share the same
+    concurrency gate. Subsequent accessory refreshes stay outside this fixture.
     """
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
     coordinator._device_index = {}  # ruff: ignore[private-member-access]
     coordinator._pending_discovery_parent_removals = set()  # ruff: ignore[private-member-access]
     mutable = cast("Any", coordinator)
+    mutable._http_request_semaphore = asyncio.Semaphore(2)  # ruff: ignore[private-member-access]
     mutable.api = SimpleNamespace(
         async_get_system_list=AsyncMock(return_value=systems),
         async_list_devices_legacy=AsyncMock(return_value=[]),
@@ -211,6 +213,9 @@ async def test_home_modelcode_is_discovered_into_device_index(
 
     await coordinator.async_discover()
 
+    api = cast("Any", coordinator).api
+    api.async_get_system_list.assert_awaited_once_with()
+    api.async_list_devices_legacy.assert_awaited_once_with()
     assert dev_id in coordinator._device_index  # ruff: ignore[private-member-access]
     indexed = coordinator._device_index[dev_id]  # ruff: ignore[private-member-access]
     assert set(indexed) == {FIELD_SYSTEM_ID, PAYLOAD_SYSTEM_META, PAYLOAD_DEVICE_META}
@@ -278,7 +283,7 @@ def test_home_modelcode_payload_classified_as_home(model_code: int) -> None:
     props = payload_properties_for_sources(payload)
 
     assert has_home_payload_evidence(props) is True
-    assert _is_portable_payload(payload, props) is False
+    assert is_portable_payload(payload, props) is False
 
 
 def test_property_resolution_keeps_http_fields_missing_from_live_frame() -> None:
@@ -302,7 +307,7 @@ def test_home_modelcode_surfaces_home_only_sensor_description(
     """A Home-only sensor description constructs against every Home SKU.
 
     ``_collect_entities`` (sensor.py:4715-4717) only appends
-    ``SMART_MODE_SENSOR_DESCRIPTIONS`` entities when ``_is_portable_payload``
+    ``SMART_MODE_SENSOR_DESCRIPTIONS`` entities when ``is_portable_payload``
     is False — this builds the same ``JackerySensor`` entity class that loop
     constructs and proves it resolves against a HomePower payload exactly as
     it would for SolarVault.
@@ -310,7 +315,7 @@ def test_home_modelcode_surfaces_home_only_sensor_description(
     dev_id = _home_power_dev_id(model_code)
     payload = _home_power_property_payload(dev_id, model_code)
     props = payload_properties_for_sources(payload)
-    assert _is_portable_payload(payload, props) is False
+    assert is_portable_payload(payload, props) is False
 
     description = SMART_MODE_SENSOR_DESCRIPTIONS[0]
     entity = _home_power_sensor(dev_id, payload, description)

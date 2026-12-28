@@ -101,10 +101,17 @@ class TestDictListIdentityValues:
     def test_returns_id_keys(self) -> None:  # ruff: ignore[undocumented-public-method, unused-self]  # isort: skip
         item = {"devId": "id-1", "deviceId": "id-2", "id": "id-3", "idx": 5}
         result = _dict_list_identity_values(item)
-        assert "devId:id-1" in result
-        assert "deviceId:id-2" in result
-        assert "id:id-3" in result
-        assert "idx:5" in result
+        assert result == frozenset({
+            "device-id:id-1",
+            "device-id:id-2",
+            "id:id-3",
+            "idx:5",
+        })
+        assert _dict_list_identity_values({"deviceId": 5, "id": 5, "idx": 5}) == {
+            "device-id:5",
+            "id:5",
+            "idx:5",
+        }
 
     def test_skips_blank_values(self) -> None:  # ruff: ignore[undocumented-public-method, unused-self]  # isort: skip
         item = {"deviceSn": "", "devId": None, "id": "valid"}

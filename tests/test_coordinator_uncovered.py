@@ -65,6 +65,35 @@ from custom_components.jackery_solarvault.coordinator import (
 )
 
 
+def _check_refresh_schedule(
+    coordinator: JackerySolarVaultCoordinator, *, now: float, enabled: bool
+) -> None:
+    """Check the delay after HA schedules the next cycle, including disabled polls."""
+    mutable = cast("Any", coordinator)
+    mutable.entry.pref_disable_polling = not enabled
+    mutable.hass.loop.time.return_value = now
+    mutable._listeners = {1: MagicMock()}  # ruff: ignore[private-member-access]
+    with (
+        patch(
+            "custom_components.jackery_solarvault.coordinator.time.monotonic",
+            return_value=now,
+        ),
+        patch(
+            "homeassistant.helpers.update_coordinator.DataUpdateCoordinator._schedule_refresh"
+        ) as schedule,
+    ):
+        coordinator._schedule_refresh()  # ruff: ignore[private-member-access]
+    schedule.assert_called_once_with()
+    diagnostics = coordinator.polling_diagnostics
+    assert coordinator.update_interval == timedelta(seconds=300)
+    if enabled:
+        assert diagnostics["next_poll_delay_sec"] == pytest.approx(295.0)
+        assert diagnostics["next_poll_deadline_monotonic"] == pytest.approx(now + 295.0)
+    else:
+        assert diagnostics["next_poll_delay_sec"] is None
+        assert diagnostics["next_poll_deadline_monotonic"] is None
+
+
 class TestJackerySolarVaultCoordinator:  # ruff: ignore[too-many-public-methods]
     """Test JackerySolarVaultCoordinator class."""
 
@@ -238,7 +267,9 @@ class TestJackerySolarVaultCoordinator:  # ruff: ignore[too-many-public-methods]
 
         diagnostics = coordinator.polling_diagnostics
         assert diagnostics["last_total_cycle_elapsed_sec"] == pytest.approx(5.0)
-        assert diagnostics["next_poll_delay_sec"] == pytest.approx(300.0)
+        assert diagnostics["configured_poll_interval_sec"] == pytest.approx(300.0)
+        assert diagnostics["next_poll_delay_sec"] is None
+        _check_refresh_schedule(coordinator, now=105.0, enabled=True)
 
     def test_schedule_background_once(self) -> None:
         """Test _schedule_background_once method."""
@@ -505,7 +536,9 @@ class TestJackerySolarVaultCoordinator:  # ruff: ignore[too-many-public-methods]
 
         diagnostics = coordinator.polling_diagnostics
         assert diagnostics["last_total_cycle_elapsed_sec"] == pytest.approx(5.0)
-        assert diagnostics["next_poll_delay_sec"] == pytest.approx(300.0)
+        assert diagnostics["configured_poll_interval_sec"] == pytest.approx(300.0)
+        assert diagnostics["next_poll_delay_sec"] is None
+        _check_refresh_schedule(coordinator, now=205.0, enabled=False)
 
     def test_schedule_background_once(self) -> None:  # ruff: ignore[redefined-while-unused]
         """Test _schedule_background_once method."""

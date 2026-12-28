@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from custom_components.jackery_solarvault import coordinator as coord_mod
+from custom_components.jackery_solarvault import const
 from custom_components.jackery_solarvault.const import (
     PAYLOAD_CIRCUIT_PROPERTY,
     PAYLOAD_PROPERTIES,
@@ -75,11 +75,11 @@ async def test_set_max_output_power_routes_via_property_change() -> None:
     await coordinator.async_set_max_output_power(_DEVICE, _MAX_OUT_W)
 
     frame = _ble_frame(coordinator)
-    assert frame["body_fields"] == {coord_mod.FIELD_MAX_OUT_PW: _MAX_OUT_W}
-    assert frame["message_type"] == coord_mod.MQTT_MESSAGE_DEVICE_PROPERTY_CHANGE
-    assert frame["action_id"] == coord_mod.ACTION_ID_MAX_OUT_PW
+    assert frame["body_fields"] == {const.FIELD_MAX_OUT_PW: _MAX_OUT_W}
+    assert frame["message_type"] == const.MQTT_MESSAGE_DEVICE_PROPERTY_CHANGE
+    assert frame["action_id"] == const.ACTION_ID_MAX_OUT_PW
     assert (
-        coordinator.data[_DEVICE][PAYLOAD_PROPERTIES][coord_mod.FIELD_MAX_OUT_PW]
+        coordinator.data[_DEVICE][PAYLOAD_PROPERTIES][const.FIELD_MAX_OUT_PW]
         == _MAX_OUT_W
     )
 
@@ -91,7 +91,7 @@ async def test_set_auto_standby_bool_delegates_to_hours() -> None:
 
     await coordinator.async_set_auto_standby(_DEVICE, enabled=True)
 
-    assert _ble_frame(coordinator)["body_fields"][coord_mod.FIELD_IS_AUTO_STANDBY] == 1
+    assert _ble_frame(coordinator)["body_fields"][const.FIELD_IS_AUTO_STANDBY] == 1
 
 
 @pytest.mark.asyncio()
@@ -102,8 +102,8 @@ async def test_set_off_grid_time_coerces_int() -> None:
     await coordinator.async_set_off_grid_time(_DEVICE, minutes=_OFF_GRID_MIN)
 
     frame = _ble_frame(coordinator)
-    assert frame["body_fields"] == {coord_mod.FIELD_OFF_GRID_TIME: _OFF_GRID_MIN}
-    assert frame["cmd"] == coord_mod.MQTT_CMD_CONTROL_COMBINE
+    assert frame["body_fields"] == {const.FIELD_OFF_GRID_TIME: _OFF_GRID_MIN}
+    assert frame["cmd"] == const.MQTT_CMD_CONTROL_COMBINE
 
 
 @pytest.mark.asyncio()
@@ -114,7 +114,7 @@ async def test_set_default_power_frames_control_combine() -> None:
     await coordinator.async_set_default_power(_DEVICE, _DEFAULT_W)
 
     assert _ble_frame(coordinator)["body_fields"] == {
-        coord_mod.FIELD_DEFAULT_PW: _DEFAULT_W,
+        const.FIELD_DEFAULT_PW: _DEFAULT_W,
     }
 
 
@@ -126,7 +126,7 @@ async def test_set_follow_meter_encodes_boolean() -> None:
     await coordinator.async_set_follow_meter(_DEVICE, enabled=False)
 
     assert _ble_frame(coordinator)["body_fields"] == {
-        coord_mod.FIELD_IS_FOLLOW_METER_PW: 0,
+        const.FIELD_IS_FOLLOW_METER_PW: 0,
     }
 
 
@@ -137,8 +137,8 @@ async def test_set_temp_unit_coerces_and_patches() -> None:
 
     await coordinator.async_set_temp_unit(_DEVICE, unit=1)
 
-    assert _ble_frame(coordinator)["body_fields"] == {coord_mod.FIELD_TEMP_UNIT: 1}
-    assert coordinator.data[_DEVICE][PAYLOAD_PROPERTIES][coord_mod.FIELD_TEMP_UNIT] == 1
+    assert _ble_frame(coordinator)["body_fields"] == {const.FIELD_TEMP_UNIT: 1}
+    assert coordinator.data[_DEVICE][PAYLOAD_PROPERTIES][const.FIELD_TEMP_UNIT] == 1
 
 
 # --- weather / storm commands ---------------------------------------------
@@ -152,8 +152,8 @@ async def test_set_storm_warning_uses_direct_command_seam() -> None:
     await coordinator.async_set_storm_warning(_DEVICE, enabled=True)
 
     frame = _cmd_frame(coordinator)
-    assert frame["body_fields"] == {coord_mod.FIELD_WPS: 1}
-    assert frame["action_id"] == coord_mod.ACTION_ID_STORM_WARNING
+    assert frame["body_fields"] == {const.FIELD_WPS: 1}
+    assert frame["action_id"] == const.ACTION_ID_STORM_WARNING
     coordinator._async_publish_command_ble_first.assert_not_awaited()  # ruff: ignore[private-member-access]
 
 
@@ -165,8 +165,8 @@ async def test_set_storm_minutes_sends_weather_alert_frame() -> None:
     await coordinator.async_set_storm_minutes(_DEVICE, minutes=_STORM_MIN)
 
     frame = _cmd_frame(coordinator)
-    assert frame["message_type"] == coord_mod.MQTT_MESSAGE_SEND_WEATHER_ALERT
-    assert frame["body_fields"] == {coord_mod.FIELD_MINS_INTERVAL: _STORM_MIN}
+    assert frame["message_type"] == const.MQTT_MESSAGE_SEND_WEATHER_ALERT
+    assert frame["body_fields"] == {const.FIELD_MINS_INTERVAL: _STORM_MIN}
 
 
 @pytest.mark.asyncio()
@@ -176,7 +176,7 @@ async def test_reboot_device_sends_reboot_flag() -> None:
 
     await coordinator.async_reboot_device(_DEVICE)
 
-    assert _ble_frame(coordinator)["body_fields"] == {coord_mod.FIELD_REBOOT: 1}
+    assert _ble_frame(coordinator)["body_fields"] == {const.FIELD_REBOOT: 1}
     coordinator._async_publish_command.assert_not_awaited()  # ruff: ignore[private-member-access]
 
 
@@ -186,7 +186,7 @@ async def test_reboot_device_sends_reboot_flag() -> None:
 @pytest.mark.asyncio()
 async def test_set_smart_plug_switch_frames_and_mirrors_state() -> None:
     """Smart-plug on emits ControlSubDevice and mirrors the plug state."""
-    plug = {coord_mod.FIELD_DEVICE_SN: "PLUG-9", coord_mod.FIELD_SYS_SWITCH: 0}
+    plug = {const.FIELD_DEVICE_SN: "PLUG-9", const.FIELD_SYS_SWITCH: 0}
     coordinator = _coordinator(
         {PAYLOAD_PROPERTIES: {}, PAYLOAD_SMART_PLUGS: [plug]},
     )
@@ -194,20 +194,20 @@ async def test_set_smart_plug_switch_frames_and_mirrors_state() -> None:
     await coordinator.async_set_smart_plug_switch(_DEVICE, plug_sn="PLUG-9", on=True)
 
     frame = _ble_frame(coordinator)
-    assert frame["message_type"] == coord_mod.MQTT_MESSAGE_CONTROL_SUB_DEVICE
+    assert frame["message_type"] == const.MQTT_MESSAGE_CONTROL_SUB_DEVICE
     assert frame["body_fields"] == {
-        coord_mod.FIELD_DEV_TYPE: coord_mod.SUBDEVICE_DEV_TYPE_SOCKET,
-        coord_mod.FIELD_DEVICE_SN: "PLUG-9",
-        coord_mod.FIELD_SYS_SWITCH: 1,
+        const.FIELD_DEV_TYPE: const.SUBDEVICE_DEV_TYPE_SOCKET,
+        const.FIELD_DEVICE_SN: "PLUG-9",
+        const.FIELD_SYS_SWITCH: 1,
     }
     mirrored = coordinator.data[_DEVICE][PAYLOAD_SMART_PLUGS][0]
-    assert mirrored[coord_mod.FIELD_SYS_SWITCH] == 1
+    assert mirrored[const.FIELD_SYS_SWITCH] == 1
 
 
 @pytest.mark.asyncio()
 async def test_set_smart_plug_priority_frames_socket_priority() -> None:
     """Smart-plug priority toggles the socketPri field in a ControlSubDevice."""
-    plug = {coord_mod.FIELD_DEVICE_SN: "PLUG-9"}
+    plug = {const.FIELD_DEVICE_SN: "PLUG-9"}
     coordinator = _coordinator(
         {PAYLOAD_PROPERTIES: {}, PAYLOAD_SMART_PLUGS: [plug]},
     )
@@ -219,14 +219,14 @@ async def test_set_smart_plug_priority_frames_socket_priority() -> None:
     )
 
     frame = _ble_frame(coordinator)
-    assert frame["action_id"] == coord_mod.ACTION_ID_CONTROL_SOCKET_PRIORITY
-    assert frame["body_fields"][coord_mod.FIELD_SOCKET_PRIORITY] == 1
+    assert frame["action_id"] == const.ACTION_ID_CONTROL_SOCKET_PRIORITY
+    assert frame["body_fields"][const.FIELD_SOCKET_PRIORITY] == 1
 
 
 @pytest.mark.asyncio()
 async def test_set_breaker_switch_frames_and_mirrors_state() -> None:
     """Breaker toggle emits ControlSubDevice with the breaker index and switch."""
-    breaker = {coord_mod.FIELD_IDX: 2, coord_mod.FIELD_SW: 0}
+    breaker = {const.FIELD_IDX: 2, const.FIELD_SW: 0}
     coordinator = _coordinator(
         {PAYLOAD_PROPERTIES: {}, PAYLOAD_CIRCUIT_PROPERTY: [breaker]},
     )
@@ -235,9 +235,9 @@ async def test_set_breaker_switch_frames_and_mirrors_state() -> None:
 
     frame = _ble_frame(coordinator)
     assert frame["body_fields"] == {
-        coord_mod.FIELD_DEV_TYPE: coord_mod.SUBDEVICE_DEV_TYPE_BREAKER,
-        coord_mod.FIELD_IDX: 2,
-        coord_mod.FIELD_SW: 1,
+        const.FIELD_DEV_TYPE: const.SUBDEVICE_DEV_TYPE_BREAKER,
+        const.FIELD_IDX: 2,
+        const.FIELD_SW: 1,
     }
 
 
@@ -272,7 +272,7 @@ async def test_set_ct_phase_valid_sends_combined_phase() -> None:
 
     frame = _ble_frame(coordinator)
     assert frame["body_fields"] == {
-        coord_mod.FIELD_DEV_TYPE: coord_mod.SUBDEVICE_DEV_TYPE_CT,
-        coord_mod.FIELD_DEVICE_SN: "CT-1",
-        coord_mod.FIELD_SCHE_PHASE: 4,
+        const.FIELD_DEV_TYPE: const.SUBDEVICE_DEV_TYPE_CT,
+        const.FIELD_DEVICE_SN: "CT-1",
+        const.FIELD_SCHE_PHASE: 4,
     }

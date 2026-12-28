@@ -3,12 +3,10 @@
 import logging
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.components.binary_sensor import (
-    BinarySensorDeviceClass,
-    BinarySensorEntity,
-)
+from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.helpers.device_registry import DeviceInfo
 
+from .binary_sensor_compat import BinarySensorDeviceClass
 from .const import (
     DOMAIN,
     FIELD_COMM_MODE,
@@ -40,7 +38,11 @@ from .descriptions import (
     JackeryBinaryDescription,
     JackerySubdeviceAlarmBinarySensorDescription,
 )
-from .entity import ALL_LIVE_DATA_SOURCES, JackeryEntity
+from .descriptions.binary_sensor import (
+    BOX_BINARY_SENSOR_DESCRIPTIONS,
+    PORTABLE_BINARY_SENSOR_DESCRIPTIONS,
+)
+from .entity import ALL_LIVE_DATA_SOURCES, JackeryEntity, payload_properties_for_sources
 from .util import (
     append_unique_entity,
     async_setup_entity_discovery,
@@ -96,7 +98,48 @@ SUBDEVICE_ALARM_DEVICE_CLASSES: dict[int, BinarySensorDeviceClass] = {
 type _SubdeviceAlarmIdentity = tuple[int, str, str]
 
 
-async def async_setup_entry(  # ruff: ignore[unused-async]  # HA requires an async platform hook.
+def _collect_family_binary_sensors(
+    coordinator: JackerySolarVaultCoordinator,
+    dev_id: str,
+    payload: dict[str, Any],
+    seen_unique_ids: set[str],
+    entities: list[BinarySensorEntity],
+) -> None:
+    """Collect family-specific (portable / box) binary sensors."""
+    family = coordinator.device_family(dev_id)
+    props = payload_properties_for_sources(payload)
+    if family == "portable":
+        for description in PORTABLE_BINARY_SENSOR_DESCRIPTIONS:
+            if all(
+                props.get(key) is not None for key in description.required_property_keys
+            ):
+                append_unique_entity(
+                    entities,
+                    seen_unique_ids,
+                    JackeryPortableBinarySensor(coordinator, dev_id, description),
+                )
+    elif family == "box":
+        for description in BOX_BINARY_SENSOR_DESCRIPTIONS:
+            if description.key in {
+                "box_backup_period_enabled",
+                "box_ble_ota_flag",
+                "box_storm_active",
+                "box_charge_now",
+                "box_pss",
+                "box_ups_enabled",
+            } and not all(
+                props.get(key) is not None for key in description.required_property_keys
+            ):
+                continue
+            append_unique_entity(
+                entities,
+                seen_unique_ids,
+                JackeryBoxBinarySensor(coordinator, dev_id, description),
+            )
+
+
+# Home Assistant invokes platform setup as an awaitable callback.
+async def async_setup_entry(  # ruff: ignore[unused-async]
     hass: HomeAssistant,
     entry: JackeryConfigEntry,
     async_add_entities: AddEntitiesCallback,
@@ -151,6 +194,10 @@ async def async_setup_entry(  # ruff: ignore[unused-async]  # HA requires an asy
                     ),
                 )
 
+            _collect_family_binary_sensors(
+                coordinator, dev_id, payload, seen_unique_ids, entities
+            )
+
             # Sub-device alarms (Smoke, Leak, etc.) come from subDevices array.
             valid_sub_devices = sorted_sub_devices(payload.get(PAYLOAD_SUBDEVICES))
             if not valid_sub_devices:
@@ -189,8 +236,40 @@ async def async_setup_entry(  # ruff: ignore[unused-async]  # HA requires an asy
 
         return entities
 
+    def _family_eligibility() -> tuple[tuple[str, str, tuple[str, ...]], ...]:
+        """Track late property evidence without reacting to value changes."""
+        eligible = []
+        for device_id, payload in sorted((coordinator.data or {}).items()):
+            family = coordinator.device_family(device_id)
+            if family not in {"box", "portable"}:
+                continue
+            descriptions = (
+                BOX_BINARY_SENSOR_DESCRIPTIONS
+                if family == "box"
+                else PORTABLE_BINARY_SENSOR_DESCRIPTIONS
+            )
+            props = payload_properties_for_sources(payload)
+            eligible.append((
+                device_id,
+                family,
+                tuple(
+                    description.key
+                    for description in descriptions
+                    if description.required_property_keys
+                    and all(
+                        props.get(key) is not None
+                        for key in description.required_property_keys
+                    )
+                ),
+            ))
+        return tuple(eligible)
+
     async_setup_entity_discovery(
-        entry, coordinator, _collect_entities, async_add_entities
+        entry,
+        coordinator,
+        _collect_entities,
+        async_add_entities,
+        eligibility_signature=_family_eligibility,
     )
 
 
@@ -222,6 +301,36 @@ class JackeryBinarySensor(JackeryEntity, BinarySensorEntity):
             `None` if the state is unknown.
         """
         return safe_bool(self.entity_description.value_fn(self))
+
+
+class JackeryBoxBinarySensor(JackeryBinarySensor):
+    """Binary sensor restricted to devices identified as Box."""
+
+    @property
+    def available(self) -> bool:
+        """Hide stale Box states if the device family changes."""
+        return (
+            self.coordinator.device_family(self.device_id) == "box"
+            and self.coordinator.property_fields_match_family(
+                self.device_id, self.entity_description.app_fields
+            )
+            and super().available
+        )
+
+
+class JackeryPortableBinarySensor(JackeryBinarySensor):
+    """Binary sensor restricted to devices identified as Portable."""
+
+    @property
+    def available(self) -> bool:
+        """Hide stale Portable states if the device family changes."""
+        return (
+            self.coordinator.device_family(self.device_id) == "portable"
+            and self.coordinator.property_fields_match_family(
+                self.device_id, self.entity_description.app_fields
+            )
+            and super().available
+        )
 
 
 class JackerySmartPlugStateBinarySensor(JackeryEntity, BinarySensorEntity):

@@ -14,8 +14,11 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.recorder.common import async_wait_recording_done
 
+from custom_components.jackery_solarvault.client import recorder_reconcile
+from custom_components.jackery_solarvault.const import DOMAIN
 import custom_components.jackery_solarvault.coordinator as coordinator_module
 from custom_components.jackery_solarvault.coordinator import (
     JackerySolarVaultCoordinator,
@@ -25,12 +28,15 @@ from homeassistant.components.recorder.db_schema import StatisticsMeta
 from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.recorder.statistics import (
     adjust_statistics,
+    async_import_statistics,
     statistics_during_period,
 )
 from homeassistant.const import UnitOfEnergy
+from homeassistant.helpers import entity_registry as er
 
 if TYPE_CHECKING:
     from homeassistant.components.recorder import Recorder
+    from homeassistant.components.recorder.models import StatisticMetaData
     from homeassistant.core import HomeAssistant
 
 _STAT_ID = "sensor.jackery_pv_energy_today"
@@ -43,6 +49,18 @@ def _coordinator(hass: HomeAssistant) -> JackerySolarVaultCoordinator:
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
     obj = cast("Any", coordinator)
     obj.hass = hass
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    sensor = er.async_get(hass).async_get_or_create(
+        "sensor",
+        DOMAIN,
+        "device-1_device_today_pv_energy",
+        suggested_object_id=_STAT_ID.removeprefix("sensor."),
+        config_entry=entry,
+    )
+    assert sensor.entity_id == _STAT_ID
+    obj.entry = entry
+    obj._statistics_recorder_lock = asyncio.Lock()  # ruff: ignore[private-member-access]
     return coordinator  # pyrefly: ignore [no-any-return-implicit]
 
 
@@ -59,10 +77,13 @@ async def _import(
     """Import a day-hourly series and block until the recorder has committed."""
     day = points[0].start_date.replace(hour=0)
     hours = [(day + timedelta(hours=hour)).timestamp() for hour in range(24)]
+    # In these synthetic days every unlisted hour measured exactly zero kWh.
+    energy = dict.fromkeys(hours, 0.0)
+    energy.update({point.start_date.timestamp(): point.value for point in points})
     count = await coordinator._async_reconcile_statistic_day(  # ruff: ignore[private-member-access]
         _STAT_ID,
         hours,
-        {point.start_date.timestamp(): point.value for point in points},
+        energy,
     )
     await async_wait_recording_done(hass)
     return True, count
@@ -78,7 +99,7 @@ async def _read_rows(hass: HomeAssistant) -> list[dict[str, Any]]:
         {_STAT_ID},
         "hour",
         None,
-        {"start", "state", "sum"},
+        {"state", "sum"},
     )
     series = rows.get(_STAT_ID, [])
     generic_rows = cast("list[dict[str, Any]]", series)
@@ -102,6 +123,19 @@ def _assert_monotonic(rows: list[dict[str, Any]]) -> None:
         assert later >= earlier - 1e-6, f"sum went backwards: {sums}"
 
 
+def _metadata() -> StatisticMetaData:
+    """Use the metadata of a native, cumulative kWh sensor."""
+    return {
+        "mean_type": StatisticMeanType.NONE,
+        "has_sum": True,
+        "name": None,
+        "source": "recorder",
+        "statistic_id": _STAT_ID,
+        "unit_class": "energy",
+        "unit_of_measurement": UnitOfEnergy.KILO_WATT_HOUR,
+    }
+
+
 @pytest.fixture()
 def mock_recorder_before_hass(recorder_db_url: str) -> None:
     """Prepare the recorder database before Home Assistant starts."""
@@ -112,17 +146,9 @@ def mock_recorder_before_hass(recorder_db_url: str) -> None:
 async def initial_native_history(recorder_mock: Recorder, hass: HomeAssistant) -> None:
     """Anchor corrections on an existing native sensor history, as in production."""
     del recorder_mock
-    coordinator_module.async_import_statistics(
+    async_import_statistics(
         hass,
-        {
-            "mean_type": StatisticMeanType.NONE,
-            "has_sum": True,
-            "name": None,
-            "source": "recorder",
-            "statistic_id": _STAT_ID,
-            "unit_class": "energy",
-            "unit_of_measurement": UnitOfEnergy.KILO_WATT_HOUR,
-        },
+        _metadata(),
         [{"start": _BASELINE, "sum": 0.0, "state": 0.0}],
     )
     await async_wait_recording_done(hass)
@@ -162,6 +188,31 @@ async def test_corrected_bucket_sum_is_updated_not_dropped(
     _assert_monotonic(rows)
 
 
+async def test_missing_curve_hour_preserves_native_history(
+    hass: HomeAssistant,
+) -> None:
+    """An incomplete curve without a recorded increment must not fill a gap."""
+    await hass.config.async_set_time_zone("UTC")
+    coordinator = _coordinator(hass)
+    day = datetime(2026, 7, 1, tzinfo=UTC)
+    hours = [(day + timedelta(hours=h)).timestamp() for h in range(24)]
+    energy = dict.fromkeys(hours, 0.0)
+    energy[hours[10]] = 1.0
+    del energy[hours[11]]
+    before = await _read_rows(hass)
+
+    with pytest.raises(
+        recorder_reconcile.JackeryStatisticHistoryPendingError,
+        match="missing curve hours",
+    ):
+        await coordinator._async_reconcile_statistic_day(  # ruff: ignore[private-member-access]
+            _STAT_ID, hours, energy
+        )
+
+    await async_wait_recording_done(hass)
+    assert await _read_rows(hass) == before
+
+
 async def test_reconcile_waits_for_public_recorder_commit_before_reading(
     recorder_mock: Recorder,
     hass: HomeAssistant,
@@ -176,7 +227,6 @@ async def test_reconcile_waits_for_public_recorder_commit_before_reading(
     release = asyncio.Event()
     events: list[str] = []
     commit = recorder.async_block_till_done
-    import_statistics = coordinator_module.async_import_statistics
 
     async def commit_pending() -> None:
         events.append("commit")
@@ -186,29 +236,33 @@ async def test_reconcile_waits_for_public_recorder_commit_before_reading(
 
     def enqueue(*args: Any, **kwargs: Any) -> None:
         events.append("import")
-        import_statistics(*args, **kwargs)
+        async_import_statistics(*args, **kwargs)
 
     day = datetime(2026, 7, 1, tzinfo=UTC)
     hours = [(day + timedelta(hours=h)).timestamp() for h in range(24)]
-    energy = {hours[18]: 4.5}
+    energy = dict.fromkeys(hours, 0.0)
+    energy[hours[18]] = 4.5
     with monkeypatch.context() as patch:
         patch.setattr(recorder, "async_block_till_done", commit_pending)
-        patch.setattr(coordinator_module, "async_import_statistics", enqueue)
-        task = asyncio.create_task(
-            coordinator._async_reconcile_statistic_day(  # ruff: ignore[private-member-access]
-                _STAT_ID, hours, energy
+        patch.setattr(recorder_reconcile, "async_import_statistics", enqueue)
+        async with asyncio.TaskGroup() as group:
+            task = group.create_task(
+                coordinator._async_reconcile_statistic_day(  # ruff: ignore[private-member-access]
+                    _STAT_ID, hours, energy
+                )
             )
-        )
-        try:
-            await waiting.wait()
+            started = group.create_task(waiting.wait())
+            done, _ = await asyncio.wait(
+                (started, task), timeout=5, return_when=asyncio.FIRST_COMPLETED
+            )
+            assert started in done
             assert not task.done()
             assert events == ["commit"]
-        finally:
             release.set()
-            first = await task
+        first = task.result()
 
     assert first == _EXPECTED_FIRST_IMPORT_COUNT
-    assert events == ["commit", "import"]
+    assert events == ["commit", "import", "commit"]
     await async_wait_recording_done(hass)
     assert _row_at(await _read_rows(hass), day + timedelta(hours=18))[
         "sum"
@@ -234,8 +288,20 @@ async def test_mid_series_insertion_keeps_sum_monotonic(
     base = datetime(2026, 7, 2, 10, tzinfo=UTC)
     hour10, hour11, hour12 = base, base + timedelta(hours=1), base + timedelta(hours=2)
 
-    # Hour 11 is absent from the first import.
-    await _import(coordinator, hass, [_point(hour10, 1.0), _point(hour12, 2.0)])
+    # Seed a genuine gap in Recorder without submitting an incomplete day.
+    async_import_statistics(
+        hass,
+        _metadata(),
+        [
+            {"start": hour10, "sum": 1.0, "state": 1.0},
+            {"start": hour12, "sum": 3.0, "state": 3.0},
+        ],
+    )
+    await async_wait_recording_done(hass)
+    before = await _read_rows(hass)
+    assert _row_at(before, hour10)["sum"] == pytest.approx(1.0)
+    assert _row_at(before, hour12)["sum"] == pytest.approx(3.0)
+    assert all(row["start"] != hour11.timestamp() for row in before)
 
     await _import(
         coordinator,
