@@ -7,9 +7,7 @@ import time
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
-from custom_components.jackery_solarvault.client.ble_events import (
-    _MqttRouteContext,  # ruff: ignore[import-private-name]
-)
+from custom_components.jackery_solarvault.client.ble_events import _MqttRouteContext  # ruff: ignore[import-private-name]
 from custom_components.jackery_solarvault.const import (
     BATTERY_PACK_STALE_THRESHOLD_SEC,
     FIELD_BATTERY_PACKS,

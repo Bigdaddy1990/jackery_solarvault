@@ -59,8 +59,7 @@ from custom_components.jackery_solarvault.client.ble import (
 )
 from custom_components.jackery_solarvault.client.ble_transport import (
     BleFrameObservation,
-    JackeryBleListener,
-    _GattSession,  # ruff: ignore[import-private-name]  # isort: skip
+    JackeryBleListener,  # isort: skip
 )
 from custom_components.jackery_solarvault.const import (
     CONF_ENABLE_BLE_TRANSPORT,
@@ -81,6 +80,8 @@ if TYPE_CHECKING:
     from collections.abc import Coroutine
 
     from bleak import BleakClient
+
+    from custom_components.jackery_solarvault.client.ble_transport import _GattSession  # isort: skip
 
 # ---------------------------------------------------------------------------
 # Constants — pinned to the smali-verified literals
