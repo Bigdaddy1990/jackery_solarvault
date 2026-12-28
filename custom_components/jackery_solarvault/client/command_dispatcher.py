@@ -2671,7 +2671,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
                 recent_ids[request_id] = now + 60.0
                 break
             if now >= deadline:
-                raise HomeAssistantError("Unable to allocate a unique MQTT timestamp")  # ruff: ignore[raise-vanilla-args]
+                raise HomeAssistantError("Unable to allocate a unique MQTT timestamp")  # ruff: ignore[raise-exception-with-message]
             await asyncio.sleep(0.001)
         body = (
             _portable_mqtt_body(action_id, cmd, body_fields)
@@ -5943,7 +5943,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
             allow_cloud=not box,
         )
 
-    async def async_notify_device_can_ota(  # ruff: ignore[no-self-use]
+    async def async_notify_device_can_ota(  # ruff: ignore[unused-self]
         self,
         device_id: str,
         *,
@@ -5956,7 +5956,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
         msg = "BLE OTA requires a session-bound firmware transfer"
         raise HomeAssistantError(msg)
 
-    async def async_notify_device_ota_total_page(  # ruff: ignore[no-self-use]
+    async def async_notify_device_ota_total_page(  # ruff: ignore[unused-self]
         self,
         device_id: str,
         *,
@@ -5970,7 +5970,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
         msg = "BLE OTA requires a session-bound firmware transfer"
         raise HomeAssistantError(msg)
 
-    async def async_device_get_ota_page_data(  # ruff: ignore[no-self-use]
+    async def async_device_get_ota_page_data(  # ruff: ignore[unused-self]
         self,
         device_id: str,
         *,

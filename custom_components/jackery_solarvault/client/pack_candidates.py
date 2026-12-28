@@ -234,7 +234,7 @@ class _PackCandidateTransaction:
                 if base is not None and current is None:
                     continue
                 if current is not None and current is not base:
-                    staged = merge_selected_state(  # ruff: ignore[redefined-loop-name]
+                    staged = merge_selected_state(  # ruff: ignore[redefined-for-or-with-target]
                         current,
                         staged,
                         freshness_window_seconds=self.owner._transport_source_freshness_window(),  # ruff: ignore[private-member-access]
@@ -242,7 +242,7 @@ class _PackCandidateTransaction:
                 applied_selected.add(key)
             elif name == "_pack_validated_source_candidates" and current is not None:
                 if current is not base:
-                    staged = merge_selected_state(  # ruff: ignore[redefined-loop-name]
+                    staged = merge_selected_state(  # ruff: ignore[redefined-for-or-with-target]
                         current, staged, freshness_window_seconds=0.0
                     )
             elif name == "_http_pack_field_candidates":
@@ -263,18 +263,18 @@ class _PackCandidateTransaction:
                     for prior in overlaps:
                         current.pop(prior)
                     current[path] = candidate
-                staged = current  # ruff: ignore[redefined-loop-name]
+                staged = current  # ruff: ignore[redefined-for-or-with-target]
             elif name in {
                 "_http_pack_original_generations",
                 "_http_pack_original_by_serial",
                 "_battery_pack_http_cache_seen",
             }:
-                staged = max(current if current is not None else staged, staged)  # ruff: ignore[redefined-loop-name]
+                staged = max(current if current is not None else staged, staged)  # ruff: ignore[redefined-for-or-with-target]
             elif name == "_battery_pack_identity_observations" and current is not None:
                 if current[0] > staged[0]:
                     continue
                 if current[0] == staged[0]:
-                    staged = (staged[0], current[1] and staged[1])  # ruff: ignore[redefined-loop-name]
+                    staged = (staged[0], current[1] and staged[1])  # ruff: ignore[redefined-for-or-with-target]
             if is_observation and staged[1] and isinstance(key, tuple):
                 now = utc_now()
                 if any(
@@ -290,7 +290,7 @@ class _PackCandidateTransaction:
                         other_valid,
                     ) in store.items()
                 ):
-                    staged = (staged[0], False)  # ruff: ignore[redefined-loop-name]
+                    staged = (staged[0], False)  # ruff: ignore[redefined-for-or-with-target]
             store[key] = staged
             if is_observation:
                 changed_observation_keys.add(key)

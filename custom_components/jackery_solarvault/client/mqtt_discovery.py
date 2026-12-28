@@ -841,7 +841,7 @@ class JackeryMqttSensorPublisher:
                     return
                 async with asyncio.timeout(_PUBLISH_TIMEOUT_SEC):
                     if not await self._async_ensure_mqtt_connected():
-                        raise HomeAssistantError("MQTT client unavailable")  # ruff: ignore[raise-vanilla-args, raise-within-try]
+                        raise HomeAssistantError("MQTT client unavailable")  # ruff: ignore[raise-exception-with-message, raise-within-try]
                 for topic in sorted(pending):
                     async with _topic_publish_lock(shared, topic):
                         if replacement_adopts(topic):
@@ -906,7 +906,7 @@ class JackeryMqttSensorPublisher:
                         return
                     async with asyncio.timeout(_PUBLISH_TIMEOUT_SEC):
                         if not await self._async_ensure_mqtt_connected():
-                            raise HomeAssistantError(  # ruff: ignore[raise-vanilla-args, raise-within-try]
+                            raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message, raise-within-try]
                                 "MQTT client unavailable for Jackery retired availability"  # ruff: ignore[line-too-long]
                             )
                         async with getattr(shared, "telemetry_lock", shared.lock):

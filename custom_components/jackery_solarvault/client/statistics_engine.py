@@ -1498,7 +1498,7 @@ class JackeryStatisticsEngineMixin:
             options["device_id"], options["section_prefix"]
         )
         if not self._historical_period_request_owner_matches(options, owner):
-            raise JackeryStatisticHistoryPendingError(  # ruff: ignore[raise-vanilla-args]
+            raise JackeryStatisticHistoryPendingError(  # ruff: ignore[raise-exception-with-message]
                 "Historical period request no longer matches its physical source"
             )
         key = (
@@ -1526,7 +1526,7 @@ class JackeryStatisticsEngineMixin:
         source.revision = revision
         source.day_revision = day_revision
         if not self._historical_period_source_is_current(key, source):
-            raise JackeryStatisticHistoryPendingError(  # ruff: ignore[raise-vanilla-args]
+            raise JackeryStatisticHistoryPendingError(  # ruff: ignore[raise-exception-with-message]
                 "Historical period source changed while the request was in flight"
             )
         return source
@@ -1581,7 +1581,7 @@ class JackeryStatisticsEngineMixin:
         for (section_prefix, date_type, period_start), source in collected.items():
             source_key = device_id, section_prefix, date_type, period_start.isoformat()
             if not self._historical_period_source_is_current(source_key, source):
-                raise JackeryStatisticHistoryPendingError(  # ruff: ignore[raise-vanilla-args]
+                raise JackeryStatisticHistoryPendingError(  # ruff: ignore[raise-exception-with-message]
                     "Waiting for a current owner-bound historical period source"
                 )
             section = f"{section_prefix}_{date_type}"

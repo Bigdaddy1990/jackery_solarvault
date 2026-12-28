@@ -363,7 +363,7 @@ async def _portable_power_pack_blink(
         else set()
     )
     if len(serials) != 1:
-        raise HomeAssistantError(  # ruff: ignore[raise-vanilla-args]
+        raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
             "Pack blink requires one unambiguous battery-pack serial"
         )
     await coordinator.async_send_portable_command(

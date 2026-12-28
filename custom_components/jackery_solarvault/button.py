@@ -508,7 +508,7 @@ class JackeryTransportQueryButton(JackeryQueryButton):
         if transport not in {"http", "ble", "cloud_mqtt"} or (
             transport == "http" and not description.has_http_read
         ):
-            raise ValueError("Unsupported transport-specific query")  # ruff: ignore[raise-vanilla-args]
+            raise ValueError("Unsupported transport-specific query")  # ruff: ignore[raise-exception-with-message]
         self._transport = transport
         super().__init__(
             coordinator,
@@ -587,7 +587,7 @@ class JackeryTransportQueryButton(JackeryQueryButton):
                 else set()
             )
             if len(serials) != 1:
-                raise HomeAssistantError(  # ruff: ignore[raise-vanilla-args]
+                raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
                     "Pack blink requires one unambiguous battery-pack serial"
                 )
             target = next(iter(serials))
@@ -627,7 +627,7 @@ class JackeryTransportQueryButton(JackeryQueryButton):
                 subdevice_dev_type=description.http_subdevice_dev_type,
             )
             if not success:
-                raise HomeAssistantError(  # ruff: ignore[raise-vanilla-args]
+                raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
                     "The selected HTTP read returned no matching data"
                 )
             return
@@ -713,7 +713,7 @@ class JackeryTransportRebootButton(JackeryRebootButton):
     ) -> None:
         """Create a stable entity bound to a single command source."""
         if transport not in {"ble", "cloud_mqtt"}:
-            raise ValueError("Unsupported reboot transport")  # ruff: ignore[raise-vanilla-args]
+            raise ValueError("Unsupported reboot transport")  # ruff: ignore[raise-exception-with-message]
         JackeryEntity.__init__(
             self, coordinator, device_id, f"reboot_device_{transport}"
         )
@@ -822,7 +822,7 @@ class JackeryTransportWeatherPlanButton(JackeryRefreshWeatherPlanButton):
     ) -> None:
         """Bind the weather query identity and availability to one layer."""
         if transport not in {"ble", "cloud_mqtt"}:
-            raise ValueError("Unsupported weather-query transport")  # ruff: ignore[raise-vanilla-args]
+            raise ValueError("Unsupported weather-query transport")  # ruff: ignore[raise-exception-with-message]
         JackeryEntity.__init__(
             self, coordinator, device_id, f"refresh_weather_plan_{transport}"
         )
@@ -950,7 +950,7 @@ class JackeryTransportReadScheduleButton(JackeryReadScheduleButton):
         transport: str,
     ) -> None:
         if transport not in {"ble", "cloud_mqtt"}:
-            raise ValueError("Unsupported schedule-query transport")  # ruff: ignore[raise-vanilla-args]
+            raise ValueError("Unsupported schedule-query transport")  # ruff: ignore[raise-exception-with-message]
         task_type, key, translation = config
         super().__init__(
             coordinator,
@@ -966,7 +966,7 @@ class JackeryTransportReadScheduleButton(JackeryReadScheduleButton):
         if self._plug_sn:
             payload = (self.coordinator.data or {}).get(self._device_id, {})
             if not isinstance(payload, dict):
-                raise HomeAssistantError(  # ruff: ignore[raise-vanilla-args]
+                raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
                     "The selected smart plug identity is not current"
                 )
             plugs = sorted_smart_plugs(payload.get(PAYLOAD_SMART_PLUGS))
@@ -975,7 +975,7 @@ class JackeryTransportReadScheduleButton(JackeryReadScheduleButton):
                     subdevice_accessories(payload, dev_type=SUBDEVICE_DEV_TYPE_SOCKET)
                 )
             if sum(_smart_plug_device_sn(plug) == self._plug_sn for plug in plugs) != 1:
-                raise HomeAssistantError(  # ruff: ignore[raise-vanilla-args]
+                raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
                     "The selected smart plug identity is not current"
                 )
         await self.coordinator.async_read_device_schedule(
@@ -1083,7 +1083,7 @@ class JackeryDeleteStormAlertButton(JackeryEntity, ButtonEntity):
     async def _async_delete_alert(self) -> None:
         """Run the default App storm-alert deletion."""
         if not self._alert:
-            raise HomeAssistantError("The selected storm alert is not current")  # ruff: ignore[raise-vanilla-args]
+            raise HomeAssistantError("The selected storm alert is not current")  # ruff: ignore[raise-exception-with-message]
         await self.coordinator._async_publish_command_ble_first(  # ruff: ignore[private-member-access]
             self._device_id,
             message_type=MQTT_MESSAGE_CANCEL_WEATHER_ALERT,
@@ -1135,7 +1135,7 @@ class JackeryTransportDeleteStormAlertButton(JackeryDeleteStormAlertButton):
         transport: str,
     ) -> None:
         if transport not in {"ble", "cloud_mqtt"}:
-            raise ValueError("Unsupported storm-alert transport")  # ruff: ignore[raise-vanilla-args]
+            raise ValueError("Unsupported storm-alert transport")  # ruff: ignore[raise-exception-with-message]
         JackeryEntity.__init__(
             self, coordinator, device_id, f"delete_storm_alert_{alert_id}_{transport}"
         )
@@ -1147,7 +1147,7 @@ class JackeryTransportDeleteStormAlertButton(JackeryDeleteStormAlertButton):
     async def _async_delete_alert(self) -> None:
         """Send only when the alert identity is still in the current plan."""
         if not self._alert:
-            raise HomeAssistantError("The selected storm alert is not current")  # ruff: ignore[raise-vanilla-args]
+            raise HomeAssistantError("The selected storm alert is not current")  # ruff: ignore[raise-exception-with-message]
         await self.coordinator._async_publish_command_ble_first(  # ruff: ignore[private-member-access]
             self._device_id,
             message_type=MQTT_MESSAGE_CANCEL_WEATHER_ALERT,
@@ -1177,7 +1177,7 @@ class JackeryPortablePackBlinkButton(JackeryEntity, ButtonEntity):
         transport: str | None = None,
     ) -> None:
         if transport not in {None, "ble", "cloud_mqtt"}:
-            raise ValueError("Unsupported pack blink transport")  # ruff: ignore[raise-vanilla-args]
+            raise ValueError("Unsupported pack blink transport")  # ruff: ignore[raise-exception-with-message]
         key = (
             f"{pack_key}_blink"
             if transport is None
@@ -1232,7 +1232,7 @@ class JackeryPortablePackBlinkButton(JackeryEntity, ButtonEntity):
             )
 
         if not identity_current():
-            raise HomeAssistantError(  # ruff: ignore[raise-vanilla-args]
+            raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
                 "The selected battery pack identity is not current"
             )
         try:

@@ -6801,7 +6801,7 @@ def _build_stat_refreshes(
             # the live rebase path must compare freshly after that boundary.
             context = replace(request.context, comparison_cache=comparison_cache)
             snapshot = request.entity._refresh_cache(context, period_cache)  # ruff:ignore[private-member-access]
-        except Exception as err:  # ruff:ignore[blind-except]  # isolate one entity from the shared executor batch
+        except Exception as err:  # ruff:ignore[catch-exception-or-base-exception]  # isolate one entity from the shared executor batch
             results.append(_StatRefreshResult(request=request, error=err))
         else:
             results.append(_StatRefreshResult(request=request, snapshot=snapshot))
@@ -6867,7 +6867,7 @@ class _StatRefreshBatch:
                 refresh_coro,
                 "Jackery statistic sensor cache refresh",
             )
-        except Exception as err:  # ruff:ignore[blind-except]  # task creation failure must be visible per entity
+        except Exception as err:  # ruff:ignore[catch-exception-or-base-exception]  # task creation failure must be visible per entity
             refresh_coro.close()
             pending = self._pending
             self._pending = {}
@@ -7071,7 +7071,7 @@ class _StatRefreshBatch:
             if device_id not in payloads and device_id not in payload_errors:
                 try:
                     payloads[device_id] = deepcopy(entity._payload)  # ruff:ignore[private-member-access]
-                except Exception as err:  # ruff:ignore[blind-except]  # one failed device snapshot must not strand peers
+                except Exception as err:  # ruff:ignore[catch-exception-or-base-exception]  # one failed device snapshot must not strand peers
                     payload_errors[device_id] = err
             if (error := payload_errors.get(device_id)) is not None:
                 self._fail_entity(
@@ -7089,7 +7089,7 @@ class _StatRefreshBatch:
                         entity, "_own_lifetime_parent_token", None
                     )
                 context = entity._capture_refresh_context(payloads[device_id])  # ruff:ignore[private-member-access]
-            except Exception as err:  # ruff:ignore[blind-except]  # isolate per-entity event-loop capture
+            except Exception as err:  # ruff:ignore[catch-exception-or-base-exception]  # isolate per-entity event-loop capture
                 self._fail_entity(
                     entity,
                     generation,
@@ -7226,7 +7226,7 @@ class _StatRefreshBatch:
         try:
             entity._apply_cache_snapshot(snapshot)  # ruff:ignore[private-member-access]
             entity._refresh_availability_cache()  # ruff:ignore[private-member-access]
-        except Exception as err:  # ruff:ignore[blind-except]  # apply failures are entity-local
+        except Exception as err:  # ruff:ignore[catch-exception-or-base-exception]  # apply failures are entity-local
             self._fail_entity(
                 entity,
                 request.generation,
@@ -7237,7 +7237,7 @@ class _StatRefreshBatch:
         if request.write_state:
             try:
                 entity._write_cached_state()  # ruff:ignore[private-member-access]
-            except Exception as err:  # ruff:ignore[blind-except]  # state writes must not abort peer entities
+            except Exception as err:  # ruff:ignore[catch-exception-or-base-exception]  # state writes must not abort peer entities
                 self._fail_entity(
                     entity,
                     request.generation,
@@ -7335,7 +7335,7 @@ class _StatRefreshBatch:
                 self._pending = {}
                 try:
                     requests = self._capture_requests(in_flight)
-                except Exception as err:  # ruff:ignore[blind-except]  # batch capture failure must be entity-scoped
+                except Exception as err:  # ruff:ignore[catch-exception-or-base-exception]  # batch capture failure must be entity-scoped
                     self._fail_pending(
                         in_flight,
                         err,
@@ -7350,7 +7350,7 @@ class _StatRefreshBatch:
                     results = await _async_execute_stat_refreshes(hass, requests)
                 except asyncio.CancelledError:
                     raise
-                except Exception as err:  # ruff:ignore[blind-except]  # executor failure affects the whole drained batch
+                except Exception as err:  # ruff:ignore[catch-exception-or-base-exception]  # executor failure affects the whole drained batch
                     for request in requests:
                         self._fail_entity(
                             request.entity,
@@ -7367,7 +7367,7 @@ class _StatRefreshBatch:
         except asyncio.CancelledError:
             self._cancel_all(in_flight)
             raise
-        except Exception as err:  # ruff:ignore[blind-except]  # report every affected entity on batch failure
+        except Exception as err:  # ruff:ignore[catch-exception-or-base-exception]  # report every affected entity on batch failure
             affected = dict(in_flight)
             affected.update(self._pending)
             self._pending = {}

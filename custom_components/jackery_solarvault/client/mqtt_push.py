@@ -1494,7 +1494,7 @@ class JackeryMqttPushClient:
                 if current is not None:
                     while current.cancelling():
                         current.uncancel()
-            except Exception:  # ruff:ignore[blind-except]  # callback outcome is inspected by the caller
+            except Exception:  # ruff:ignore[catch-exception-or-base-exception]  # callback outcome is inspected by the caller
                 break
         return task.cancelled()
 

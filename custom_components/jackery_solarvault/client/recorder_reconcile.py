@@ -1372,7 +1372,7 @@ class JackeryRecorderReconcileMixin:
                 if source.source_owner is None:
                     if recorder_state is not None:
                         recorder_state["refresh_source_required"] = True
-                    raise JackeryStatisticHistoryPendingError(  # ruff: ignore[raise-vanilla-args]
+                    raise JackeryStatisticHistoryPendingError(  # ruff: ignore[raise-exception-with-message]
                         "Waiting for an owner-bound five-minute source"
                     )
                 recorder_guard = partial(
@@ -1469,7 +1469,7 @@ class JackeryRecorderReconcileMixin:
             if not recorder_guard():
                 if recorder_state is not None:
                     recorder_state["refresh_source_required"] = True
-                raise JackeryStatisticHistoryPendingError(  # ruff: ignore[raise-vanilla-args]
+                raise JackeryStatisticHistoryPendingError(  # ruff: ignore[raise-exception-with-message]
                     "Waiting for a current owner-bound historical energy curve"
                 )
             hours = [float(hour) for hour in range(int(day_start), int(day_end), 3600)]
@@ -1849,7 +1849,7 @@ class JackeryRecorderReconcileMixin:
             source, _HistoricalPeriodSource
         ) or not self._historical_period_source_is_current(period_key, source):
             candidate.day_state["refresh_source_required"] = True
-            raise JackeryStatisticHistoryPendingError(  # ruff: ignore[raise-vanilla-args]
+            raise JackeryStatisticHistoryPendingError(  # ruff: ignore[raise-exception-with-message]
                 "Waiting for a current owner-bound month fallback"
             )
         cutoff = source.day_revision

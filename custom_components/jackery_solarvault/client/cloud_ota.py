@@ -48,13 +48,13 @@ async def _async_start_cloud_ota_locked(  # ruff: ignore[too-many-branches]
     neither command routes nor prerequisites for this operation.
     """
     if coordinator.device_family(device_id) != "home":
-        raise HomeAssistantError(  # ruff: ignore[raise-vanilla-args]
+        raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
             "Cloud OTA preflight is not established for this device family"
         )
     binding = coordinator._http_parent_binding(device_id)  # ruff: ignore[private-member-access]
     parent_sn = binding[2]
     if not isinstance(parent_sn, str) or not parent_sn.strip():
-        raise HomeAssistantError("Cloud OTA requires the current device identity")  # ruff: ignore[raise-vanilla-args]
+        raise HomeAssistantError("Cloud OTA requires the current device identity")  # ruff: ignore[raise-exception-with-message]
     target = target_serial or parent_sn
     pack_revision = (
         coordinator.battery_pack_identity_revision(device_id, target)
@@ -87,26 +87,26 @@ async def _async_start_cloud_ota_locked(  # ruff: ignore[too-many-branches]
         )
 
     if not identity_current():
-        raise HomeAssistantError("Cloud OTA target identity is not current")  # ruff: ignore[raise-vanilla-args]
+        raise HomeAssistantError("Cloud OTA target identity is not current")  # ruff: ignore[raise-exception-with-message]
     candidate = await coordinator.api.async_get_ota_info(target)
     if not identity_current():
-        raise HomeAssistantError(  # ruff: ignore[raise-vanilla-args]
+        raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
             "Cloud OTA target identity changed during firmware selection"
         )
     ids = _ota_candidate_ids(candidate, target)
     if ids is None:
-        raise HomeAssistantError(  # ruff: ignore[raise-vanilla-args]
+        raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
             "Cloud OTA requires a current update candidate for the selected device"
         )
     target_version = candidate.get("targetVersion")
     if requested_version is not None and requested_version != target_version:
-        raise HomeAssistantError(  # ruff: ignore[raise-vanilla-args]
+        raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
             "Requested firmware version does not match the current Cloud OTA target"
         )
     if target == parent_sn:
         response = await coordinator.api.async_get_device_property(device_id)
         if not identity_current():
-            raise HomeAssistantError(  # ruff: ignore[raise-vanilla-args]
+            raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
                 "Cloud OTA device identity changed during preflight"
             )
         device = response.get("device") if isinstance(response, dict) else None
@@ -116,7 +116,7 @@ async def _async_start_cloud_ota_locked(  # ruff: ignore[too-many-branches]
             or device.get("deviceSn") != parent_sn
             or (device.get("id") is not None and str(device["id"]) != str(device_id))
         ):
-            raise HomeAssistantError(  # ruff: ignore[raise-vanilla-args]
+            raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
                 "Cloud OTA requires a matching current HTTP device response"
             )
         soc = properties.get("batSoc") if isinstance(properties, dict) else None
@@ -125,7 +125,7 @@ async def _async_start_cloud_ota_locked(  # ruff: ignore[too-many-branches]
             or not isinstance(soc, (int, float))
             or not 10 < soc <= 100  # ruff: ignore[magic-value-comparison]
         ):
-            raise HomeAssistantError(  # ruff: ignore[raise-vanilla-args]
+            raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
                 "Cloud OTA requires current internal battery charge above 10%"
             )
     version_id, module_ids = ids
@@ -136,16 +136,16 @@ async def _async_start_cloud_ota_locked(  # ruff: ignore[too-many-branches]
         target_version_id=version_id,
     )
     if not isinstance(result, dict):
-        raise HomeAssistantError("Cloud OTA start returned an invalid response")  # ruff: ignore[raise-vanilla-args]
+        raise HomeAssistantError("Cloud OTA start returned an invalid response")  # ruff: ignore[raise-exception-with-message]
     accepted = result.get("data")
     if (
         accepted is False
         or (type(accepted) is int and accepted == 0)
         or (isinstance(accepted, str) and accepted.strip().casefold() == "false")
     ):
-        raise HomeAssistantError("Cloud OTA start was rejected by the server")  # ruff: ignore[raise-vanilla-args]
+        raise HomeAssistantError("Cloud OTA start was rejected by the server")  # ruff: ignore[raise-exception-with-message]
     if not identity_current():
-        raise HomeAssistantError(  # ruff: ignore[raise-vanilla-args]
+        raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
             "Cloud OTA may have started, but the selected device identity changed"
         )
     return result
@@ -163,7 +163,7 @@ async def async_start_cloud_ota(
     if not isinstance(active, set):
         active = coordinator._cloud_ota_starting_devices = set()  # ruff: ignore[private-member-access]
     if device_id in active:
-        raise HomeAssistantError(  # ruff: ignore[raise-vanilla-args]
+        raise HomeAssistantError(  # ruff: ignore[raise-exception-with-message]
             "A Cloud OTA start is already in progress for this device"
         )
     active.add(device_id)
