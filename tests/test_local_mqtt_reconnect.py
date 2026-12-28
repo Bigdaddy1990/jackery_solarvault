@@ -17,6 +17,7 @@ _RESET_ATTEMPTS = 3
 
 def _client(topic_filter: str = "hb/device/#") -> JackeryLocalMqttClient:
     """Build a client without opening a broker connection."""
+
     def _background_task(
         operation: Any, *, name: str, eager_start: bool
     ) -> asyncio.Task[None]:
