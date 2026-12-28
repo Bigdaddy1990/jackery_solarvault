@@ -9378,9 +9378,10 @@ class JackeryTaskPlanSensor(JackeryEntity, SensorEntity):
 # ---------------------------------------------------------------------------
 # Derived live-power sensors.
 #
-# These values are signed instantaneous measurements in watts. Keep MEASUREMENT
-# so Home Assistant records their means and preserves existing power statistics;
-# signed power is not a cumulative energy counter.
+# These values are calculated from multiple live fields and may change sign. They
+# intentionally keep device_class/unit for normal graphs but do not set
+# state_class so Home Assistant does not build long-term statistics metadata for
+# entity IDs that historically existed without a compatible recorder unit.
 # ---------------------------------------------------------------------------
 class JackeryBatteryNetPowerSensor(JackeryEntity, SensorEntity):
     """Expose main-battery net power (positive discharge, negative charge)."""
@@ -9389,7 +9390,6 @@ class JackeryBatteryNetPowerSensor(JackeryEntity, SensorEntity):
     device_registry_role = "main_battery"
     _attr_translation_key = "battery_net_power"
     _attr_device_class = SensorDeviceClass.POWER
-    _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = UnitOfPower.WATT
     _attr_data_sources = ALL_LIVE_DATA_SOURCES
 
@@ -9443,7 +9443,6 @@ class JackeryBatteryStackNetPowerSensor(JackeryEntity, SensorEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "battery_stack_net_power"
     _attr_device_class = SensorDeviceClass.POWER
-    _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = UnitOfPower.WATT
     _attr_data_sources = ALL_LIVE_DATA_SOURCES
 
@@ -9507,7 +9506,6 @@ class JackeryGridNetPowerSensor(JackeryEntity, SensorEntity):
     _attr_has_entity_name = True
     _attr_translation_key = "grid_net_power"
     _attr_device_class = SensorDeviceClass.POWER
-    _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = UnitOfPower.WATT
     _attr_data_sources = ALL_LIVE_DATA_SOURCES
 

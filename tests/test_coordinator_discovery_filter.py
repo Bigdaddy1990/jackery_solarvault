@@ -47,6 +47,7 @@ def _discovery_coordinator(
         last_legacy_device_list_response={FIELD_CODE: 0, FIELD_DATA: legacy},
     )
     mutable = cast("Any", coordinator)
+    mutable._http_request_semaphore = asyncio.Semaphore(2)  # ruff: ignore[private-member-access]
     mutable._async_save_discovery_cache = AsyncMock()  # ruff: ignore[private-member-access]
     mutable._schedule_background_once = lambda *_args, **_kwargs: None  # ruff: ignore[private-member-access]
     return coordinator  # pyrefly: ignore [no-any-return-implicit]

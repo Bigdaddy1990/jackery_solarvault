@@ -55,6 +55,7 @@ with whatever the device hands out. See ``coordinator.device_bluetooth_key()``.
 """
 
 from dataclasses import dataclass, field, replace
+from datetime import datetime  # ruff: ignore[typing-only-standard-library-import] - runtime observation annotations
 import logging
 import os
 import secrets
@@ -399,6 +400,35 @@ class BleBinaryFrame:
     body: bytes
     trailer: bytes
     checksum_valid: bool | None = field(default=None, compare=False)
+
+
+@dataclass(slots=True)
+class BleFrameObservation:
+    """One frame observed on the notify characteristic.
+
+    Carries both the parsed view and the original raw bytes so the
+    diagnostics surface can show what we received even if decoding failed.
+    ``parsed`` is set when AES decrypt + header parse succeeded; otherwise
+    ``decode_error`` carries the reason and ``parsed`` is None.
+    """
+
+    received_at: datetime
+    raw_bytes: bytes
+    base64_encoded: str
+    parsed: BleBinaryFrame | None
+    decode_error: str | None = None
+    session_generation: int | None = None
+    notify_sequence: int | None = None
+    delivery_id: str | None = None
+    is_fragment: bool = False
+    rejected_frame: BleBinaryFrame | None = None
+    protocol_status: int | None = None
+    key_fingerprint: bytes | None = field(default=None, repr=False, compare=False)
+    first_notify_sequence: int | None = None
+    device_identity: tuple[int, str] | None = field(default=None, repr=False)
+    session_key_fingerprint: bytes | None = field(default=None, repr=False)
+    received_at_monotonic: float | None = None
+    safety_received_at: datetime | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -1181,6 +1211,7 @@ __all__ = [
     "DEFAULT_BLE_MTU",
     "BleBinaryFrame",
     "BleFrame",
+    "BleFrameObservation",
     "PortableBleProfile",
     "aes_decrypt",
     "aes_encrypt",

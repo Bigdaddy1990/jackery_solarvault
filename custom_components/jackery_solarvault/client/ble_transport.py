@@ -62,6 +62,7 @@ from ..const import (
 )
 from ..models import BleProcessDisposition
 from . import ble
+from .ble import BleFrameObservation
 from .ble_ota import BoxOtaTransfer
 
 if TYPE_CHECKING:
@@ -191,35 +192,6 @@ _OtaFamily = Literal["box", "home", "rc4", "aes_fixed", "aes_random"]
 # ---------------------------------------------------------------------------
 # Public data classes
 # ---------------------------------------------------------------------------
-
-
-@dataclass(slots=True)
-class BleFrameObservation:
-    """One frame observed on the notify characteristic.
-
-    Carries both the parsed view and the original raw bytes so the
-    diagnostics surface can show what we received even if decoding failed.
-    ``parsed`` is set when AES decrypt + header parse succeeded; otherwise
-    ``decode_error`` carries the reason and ``parsed`` is None.
-    """
-
-    received_at: datetime
-    raw_bytes: bytes
-    base64_encoded: str
-    parsed: ble.BleBinaryFrame | None
-    decode_error: str | None = None
-    session_generation: int | None = None
-    notify_sequence: int | None = None
-    delivery_id: str | None = None
-    is_fragment: bool = False
-    rejected_frame: ble.BleBinaryFrame | None = None
-    protocol_status: int | None = None
-    key_fingerprint: bytes | None = field(default=None, repr=False, compare=False)
-    first_notify_sequence: int | None = None
-    device_identity: tuple[int, str] | None = field(default=None, repr=False)
-    session_key_fingerprint: bytes | None = field(default=None, repr=False)
-    received_at_monotonic: float | None = None
-    safety_received_at: datetime | None = None
 
 
 @dataclass(slots=True)

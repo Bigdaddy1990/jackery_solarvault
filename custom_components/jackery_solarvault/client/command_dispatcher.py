@@ -135,6 +135,7 @@ from ..const import (
     FIELD_LOGIN_ALLOWED,
     FIELD_LONGITUDE,
     FIELD_MAX_FEED_GRID,
+    FIELD_MAX_GRID_STD_PW,
     FIELD_MAX_OUT_PW,
     FIELD_MESSAGE_TYPE,
     FIELD_MINS_INTERVAL,
@@ -3138,7 +3139,7 @@ class JackeryCommandDispatcherMixin:  # ruff: ignore[too-many-public-methods]
         )
         self._apply_local_property_patch(
             device_id,
-            {FIELD_MAX_FEED_GRID: value},
+            {FIELD_MAX_FEED_GRID: value, FIELD_MAX_GRID_STD_PW: value},
         )
 
     async def async_set_max_output_power(self, device_id: str, watts: int) -> None:

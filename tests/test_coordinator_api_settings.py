@@ -12,12 +12,17 @@ action id / cmd) and the correctly derived body value, plus that the optimistic
 local patch carries the same derived value.
 """
 
+import time
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from custom_components.jackery_solarvault import coordinator as coord_mod
+from custom_components.jackery_solarvault.const import (
+    ACTION_ID_AUTO_STANDBY,
+    ACTION_ID_STANDBY,
+)
 from custom_components.jackery_solarvault.coordinator import (
     JackerySolarVaultCoordinator,
 )
@@ -161,28 +166,30 @@ async def test_set_auto_standby_hours_is_boolean_flag() -> None:
 
     await coordinator.async_set_auto_standby_hours(_DEVICE, 5)
 
+    assert _ble_call(coordinator).kwargs["action_id"] == ACTION_ID_AUTO_STANDBY
     assert _ble_call(coordinator).kwargs["body_fields"] == {
         coord_mod.FIELD_IS_AUTO_STANDBY: 1,
     }
     cast("Any", coordinator)._apply_local_property_patch.assert_called_once_with(  # ruff: ignore[private-member-access]
         _DEVICE,
-        {coord_mod.FIELD_IS_AUTO_STANDBY: 1, coord_mod.FIELD_AUTO_STANDBY: 1},
+        {coord_mod.FIELD_IS_AUTO_STANDBY: 1},
     )
 
 
 @pytest.mark.asyncio()
 async def test_set_auto_standby_hours_zero_disables() -> None:
-    """Zero hours disables auto standby and mirrors the enum POWER_ON=2."""
+    """Disabling automatic standby must not issue a manual power-on."""
     coordinator = _coordinator()
 
     await coordinator.async_set_auto_standby_hours(_DEVICE, 0)
 
+    assert _ble_call(coordinator).kwargs["action_id"] == ACTION_ID_AUTO_STANDBY
     assert _ble_call(coordinator).kwargs["body_fields"] == {
         coord_mod.FIELD_IS_AUTO_STANDBY: 0,
     }
     cast("Any", coordinator)._apply_local_property_patch.assert_called_once_with(  # ruff: ignore[private-member-access]
         _DEVICE,
-        {coord_mod.FIELD_IS_AUTO_STANDBY: 0, coord_mod.FIELD_AUTO_STANDBY: 2},
+        {coord_mod.FIELD_IS_AUTO_STANDBY: 0},
     )
 
 
@@ -193,6 +200,7 @@ async def test_set_auto_standby_bool_delegates_to_hours() -> None:
 
     await coordinator.async_set_auto_standby(_DEVICE, enabled=True)
 
+    assert _ble_call(coordinator).kwargs["action_id"] == ACTION_ID_AUTO_STANDBY
     assert _ble_call(coordinator).kwargs["body_fields"] == {
         coord_mod.FIELD_IS_AUTO_STANDBY: 1,
     }
@@ -205,9 +213,13 @@ async def test_set_standby_maps_true_to_sleep_one() -> None:
 
     await coordinator.async_set_standby(_DEVICE, enabled=True)
 
+    assert _ble_call(coordinator).kwargs["action_id"] == ACTION_ID_STANDBY
     assert _ble_call(coordinator).kwargs["body_fields"] == {
         coord_mod.FIELD_AUTO_STANDBY: 1,
     }
+    cast("Any", coordinator)._apply_local_property_patch.assert_called_once_with(  # ruff: ignore[private-member-access]
+        _DEVICE, {coord_mod.FIELD_AUTO_STANDBY: 1}
+    )
 
 
 @pytest.mark.asyncio()
@@ -217,9 +229,13 @@ async def test_set_standby_maps_false_to_power_on_two() -> None:
 
     await coordinator.async_set_standby(_DEVICE, enabled=False)
 
+    assert _ble_call(coordinator).kwargs["action_id"] == ACTION_ID_STANDBY
     assert _ble_call(coordinator).kwargs["body_fields"] == {
         coord_mod.FIELD_AUTO_STANDBY: 2,
     }
+    cast("Any", coordinator)._apply_local_property_patch.assert_called_once_with(  # ruff: ignore[private-member-access]
+        _DEVICE, {coord_mod.FIELD_AUTO_STANDBY: 2}
+    )
 
 
 @pytest.mark.asyncio()
@@ -399,12 +415,15 @@ async def test_set_smart_plug_switch_on_patches_state() -> None:
     patch = MagicMock()
     cast("Any", coordinator)._apply_local_smart_plug_switch_patch = patch  # ruff: ignore[private-member-access]
 
+    before = time.monotonic()
     await coordinator.async_set_smart_plug_switch(_DEVICE, plug_sn="P1", on=True)
 
     body = _ble_call(coordinator).kwargs["body_fields"]
     assert body[coord_mod.FIELD_DEVICE_SN] == "P1"
     assert body[coord_mod.FIELD_SYS_SWITCH] == 1
-    patch.assert_called_once_with(_DEVICE, "P1", True)
+    patch.assert_called_once()
+    assert patch.call_args.args == (_DEVICE, "P1", True)
+    assert before <= patch.call_args.kwargs["requested_at"] <= time.monotonic()
 
 
 @pytest.mark.asyncio()

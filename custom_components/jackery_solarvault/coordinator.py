@@ -14,11 +14,11 @@ import asyncio
 import base64
 import binascii
 from collections import Counter, deque
-from collections.abc import Hashable, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Hashable, Iterable, Mapping
 import contextlib
 import copy
 from dataclasses import dataclass, field as dataclass_field, replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from email.utils import parsedate_to_datetime
 from functools import partial, wraps
 import hashlib
@@ -52,6 +52,7 @@ from homeassistant.components.recorder.history import get_significant_states
 from homeassistant.components.recorder.statistics import (
     statistics_during_period,  # compatibility export
 )
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CoreState, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers import (
@@ -74,7 +75,8 @@ from .client import (
     recorder_reconcile as _recorder_reconcile,
 )
 from .client.aiems_manager import JackeryAiemsManagerMixin
-from .client.ble import decrypt_binary_notify, portable_ble_profile
+from .client.api import JackeryApi
+from .client.ble import BleFrameObservation, decrypt_binary_notify, portable_ble_profile
 from .client.ble_events import (
     BleConnectBackoff as BleConnectBackoff,  # ruff: ignore[useless-import-alias] - runtime compatibility export
     JackeryBleEventAdapterMixin,
@@ -88,6 +90,7 @@ from .client.ble_events import (
 from .client.command_dispatcher import (
     JackeryCommandDispatcherMixin,
     JackeryMqttCredentialsPendingError as JackeryMqttCredentialsPendingError,  # ruff: ignore[useless-import-alias] - compatibility export
+    _CloudCommandAttempt,
     _MqttSessionChangedBeforePublishError as _MqttSessionChangedBeforePublishError,  # ruff: ignore[useless-import-alias] - compatibility export
     _box_app_write_is_valid as _box_app_write_is_valid,  # ruff: ignore[useless-import-alias]
     _dict_list as _dict_list,  # ruff: ignore[useless-import-alias]
@@ -155,6 +158,7 @@ from .client.statistics_engine import JackeryStatisticsEngineMixin
 from .client.storage import JackeryStore as Store
 from .client.weather_plan import (
     WeatherPlanOwner,
+    WeatherPlanState,
     is_weather_plan_event,
     reconcile_weather_plan,
 )
@@ -664,7 +668,14 @@ from .ingest import (
     sanitize_main_properties,
     sync_property_aliases,
 )
-from .models import FieldProvenance, IngestResult, Observation
+from .models import (
+    BleProcessDisposition,
+    BoxSafetyIngress,
+    FieldProvenance,
+    IngestResult,
+    Observation,
+    ProvenanceKey,
+)
 from .util import (
     PayloadDebugEvent,
     PayloadDebugWriteError,
@@ -708,11 +719,8 @@ from .util import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Coroutine, Iterable
-
-    from .client.command_dispatcher import _CloudCommandAttempt
-    from .client.weather_plan import WeatherPlanState
-    from .models import BleProcessDisposition, BoxSafetyIngress
+    from .client.api import MqttSessionSnapshot
+    from .client.mqtt_push import JackeryMqttPushClient
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -742,16 +750,6 @@ async def _safe_enrich(
             exception_debug_message(err),
         )
 
-
-if TYPE_CHECKING:
-    from datetime import tzinfo
-
-    from homeassistant.config_entries import ConfigEntry
-
-    from .client.api import JackeryApi, MqttSessionSnapshot
-    from .client.ble_transport import BleFrameObservation
-    from .client.mqtt_push import JackeryMqttPushClient
-    from .models import ProvenanceKey
 
 _MQTT_V5_REASON_CODE_MIN = 128
 _LAYER5_STOP_RECORD_FIELDS = 2
@@ -5669,12 +5667,12 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
         "totalSolarEnergy",
         "totalInGridEnergy",
         "totalOutGridEnergy",
-        "totalInCtEnergy",
-        "totalOutCtEnergy",
+        APP_STAT_TOTAL_CT_INPUT_ENERGY,
+        APP_STAT_TOTAL_CT_OUTPUT_ENERGY,
         "totalInEpsEnergy",
         "totalOutEpsEnergy",
-        "totalChgEgy",
-        "totalDisChgEgy",
+        APP_STAT_TOTAL_TREND_CHARGE_ENERGY,
+        APP_STAT_TOTAL_TREND_DISCHARGE_ENERGY,
         "totalHomeEgy",
         "totalGeneration",
         "todayLoad",
@@ -11932,6 +11930,14 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                 timestamp,
                 {**fields, field: previous_fields[field]},
             )
+
+    async def _async_ingest_ble_observation(
+        self,
+        device_id: str,
+        observation: BleFrameObservation,
+    ) -> BleProcessDisposition:
+        """Expose the typed coordinator sink while the BLE adapter owns delivery."""
+        return await super()._async_ingest_ble_observation(device_id, observation)
 
     def _release_portable_reserve_override(
         self,
