@@ -17878,14 +17878,11 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             merged[PAYLOAD_BLE_OTA_EVENTS] = copy.deepcopy(
                 incoming[PAYLOAD_BLE_OTA_EVENTS]
             )
-        if (
-            isinstance(incoming.get(PAYLOAD_BLE_OTA_VERSIONS), list)
-            and (
-                PAYLOAD_BLE_OTA_VERSIONS not in current
-                or observed_at is None
-                or max(0.0, (utc_now() - observed_at).total_seconds())
-                <= self._transport_source_freshness_window()
-            )
+        if isinstance(incoming.get(PAYLOAD_BLE_OTA_VERSIONS), list) and (
+            PAYLOAD_BLE_OTA_VERSIONS not in current
+            or observed_at is None
+            or max(0.0, (utc_now() - observed_at).total_seconds())
+            <= self._transport_source_freshness_window()
         ):
             merged[PAYLOAD_BLE_OTA_VERSIONS] = copy.deepcopy(
                 incoming[PAYLOAD_BLE_OTA_VERSIONS]
