@@ -17,8 +17,16 @@ _RESET_ATTEMPTS = 3
 
 def _client(topic_filter: str = "hb/device/#") -> JackeryLocalMqttClient:
     """Build a client without opening a broker connection."""
+    def _background_task(
+        operation: Any, *, name: str, eager_start: bool
+    ) -> asyncio.Task[None]:
+        assert not eager_start
+        return asyncio.create_task(operation, name=name)
+
+    hass = MagicMock()
+    hass.async_create_background_task.side_effect = _background_task
     return JackeryLocalMqttClient(
-        MagicMock(),
+        hass,
         host="192.0.2.10",
         port=1883,
         username=None,
@@ -116,17 +124,27 @@ async def test_optional_jackery_topic_refusal_keeps_configured_subscription() ->
     """An ACL refusal for one extra device topic must not stop local MQTT."""
     client = _client("homeassistant")
     broker = cast("Any", MagicMock())
-    broker.subscribe = AsyncMock(side_effect=[(0,), (0x80,), (0,)])
+
+    def _subscribe(topic: str, **_kwargs: Any) -> tuple[int]:
+        return (0x80,) if topic == "hb/device/+/event" else (0,)
+
+    broker.subscribe = AsyncMock(side_effect=_subscribe)
 
     async def _messages() -> Any:  # ruff: ignore[unused-async]
         if False:
             yield None
 
     broker.messages = _messages()
-    await client._async_consume_session(  # ruff: ignore[private-member-access]
-        broker,
-        list(client._topic_filters),  # ruff: ignore[private-member-access]
-    )
+    async with asyncio.timeout(5):
+        await client._async_consume_session(  # ruff: ignore[private-member-access]
+            broker,
+            list(client._topic_filters),  # ruff: ignore[private-member-access]
+        )
+    assert {call.args[0] for call in broker.subscribe.await_args_list} == {
+        "homeassistant/#",
+        "hb/device/+/event",
+        "hb/device/+/status",
+    }
     assert client._subscribed_topics == {  # ruff: ignore[private-member-access]
         "homeassistant/#",
         "hb/device/+/status",
@@ -218,7 +236,8 @@ async def test_granted_subscription_starts_the_session() -> None:
     cast("Any", client)._schedule_snapshot_request = MagicMock()  # ruff: ignore[private-member-access]
     cast("Any", client)._ensure_periodic_snapshot = MagicMock()  # ruff: ignore[private-member-access]
 
-    await client._async_consume_session(broker, ["homeassistant/#"])  # ruff: ignore[private-member-access]
+    async with asyncio.timeout(5):
+        await client._async_consume_session(broker, ["homeassistant/#"])  # ruff: ignore[private-member-access]
 
     assert client._subscription_active is True  # ruff: ignore[private-member-access]
 
