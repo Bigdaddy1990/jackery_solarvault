@@ -83,7 +83,7 @@ def test_connack_reason_preserved_across_post_reject_disconnect() -> None:
     """  # ruff: ignore[line-too-long]
     src = _read("mqtt_push.py")
     on_disc_match = re.search(
-        r"def _handle_disconnect_error\(self.*?(?=\n    @staticmethod|\n    def |\nclass )",  # ruff: ignore[line-too-long]
+        r"def _handle_disconnect_error\(\s*self.*?(?=\n    @staticmethod|\n    def |\nclass )",  # ruff: ignore[line-too-long]
         src,
         re.DOTALL,
     )
@@ -260,14 +260,24 @@ def test_optional_background_jobs_are_not_setup_tracked() -> None:
     """  # ruff: ignore[line-too-long]
     src = _read("coordinator.py")
 
+    engine = _read("client/statistics_engine.py")
+    assert "JackeryStatisticsEngineMixin," in src
     schedule_import = re.search(
-        r"def _schedule_statistics_import\(.*?(?=\n    async def )",
-        src,
+        r"def _schedule_statistics_import\(.*?(?=\n    @callback)",
+        engine,
         re.DOTALL,
     )
     assert schedule_import is not None
-    assert "_create_entry_background_task(" in schedule_import.group(0)
+    assert "self._schedule_statistics_backfill(" in schedule_import.group(0)
     assert "async_create_task(" not in schedule_import.group(0)
+    schedule_backfill = re.search(
+        r"def _schedule_statistics_backfill\(.*?(?=\n    async def )",
+        engine,
+        re.DOTALL,
+    )
+    assert schedule_backfill is not None
+    assert "_create_entry_background_task(" in schedule_backfill.group(0)
+    assert "async_create_task(" not in schedule_backfill.group(0)
 
     schedule_mqtt = re.search(
         r"def _schedule_mqtt_poll_queries\(.*?(?=\n    def )",

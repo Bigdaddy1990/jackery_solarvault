@@ -1,6 +1,7 @@
 """Failure isolation and recovery for the shared statistic refresh batch."""
 
 import asyncio
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -9,6 +10,7 @@ from custom_components.jackery_solarvault import sensor as sensor_module
 from custom_components.jackery_solarvault.sensor import (
     _StatCacheSnapshot,  # ruff: ignore[import-private-name]
     _StatRefreshBatch,  # ruff: ignore[import-private-name]
+    _StatRefreshContext,  # ruff: ignore[import-private-name]
 )
 
 
@@ -22,9 +24,18 @@ def _stat_entity(hass: MagicMock, device_id: str) -> MagicMock:
         _cache_generation=0,
         _payload={},
     )
+    now = datetime(2026, 8, 21, 15, 12, tzinfo=UTC)
     entity.configure_mock(**{
         "coordinator.entry.async_create_background_task.side_effect": (
             lambda _hass, operation, _name: asyncio.create_task(operation)
+        ),
+        "_capture_refresh_context.return_value": _StatRefreshContext(
+            payload={},
+            local_now=now,
+            local_today=now.date(),
+            local_daily_raw=None,
+            local_period_raw=None,
+            local_timezone=UTC,
         ),
         "_refresh_cache.return_value": _StatCacheSnapshot(
             native_value=1.0,
