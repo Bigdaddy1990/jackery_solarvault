@@ -1,13 +1,14 @@
 """Behavioral regressions for local-MQTT device configuration retries."""
 
 import asyncio
+import time
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from custom_components.jackery_solarvault import coordinator as coordinator_module
+from custom_components.jackery_solarvault.client import command_dispatcher
 from custom_components.jackery_solarvault.client.local_mqtt import (
     JackeryLocalMqttClient,
 )
@@ -19,12 +20,16 @@ from custom_components.jackery_solarvault.const import (
     CONF_THIRD_PARTY_MQTT_PORT,
     CONF_THIRD_PARTY_MQTT_TOKEN,
     CONF_THIRD_PARTY_MQTT_USERNAME,
+    FIELD_DEVICE_SN,
+    FIELD_MODEL_CODE,
     FIELD_THIRD_PARTY_MQTT_ENABLE,
     FIELD_THIRD_PARTY_MQTT_IP,
     FIELD_THIRD_PARTY_MQTT_PASSWORD,
     FIELD_THIRD_PARTY_MQTT_PORT,
     FIELD_THIRD_PARTY_MQTT_TOKEN,
     FIELD_THIRD_PARTY_MQTT_USERNAME,
+    PAYLOAD_DEVICE,
+    PAYLOAD_DEVICE_META,
     PAYLOAD_THIRD_PARTY_MQTT_CONFIG,
 )
 from custom_components.jackery_solarvault.coordinator import (
@@ -65,6 +70,7 @@ async def test_reconnect_during_config_push_replays_without_overlap() -> None:
     obj._background_tasks = {}  # ruff: ignore[private-member-access]
     obj._local_mqtt_config_retry_pending = False  # ruff: ignore[private-member-access]
     obj.hass = _TaskHass()
+    obj.entry = SimpleNamespace(data={}, options={CONF_THIRD_PARTY_MQTT_ENABLE: True})
     obj._mqtt = SimpleNamespace(session_generation=1)  # ruff: ignore[private-member-access]
     obj._mqtt_session_generation = 1  # ruff: ignore[private-member-access]
     obj._mqtt_session_actions_seen = set()  # ruff: ignore[private-member-access]
@@ -92,7 +98,7 @@ async def test_reconnect_during_config_push_replays_without_overlap() -> None:
     active = 0
     max_active = 0
 
-    async def _apply() -> None:
+    async def _apply() -> bool:
         nonlocal active, call_count, max_active
         call_count += 1
         active += 1
@@ -101,24 +107,81 @@ async def test_reconnect_during_config_push_replays_without_overlap() -> None:
             if call_count == 1:
                 first_started.set()
                 await release_first.wait()
+            return True
         finally:
             active -= 1
 
     obj.async_apply_local_mqtt_config_to_devices = _apply
 
     await coordinator._async_mqtt_connected()  # ruff: ignore[private-member-access]
-    await first_started.wait()
-    first_task = obj._background_tasks["local_mqtt_device_config"]  # ruff: ignore[private-member-access]
-
-    await coordinator._async_mqtt_connected()  # ruff: ignore[private-member-access]
-    assert call_count == 1
-
-    release_first.set()
-    await first_task
+    first_task = obj._background_tasks.get("local_mqtt_device_config")  # ruff: ignore[private-member-access]
+    assert first_task is not None
+    try:
+        async with asyncio.timeout(5):
+            await first_started.wait()
+            await coordinator._async_mqtt_connected()  # ruff: ignore[private-member-access]
+            assert call_count == 1
+            assert obj._background_tasks["local_mqtt_device_config"] is first_task  # ruff: ignore[private-member-access]
+    finally:
+        release_first.set()
+        async with asyncio.timeout(5):
+            await first_task
 
     assert call_count == _EXPECTED_CONFIG_PUSH_COUNT
     assert max_active == 1
     mqtt_mgr.record_connect_success.assert_called()
+
+
+@pytest.mark.asyncio()
+async def test_reconnect_respects_explicit_local_mqtt_opt_out() -> None:
+    """A cloud connect must not enable an opted-out local bridge."""
+    coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
+    obj = cast("Any", coordinator)
+    obj.entry = SimpleNamespace(
+        data={CONF_THIRD_PARTY_MQTT_ENABLE: True},
+        options={CONF_THIRD_PARTY_MQTT_ENABLE: False},
+    )
+    obj._shutdown_started = False  # ruff: ignore[private-member-access]
+    obj._background_tasks = {}  # ruff: ignore[private-member-access]
+    obj._mqtt = SimpleNamespace(session_generation=1)  # ruff: ignore[private-member-access]
+    obj._mqtt_mgr = MagicMock()  # ruff: ignore[private-member-access]
+    obj.api = SimpleNamespace(mqtt_fingerprint=("client", "host", "session"))
+    obj.data = {}
+    obj.async_apply_local_mqtt_config_to_devices = AsyncMock()
+    obj.async_query_third_party_mqtt_config = AsyncMock()
+
+    await coordinator._async_mqtt_connected()  # ruff: ignore[private-member-access]
+    await coordinator._async_query_third_party_mqtt_configs({"device-1": {}})  # ruff: ignore[private-member-access]
+
+    assert not obj._background_tasks  # ruff: ignore[private-member-access]
+    obj.async_apply_local_mqtt_config_to_devices.assert_not_called()
+    obj.async_query_third_party_mqtt_config.assert_not_called()
+
+
+@pytest.mark.asyncio()
+async def test_deferred_bridge_read_uses_cloud_once_without_parallel_worker() -> None:
+    """Only supported, identified devices may receive a cloud-only 3047."""
+    coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
+    obj = cast("Any", coordinator)
+    obj.entry = SimpleNamespace(data={}, options={CONF_THIRD_PARTY_MQTT_ENABLE: True})
+    obj._shutdown_started = False  # ruff: ignore[private-member-access]
+    active: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+    obj._background_tasks = {"local_mqtt_device_config": active}  # ruff: ignore[private-member-access]
+    obj.data = {
+        "device-1": {PAYLOAD_DEVICE: {FIELD_DEVICE_SN: "SV3PM123456"}},
+        "device-2": {PAYLOAD_DEVICE: {FIELD_DEVICE_SN: "SV3PM789012"}},
+        "unidentified": {},
+    }
+    obj._device_index = {}  # ruff: ignore[private-member-access]
+    obj.device_supports_third_party_mqtt = lambda key: key != "device-2"
+    query = AsyncMock()
+    obj.async_query_third_party_mqtt_config = query
+
+    await coordinator._async_query_third_party_mqtt_configs(obj.data)  # ruff: ignore[private-member-access]
+    query.assert_not_called()
+    active.set_result(None)
+    await coordinator._async_query_third_party_mqtt_configs(obj.data)  # ruff: ignore[private-member-access]
+    query.assert_awaited_once_with("device-1", allow_ble=False, allow_local_mqtt=False)
 
 
 @pytest.mark.asyncio()
@@ -133,6 +196,7 @@ async def test_failed_config_push_retries_without_cloud_reconnect() -> None:
     obj._local_mqtt_config_retry_pending = False  # ruff: ignore[private-member-access]
     obj._local_mqtt_config_diagnostics = {}  # ruff: ignore[private-member-access]
     obj.hass = _TaskHass()
+    obj.entry = SimpleNamespace(data={}, options={CONF_THIRD_PARTY_MQTT_ENABLE: True})
     retry_sleep = AsyncMock()
     obj._async_local_mqtt_config_retry_sleep = retry_sleep  # ruff: ignore[private-member-access]
     outcomes = iter((False, True))
@@ -159,6 +223,7 @@ async def test_confirmed_config_retries_until_device_traffic_is_observed() -> No
     obj._local_mqtt_config_retry_pending = False  # ruff: ignore[private-member-access]
     obj._local_mqtt_config_diagnostics = {}  # ruff: ignore[private-member-access]
     obj.hass = _TaskHass()
+    obj.entry = SimpleNamespace(data={}, options={CONF_THIRD_PARTY_MQTT_ENABLE: True})
     retry_sleep = AsyncMock()
     obj._async_local_mqtt_config_retry_sleep = retry_sleep  # ruff: ignore[private-member-access]
 
@@ -189,6 +254,7 @@ async def test_confirmed_config_without_traffic_stops_after_bounded_retries() ->
     obj._local_mqtt_config_retry_pending = False  # ruff: ignore[private-member-access]
     obj._local_mqtt_config_diagnostics = {}  # ruff: ignore[private-member-access]
     obj.hass = _TaskHass()
+    obj.entry = SimpleNamespace(data={}, options={CONF_THIRD_PARTY_MQTT_ENABLE: True})
     retry_sleep = AsyncMock()
     obj._async_local_mqtt_config_retry_sleep = retry_sleep  # ruff: ignore[private-member-access]
 
@@ -232,7 +298,9 @@ async def test_automatic_bridge_preserves_stable_app_token() -> None:
     obj._local_mqtt_config_diagnostics = {}  # ruff: ignore[private-member-access]
     obj._local_mqtt_no_host_warned = False  # ruff: ignore[private-member-access]
     obj._generated_third_party_mqtt_token = None  # ruff: ignore[private-member-access]
-    obj._device_index = {"device-1": {}}  # ruff: ignore[private-member-access]
+    obj._device_index = {  # ruff: ignore[private-member-access]
+        "device-1": {PAYLOAD_DEVICE_META: {FIELD_DEVICE_SN: "SV3PM123456"}},
+    }
     obj.data = {
         "device-1": {
             PAYLOAD_THIRD_PARTY_MQTT_CONFIG: {
@@ -240,11 +308,14 @@ async def test_automatic_bridge_preserves_stable_app_token() -> None:
             },
         },
     }
+    readback = AsyncMock(return_value=None)
+    obj._async_query_third_party_mqtt_config_readback = readback  # ruff: ignore[private-member-access]
     setter = AsyncMock(return_value=None)
     obj.async_set_third_party_mqtt_config = setter
 
     assert await coordinator.async_apply_local_mqtt_config_to_devices() is True
 
+    readback.assert_awaited_once_with("device-1")
     setter.assert_awaited_once_with(
         "device-1",
         enable=True,
@@ -276,7 +347,10 @@ async def test_one_devices_traffic_does_not_confirm_every_device() -> None:
     obj._local_mqtt_config_diagnostics = {}  # ruff: ignore[private-member-access]
     obj._local_mqtt_no_host_warned = False  # ruff: ignore[private-member-access]
     obj._generated_third_party_mqtt_token = None  # ruff: ignore[private-member-access]
-    obj._device_index = {"device-1": {}, "device-2": {}}  # ruff: ignore[private-member-access]
+    obj._device_index = {  # ruff: ignore[private-member-access]
+        "device-1": {PAYLOAD_DEVICE_META: {FIELD_DEVICE_SN: "SV3PM123456"}},
+        "device-2": {PAYLOAD_DEVICE_META: {FIELD_DEVICE_SN: "SV3PM789012"}},
+    }
     obj.data = {
         device_id: {
             PAYLOAD_THIRD_PARTY_MQTT_CONFIG: {
@@ -295,11 +369,17 @@ async def test_one_devices_traffic_does_not_confirm_every_device() -> None:
     )
     obj._local_mqtt_device_traffic_observed = True  # ruff: ignore[private-member-access]
     obj._local_mqtt_device_traffic_observed_ids = {"device-1"}  # ruff: ignore[private-member-access]
+    readback = AsyncMock(return_value=None)
+    obj._async_query_third_party_mqtt_config_readback = readback  # ruff: ignore[private-member-access]
     setter = AsyncMock(return_value=None)
     obj.async_set_third_party_mqtt_config = setter
 
     assert await coordinator.async_apply_local_mqtt_config_to_devices() is True
 
+    assert {call.args[0] for call in readback.await_args_list} == {
+        "device-1",
+        "device-2",
+    }
     assert setter.await_count == 2  # ruff: ignore[magic-value-comparison]
     assert obj._local_mqtt_config_diagnostics["last_status"] == (  # ruff: ignore[private-member-access]
         "config_confirmed_awaiting_device_traffic"
@@ -353,16 +433,18 @@ async def test_automatic_bridge_generates_and_persists_missing_app_token() -> No
     obj._local_mqtt_config_diagnostics = {}  # ruff: ignore[private-member-access]
     obj._local_mqtt_no_host_warned = False  # ruff: ignore[private-member-access]
     obj._generated_third_party_mqtt_token = None  # ruff: ignore[private-member-access]
-    obj._device_index = {"device-1": {}}  # ruff: ignore[private-member-access]
+    obj._device_index = {  # ruff: ignore[private-member-access]
+        "device-1": {PAYLOAD_DEVICE_META: {FIELD_DEVICE_SN: "SV3PM123456"}},
+    }
     obj.data = {"device-1": {}}
-    obj._async_query_third_party_mqtt_config_readback = AsyncMock(  # ruff: ignore[private-member-access]
-        return_value=None,
-    )
+    readback = AsyncMock(return_value=None)
+    obj._async_query_third_party_mqtt_config_readback = readback  # ruff: ignore[private-member-access]
     setter = AsyncMock(return_value=None)
     obj.async_set_third_party_mqtt_config = setter
 
     assert await coordinator.async_apply_local_mqtt_config_to_devices() is True
 
+    readback.assert_awaited_once_with("device-1")
     await_args = setter.await_args
     assert await_args is not None
     sent_token = await_args.kwargs["token"]
@@ -406,7 +488,12 @@ async def test_automatic_bridge_skips_write_when_3047_matches() -> None:
     obj._local_mqtt_no_host_warned = False  # ruff: ignore[private-member-access]
     obj._generated_third_party_mqtt_token = None  # ruff: ignore[private-member-access]
     obj._device_index = {  # ruff: ignore[private-member-access]
-        "device-1": {"device_meta": {"deviceSn": "SV3PM123456"}},
+        "device-1": {
+            PAYLOAD_DEVICE_META: {
+                FIELD_DEVICE_SN: "SV3PM123456",
+                FIELD_MODEL_CODE: 3001,
+            }
+        },
     }
     obj.data = {"device-1": {"device": {"deviceSn": "SV3PM123456"}}}
     # The device has already delivered frames, so its read-back is trustworthy.
@@ -438,6 +525,7 @@ async def test_automatic_bridge_skips_write_when_3047_matches() -> None:
     client = JackeryLocalMqttClient.__new__(JackeryLocalMqttClient)
     client._connected = True  # ruff: ignore[private-member-access]
     client.async_publish = AsyncMock()  # type: ignore[method-assign]
+    client.async_subscribe_device_responses = AsyncMock()  # type: ignore[method-assign]
     obj._local_mqtt_client = client  # ruff: ignore[private-member-access]
 
     assert await coordinator.async_poll_local_mqtt_devices("hb") == 7  # ruff: ignore[magic-value-comparison]
@@ -476,7 +564,12 @@ async def test_matching_readback_without_traffic_still_rearms_the_bridge() -> No
     obj._local_mqtt_no_host_warned = False  # ruff: ignore[private-member-access]
     obj._generated_third_party_mqtt_token = None  # ruff: ignore[private-member-access]
     obj._device_index = {  # ruff: ignore[private-member-access]
-        "device-1": {"device_meta": {"deviceSn": "SV3PM123456"}},
+        "device-1": {
+            PAYLOAD_DEVICE_META: {
+                FIELD_DEVICE_SN: "SV3PM123456",
+                FIELD_MODEL_CODE: 3001,
+            }
+        },
     }
     obj.data = {"device-1": {"device": {"deviceSn": "SV3PM123456"}}}
     # No frame has ever arrived from this device.
@@ -525,7 +618,9 @@ async def test_automatic_bridge_writes_only_after_verified_3047_mismatch() -> No
     obj._local_mqtt_config_diagnostics = {}  # ruff: ignore[private-member-access]
     obj._local_mqtt_no_host_warned = False  # ruff: ignore[private-member-access]
     obj._generated_third_party_mqtt_token = None  # ruff: ignore[private-member-access]
-    obj._device_index = {"device-1": {}}  # ruff: ignore[private-member-access]
+    obj._device_index = {  # ruff: ignore[private-member-access]
+        "device-1": {PAYLOAD_DEVICE_META: {FIELD_DEVICE_SN: "SV3PM123456"}},
+    }
     obj.data = {"device-1": {}}
     call_order: list[str] = []
 
@@ -625,6 +720,15 @@ def test_incomplete_3047_echo_does_not_resolve_readback_waiter() -> None:
     obj = cast("Any", coordinator)
     waiter = MagicMock()
     waiter.done.return_value = False
+    obj._device_index = {}  # ruff: ignore[private-member-access]
+    obj.data = {"device-1": {PAYLOAD_DEVICE: {FIELD_DEVICE_SN: "SV3PM123456"}}}
+    started = time.monotonic()
+    obj._third_party_mqtt_readback_contexts = {  # ruff: ignore[private-member-access]
+        waiter: command_dispatcher._ThirdPartyMqttReadbackContext(  # ruff: ignore[private-member-access]
+            received_after=started,
+            device_sn="SV3PM123456",
+        )
+    }
     obj._third_party_mqtt_config_waiters = {"device-1": [waiter]}  # ruff: ignore[private-member-access]
     observer = MagicMock()
     obj._local_mqtt_config_observer = observer  # ruff: ignore[private-member-access]
@@ -654,6 +758,8 @@ def test_incomplete_3047_echo_does_not_resolve_readback_waiter() -> None:
             "device-1",
             body,
             ACTION_ID_QUERY_THIRD_PARTY_MQTT_CONFIG,
+            received_at_monotonic=time.monotonic(),
+            reported_device_sn="SV3PM123456",
         )
 
     waiter.set_result.assert_not_called()
@@ -667,13 +773,30 @@ def test_incomplete_3047_echo_does_not_resolve_readback_waiter() -> None:
         FIELD_THIRD_PARTY_MQTT_PASSWORD: "mqtt_password",
         FIELD_THIRD_PARTY_MQTT_TOKEN: "123456789",
     }
+    for received_at, owner in (
+        (None, "SV3PM123456"),
+        (started - 1, "SV3PM123456"),
+        (time.monotonic(), "SV3PM789012"),
+    ):
+        coordinator._store_third_party_mqtt_config_body(  # ruff: ignore[private-member-access]
+            "device-1",
+            complete,
+            ACTION_ID_QUERY_THIRD_PARTY_MQTT_CONFIG,
+            received_at_monotonic=received_at,
+            reported_device_sn=owner,
+        )
+        waiter.set_result.assert_not_called()
+        observer.assert_not_called()
+
     coordinator._store_third_party_mqtt_config_body(  # ruff: ignore[private-member-access]
         "device-1",
         complete,
         ACTION_ID_QUERY_THIRD_PARTY_MQTT_CONFIG,
+        received_at_monotonic=time.monotonic(),
+        reported_device_sn="SV3PM123456",
     )
 
-    waiter.set_result.assert_called_once_with(complete)
+    waiter.set_result.assert_called_once_with({**complete, "_raw_body": complete})
     observer.assert_not_called()
     assert obj._local_mqtt_device_tokens == {"device-1": "123456789"}  # ruff: ignore[private-member-access]
 
@@ -691,6 +814,8 @@ async def test_third_party_mqtt_write_retries_stale_complete_readback(
         options={CONF_THIRD_PARTY_MQTT_TOKEN: "123456789"},
     )
     obj._generated_third_party_mqtt_token = None  # ruff: ignore[private-member-access]
+    obj._device_index = {}  # ruff: ignore[private-member-access]
+    obj.data = {"device-1": {PAYLOAD_DEVICE: {FIELD_DEVICE_SN: "SV3PM123456"}}}
     obj.device_bluetooth_key = lambda _device_id: b"0123456789abcdef"
     obj._async_publish_command_ble_first = AsyncMock(return_value=None)  # ruff: ignore[private-member-access]
     expected = {
@@ -714,7 +839,7 @@ async def test_third_party_mqtt_write_retries_stale_complete_readback(
     observer = MagicMock()
     obj._local_mqtt_config_observer = observer  # ruff: ignore[private-member-access]
     monkeypatch.setattr(
-        coordinator_module,
+        command_dispatcher,
         "_THIRD_PARTY_MQTT_READBACK_RETRY_DELAY_SEC",
         0.0,
     )

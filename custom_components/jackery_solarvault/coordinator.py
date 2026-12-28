@@ -7990,6 +7990,8 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
         self._mqtt_birth_retry_after_monotonic = 0.0
         self._mqtt_birth_retry_delay_sec = _MQTT_BIRTH_RETRY_INITIAL_SEC
         self._mqtt_mgr.record_connect_success(self._mqtt, self.api.mqtt_fingerprint)
+        # Reuse the opt-in scheduler so a reconnect cannot overlap a bridge write.
+        self.async_schedule_local_mqtt_device_config()
         snapshot = dict(self.data or {})
         if not snapshot:
             _LOGGER.debug(
@@ -24316,8 +24318,8 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
         ``_device_index`` through a ready BLE path or, otherwise, Cloud MQTT.
         A matching readback avoids a write once device traffic has been observed;
         otherwise the same configuration can be re-sent by the bounded retry.
-        The local bridge lifecycle schedules this independently of Cloud-MQTT
-        polling and reconnect events.
+        Local bridge startup and repair run independently of Cloud MQTT.
+        A cloud reconnect also schedules the same serialized worker.
 
         If the option is disabled or the host is empty, the method is a no-op —
         existing device-side bridge config is left untouched so users do not
@@ -24544,6 +24546,8 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
             birth_succeeded = False
             try:  # ruff: ignore[too-many-statements-in-try-clause]
                 queries_succeeded = True
+                if force_birth_snapshot:
+                    await self._async_query_third_party_mqtt_configs(snapshot)
                 for query, force in (
                     (
                         self._async_query_subdevices_for_missing,
@@ -24608,6 +24612,46 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
                                 retry_delay * 2,
                                 _MQTT_BIRTH_RETRY_MAX_SEC,
                             )
+
+    async def _async_query_third_party_mqtt_configs(
+        self,
+        snapshot: dict[str, dict[str, Any]],
+    ) -> None:
+        """Read bridge state on a deferred cloud birth without racing 3046."""
+        if self._shutdown_started or not local_mqtt_opt_in(self.entry):
+            return
+        # The scheduled bridge worker already reads 3047 before any write.
+        active = self._background_tasks.get("local_mqtt_device_config")
+        if active is not None and not active.done():
+            return
+        device_ids = tuple(
+            device_id
+            for device_id in snapshot
+            if self.device_supports_third_party_mqtt(device_id)
+            and self._resolve_device_sn(device_id)
+        )
+        if not device_ids:
+            return
+        results = await asyncio.gather(
+            *(
+                self.async_query_third_party_mqtt_config(
+                    device_id,
+                    allow_ble=False,
+                    allow_local_mqtt=False,
+                )
+                for device_id in device_ids
+            ),
+            return_exceptions=True,
+        )
+        for device_id, result in zip(device_ids, results, strict=True):
+            if isinstance(result, asyncio.CancelledError | ConfigEntryAuthFailed):
+                raise result
+            if isinstance(result, BaseException):
+                _LOGGER.debug(
+                    "Jackery third-party MQTT query failed for %s: %s",
+                    device_id,
+                    type(result).__name__,
+                )
 
     def _schedule_shadow_fallback(
         self,

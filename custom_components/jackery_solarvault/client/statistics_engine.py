@@ -72,6 +72,7 @@ from ..util import (
     iter_calendar_months,
     iter_calendar_weeks,
     iter_calendar_years,
+    jackery_dev_mode_enabled,
     pv_channel_scalar_is_lifetime_offset,
     request_date,
     safe_float,
@@ -1151,11 +1152,11 @@ class JackeryStatisticsEngineMixin:
         if not isinstance(devices, dict):
             devices = {}
         redacted_devices: dict[str, Any] = {}
-        for device_id in sorted(devices, key=str):
+        dev_mode = jackery_dev_mode_enabled(getattr(self, "entry", None))
+        for index, device_id in enumerate(sorted(devices, key=str), start=1):
             state = devices.get(device_id)
-            redacted_devices[str(device_id)] = (
-                dict(state) if isinstance(state, dict) else {}
-            )
+            label = str(device_id) if dev_mode else f"device_{index}"
+            redacted_devices[label] = dict(state) if isinstance(state, dict) else {}
         return {
             "loaded": self._statistics_backfill_state_loaded,
             "tracked_devices": len(redacted_devices),

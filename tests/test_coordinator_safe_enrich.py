@@ -1,6 +1,7 @@
 """Behavior tests for the coordinator's current background enrichment path."""
 
 import logging
+from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import MagicMock
 
@@ -18,6 +19,10 @@ from custom_components.jackery_solarvault.coordinator import (
 def _coordinator() -> JackerySolarVaultCoordinator:
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
     coordinator.data = {"device-1": {"existing": 1}}
+    shell = cast("Any", coordinator)
+    shell._device_index = {"device-1": {}}  # ruff: ignore[private-member-access]
+    shell._shutdown_started = False  # ruff: ignore[private-member-access]
+    shell.hass = SimpleNamespace(config=SimpleNamespace(time_zone="UTC"))
     cast("Any", coordinator)._push_partial_update = MagicMock()  # ruff: ignore[private-member-access]
     return coordinator  # pyrefly: ignore [no-any-return-implicit]
 

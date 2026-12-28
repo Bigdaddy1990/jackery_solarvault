@@ -1,7 +1,7 @@
 """Behavioral tests for coordinator diagnostics and repair-decision helpers.
 
 These exercise the redaction-safe diagnostics snapshots, the endpoint-backoff
-bookkeeping (energy/stat keys must never be suppressed), the statistics-repair
+bookkeeping (including busy and unsupported energy endpoints), the repair
 start-date decision tree, and the discovery-source markers used when falling
 back to cached discovery. All are pure lookups over in-memory coordinator state
 — no I/O — so they assert real branch behavior directly.
@@ -44,35 +44,36 @@ def _bare() -> Any:
 
 
 def test_endpoint_backoff_is_energy_key_matches_stat_endpoints() -> None:
-    """Stat/energy endpoint keys are recognised so they are never suppressed."""
+    """Stat and energy endpoint keys use the energy retry policy."""
     assert _Coordinator._endpoint_backoff_is_energy_key("pv_stat") is True  # ruff: ignore[private-member-access]
     assert _Coordinator._endpoint_backoff_is_energy_key("today_energy") is True  # ruff: ignore[private-member-access]
     assert _Coordinator._endpoint_backoff_is_energy_key("device_list") is False  # ruff: ignore[private-member-access]
 
 
-def test_endpoint_backoff_diagnostics_reports_only_active_non_energy(
+def test_endpoint_backoff_diagnostics_reports_only_suppressing_windows(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Active windows exclude energy keys and already-elapsed windows."""
+    """Include busy energy endpoints and exclude ordinary or expired windows."""
     monkeypatch.setattr(co.time, "monotonic", lambda: 1_000.0)
     coordinator = _bare()
     coordinator._endpoint_backoff = {  # ruff: ignore[private-member-access]
         "device_list": {"until": 1_030.0, "code": 500, "level": 2},
         "pv_stat": {"until": 1_030.0, "code": 500, "level": 2},
+        "home_stat": {"until": 1_030.0, "code": 10422, "level": 2},
         "expired": {"until": 900.0, "code": 500, "level": 1},
     }
 
     diagnostics = coordinator.endpoint_backoff_diagnostics()
 
-    assert diagnostics["active_count"] == 1
-    assert diagnostics["active"]["device_list"] == {
-        "code": 500,
-        "level": 2,
-        "remaining_seconds": 30,
-        "unsupported": False,
-    }
-    assert "pv_stat" not in diagnostics["active"]
-    assert "expired" not in diagnostics["active"]
+    window = {"code": 500, "level": 2, "remaining_seconds": 30, "unsupported": False}
+    assert diagnostics["active"] == {"device_list": window, "pv_stat": window}
+    assert diagnostics["active_count"] == len(diagnostics["active"])
+    assert diagnostics["unsupported_count"] == 0
+
+    monkeypatch.setattr(co.time, "monotonic", lambda: 1_030.0)
+    expired = coordinator.endpoint_backoff_diagnostics()
+    assert expired["active"] == {}
+    assert expired["active_count"] == 0
 
 
 def test_endpoint_backoff_diagnostics_reports_unsupported_energy_window(
@@ -120,8 +121,11 @@ def test_endpoint_backoff_delays_for_key_uses_energy_ladder() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_statistics_backfill_diagnostics_redacts_device_ids() -> None:
+def test_statistics_backfill_diagnostics_redacts_device_ids(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Device ids are replaced by stable ordinal labels in diagnostics."""
+    monkeypatch.delenv("JACKERY_DEV_MODE", raising=False)
     coordinator = _bare()
     coordinator._statistics_backfill_state_loaded = True  # ruff: ignore[private-member-access]
     coordinator._statistics_backfill_state = {  # ruff: ignore[private-member-access]
@@ -138,6 +142,20 @@ def test_statistics_backfill_diagnostics_redacts_device_ids() -> None:
     # Sorted by device id: SN-A first.
     assert diagnostics["devices"]["device_1"] == {"last_repair_date": "2026-01-01"}
     assert diagnostics["devices"]["device_2"] == {"last_repair_date": "2026-01-02"}
+    assert set(diagnostics["devices"]) == {"device_1", "device_2"}
+
+    # Changing the returned copy cannot modify the stored repair dates.
+    diagnostics["devices"]["device_1"].clear()
+    monkeypatch.setenv("JACKERY_DEV_MODE", "1")
+    assert coordinator.statistics_backfill_diagnostics["devices"] == {
+        "SN-A": {"last_repair_date": "2026-01-01"},
+        "SN-B": {"last_repair_date": "2026-01-02"},
+    }
+    monkeypatch.delenv("JACKERY_DEV_MODE")
+    assert set(coordinator.statistics_backfill_diagnostics["devices"]) == {
+        "device_1",
+        "device_2",
+    }
 
 
 def test_statistics_backfill_diagnostics_tolerates_missing_devices() -> None:

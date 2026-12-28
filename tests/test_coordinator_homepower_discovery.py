@@ -20,6 +20,7 @@ the modelCode, the literal integer is) must be:
 This is a TEST-ONLY regression lock: no production code changes accompany it.
 """
 
+import asyncio
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock
@@ -130,15 +131,14 @@ def _discovery_coordinator(*, systems: list[Any]) -> JackerySolarVaultCoordinato
     Mirrors the pattern in ``test_coordinator_discovery_filter.py`` — a
     ``JackerySolarVaultCoordinator.__new__`` instance with only the discovery
     I/O boundary mocked, so ``async_discover`` runs its real admission and
-    classification logic unmocked. ``_async_enumerate_http_accessories`` is
-    also stubbed: it is an HTTP-accessories overlay step orthogonal to
-    admission/index-population, and otherwise reads ``_endpoint_backoff``
-    state that only the real ``__init__`` (skipped here) initialises.
+    classification logic unmocked. Both discovery requests share the same
+    concurrency gate. Subsequent accessory refreshes stay outside this fixture.
     """
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
     coordinator._device_index = {}  # ruff: ignore[private-member-access]
     coordinator._pending_discovery_parent_removals = set()  # ruff: ignore[private-member-access]
     mutable = cast("Any", coordinator)
+    mutable._http_request_semaphore = asyncio.Semaphore(2)  # ruff: ignore[private-member-access]
     mutable.api = SimpleNamespace(
         async_get_system_list=AsyncMock(return_value=systems),
         async_list_devices_legacy=AsyncMock(return_value=[]),
@@ -213,6 +213,9 @@ async def test_home_modelcode_is_discovered_into_device_index(
 
     await coordinator.async_discover()
 
+    api = cast("Any", coordinator).api
+    api.async_get_system_list.assert_awaited_once_with()
+    api.async_list_devices_legacy.assert_awaited_once_with()
     assert dev_id in coordinator._device_index  # ruff: ignore[private-member-access]
     indexed = coordinator._device_index[dev_id]  # ruff: ignore[private-member-access]
     assert set(indexed) == {FIELD_SYSTEM_ID, PAYLOAD_SYSTEM_META, PAYLOAD_DEVICE_META}

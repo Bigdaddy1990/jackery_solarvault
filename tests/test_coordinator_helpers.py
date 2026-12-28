@@ -504,7 +504,9 @@ async def test_payload_debug_drain_uses_one_executor_batch_for_pending_events(
 ) -> None:
     """A burst must retain all debug events without one disk job per frame."""
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
-    executor_job = AsyncMock()
+    writer = MagicMock()
+    monkeypatch.setattr(coordinator_module, "append_payload_debug_lines", writer)
+    executor_job = AsyncMock(side_effect=lambda job: job())
     cast("Any", coordinator).hass = SimpleNamespace(
         config=SimpleNamespace(path=lambda filename: str(tmp_path / filename)),
         async_add_executor_job=executor_job,
@@ -524,9 +526,10 @@ async def test_payload_debug_drain_uses_one_executor_batch_for_pending_events(
     await coordinator._async_drain_payload_debug_events()  # ruff: ignore[private-member-access]
 
     executor_job.assert_awaited_once()
-    # pyrefly: ignore [missing-attribute]
-    writer, _path, events, unredacted = executor_job.await_args.args
-    assert writer.__name__ == "append_payload_debug_lines"
+    writer.assert_called_once()
+    path, events, unredacted = writer.call_args.args
+    assert path == str(tmp_path / coordinator_module.PAYLOAD_DEBUG_LOG_FILENAME)
+    assert not coordinator._payload_debug_pending_events  # ruff: ignore[private-member-access]
     assert unredacted is False
     assert [event["sequence"] for event in events] == [1, 2]
     assert all(event["entry_id"] == "test-entry" for event in events)
@@ -614,23 +617,16 @@ async def test_named_device_endpoint_failure_preserves_successful_peer() -> None
     assert result["dev", "successful"] == {"power": 42}
 
 
-async def test_auto_standby_failure_preserves_optimistic_state(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    """A transport failure leaves the optimistic property patch in place."""
+async def test_auto_standby_failure_preserves_previous_state() -> None:
+    """Report transport failure without claiming an unconfirmed state change."""
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
     patch = MagicMock()
     coordinator._apply_local_property_patch = patch  # ruff: ignore[private-member-access]
-    coordinator._async_publish_command_ble_first = AsyncMock(  # ruff: ignore[private-member-access]
-        side_effect=RuntimeError("command failed")
-    )
+    publish = AsyncMock(side_effect=RuntimeError("command failed"))
+    coordinator._async_publish_command_ble_first = publish  # ruff: ignore[private-member-access]
 
-    await coordinator.async_set_auto_standby_hours("dev", 1)
+    with pytest.raises(RuntimeError, match="command failed"):
+        await coordinator.async_set_auto_standby_hours("dev", 1)
 
-    patch.assert_called_once()
-    assert patch.call_args.args[0] == "dev"
-    assert patch.call_args.args[1] == {
-        coordinator_module.FIELD_IS_AUTO_STANDBY: 1,
-        coordinator_module.FIELD_AUTO_STANDBY: 1,
-    }
-    assert "command failed" in caplog.text
+    publish.assert_awaited_once()
+    patch.assert_not_called()

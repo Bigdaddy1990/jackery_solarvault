@@ -19,9 +19,16 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from custom_components.jackery_solarvault import coordinator as coord_mod
+from custom_components.jackery_solarvault.client.api import JackeryError
 from custom_components.jackery_solarvault.const import (
     ACTION_ID_AUTO_STANDBY,
+    ACTION_ID_BIND_SMART_PART,
     ACTION_ID_STANDBY,
+    ACTION_ID_UNBIND_SMART_PART,
+    MQTT_CMD_BIND_SMART_PART,
+    MQTT_CMD_UNBIND_SMART_PART,
+    MQTT_MESSAGE_BIND_SMART_ACCESSORY,
+    MQTT_MESSAGE_REMOVE_SMART_ACCESSORY,
 )
 from custom_components.jackery_solarvault.coordinator import (
     JackerySolarVaultCoordinator,
@@ -363,9 +370,53 @@ async def test_bind_smart_part_sends_accessory_sn() -> None:
     """Binding a smart accessory carries the accessory serial in the body."""
     coordinator = _coordinator()
 
-    await coordinator.async_bind_smart_part(_DEVICE, "ACC-1")
+    await coordinator.async_bind_smart_part(
+        _DEVICE,
+        "ACC-1",
+        smart={"devType": 6, "subType": 1, "scanName": "Test plug"},
+    )
 
-    assert _plain_call(coordinator).kwargs["body_fields"] == {"sn": "ACC-1"}
+    cast("Any", coordinator)._async_publish_command.assert_awaited_once_with(  # ruff: ignore[private-member-access]
+        _DEVICE,
+        message_type=MQTT_MESSAGE_BIND_SMART_ACCESSORY,
+        action_id=ACTION_ID_BIND_SMART_PART,
+        cmd=MQTT_CMD_BIND_SMART_PART,
+        body_fields={
+            "smart": [
+                {
+                    "deviceSn": "ACC-1",
+                    "devType": 6,
+                    "subType": 1,
+                    "scanName": "Test plug",
+                    "param": 0,
+                    "linkType": "",
+                    "bindKey": 0,
+                }
+            ]
+        },
+    )
+
+
+@pytest.mark.asyncio()
+async def test_bind_smart_part_rejects_missing_or_mismatched_metadata() -> None:
+    """Binding requires a descriptor that belongs to the requested accessory."""
+    coordinator = _coordinator()
+    with pytest.raises(JackeryError, match="requires smart metadata"):
+        await coordinator.async_bind_smart_part(_DEVICE, "ACC-1")
+    with pytest.raises(JackeryError, match="mismatched deviceSn"):
+        await coordinator.async_bind_smart_part(
+            _DEVICE,
+            "ACC-1",
+            smart={
+                "deviceSn": "ACC-2",
+                "devType": 6,
+                "subType": 1,
+                "scanName": "Test plug",
+            },
+        )
+
+    cast("Any", coordinator)._async_publish_command.assert_not_awaited()  # ruff: ignore[private-member-access]
+    cast("Any", coordinator)._async_publish_command_ble_first.assert_not_awaited()  # ruff: ignore[private-member-access]
 
 
 @pytest.mark.asyncio()
@@ -375,7 +426,13 @@ async def test_unbind_smart_part_sends_accessory_sn() -> None:
 
     await coordinator.async_unbind_smart_part(_DEVICE, "ACC-2")
 
-    assert _plain_call(coordinator).kwargs["body_fields"] == {"sn": "ACC-2"}
+    cast("Any", coordinator)._async_publish_command.assert_awaited_once_with(  # ruff: ignore[private-member-access]
+        _DEVICE,
+        message_type=MQTT_MESSAGE_REMOVE_SMART_ACCESSORY,
+        action_id=ACTION_ID_UNBIND_SMART_PART,
+        cmd=MQTT_CMD_UNBIND_SMART_PART,
+        body_fields={"deviceSn": "ACC-2"},
+    )
 
 
 @pytest.mark.asyncio()
