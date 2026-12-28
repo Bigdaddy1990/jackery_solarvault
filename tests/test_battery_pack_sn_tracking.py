@@ -249,8 +249,7 @@ def test_pack_firmware_version_updates_registered_device(
 def test_battery_pack_serial_requires_consistent_aliases_and_rejects_blank() -> None:
     """Only consistent aliases can identify the physical owner of a reading."""
     assert (
-        battery_pack_serial({"deviceSn": _SN_A, "devSn": _SN_A, "sn": _SN_A})
-        == _SN_A
+        battery_pack_serial({"deviceSn": _SN_A, "devSn": _SN_A, "sn": _SN_A}) == _SN_A
     )
     assert battery_pack_serial({"devSn": _SN_B, "sn": _SN_B}) == _SN_B
     assert (
