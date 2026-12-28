@@ -14,17 +14,10 @@ updates:
       prefix: "deps"
       prefix-development: "deps"
       include: "scope"
-    # HA 2026.9.4 uses pytest plugin 0.13.367, which pins coverage==7.15.4.
-    # Revisit with an explicitly reviewed HA minimum / pytest-stack upgrade.
+    # HA Core pins PyYAML 6.0.3; see #568. Older pytest pins are matrix-only.
     ignore:
-      - dependency-name: "coverage"
-        versions: [">7.15.4"]
-      # HA Core pins PyYAML 6.0.3; track the compatible security update in #568.
       - dependency-name: "pyyaml"
         versions: [">6.0.3"]
-      # pytest-homeassistant-custom-component 0.13.367 pins the annotation plugin.
-      - dependency-name: "pytest-github-actions-annotate-failures"
-        versions: [">0.4.2"]
     groups:
       security:
         applies-to: "security-updates"

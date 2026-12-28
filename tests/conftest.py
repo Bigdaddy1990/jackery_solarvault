@@ -15,6 +15,7 @@ across config-flow and entry-setup tests.
 """
 
 import asyncio
+from importlib.util import find_spec
 import inspect
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
@@ -91,8 +92,10 @@ def pytest_pyfunc_call(pyfuncitem: pytest.Function) -> bool | None:
 
 
 @pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
-    """Enable loading integrations from ``custom_components`` for every test."""
+def auto_enable_custom_integrations(request: pytest.FixtureRequest) -> None:
+    """Opt in with the legacy plugin; the current plugin enables these itself."""
+    if find_spec("pytest_homeassistant_custom_component") is not None:
+        request.getfixturevalue("enable_custom_integrations")
 
 
 @pytest.fixture()

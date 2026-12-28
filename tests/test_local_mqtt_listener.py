@@ -5,7 +5,7 @@ import json
 from typing import TYPE_CHECKING, Any, Self
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.jackery_solarvault import _async_start_local_mqtt  # ruff: ignore[import-private-name]
 from custom_components.jackery_solarvault.client import local_mqtt

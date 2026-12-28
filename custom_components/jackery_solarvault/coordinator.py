@@ -20308,6 +20308,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
                     {
                         float(start): StatisticRow(float(total), state, reset)
                         for start, total, state, reset in found
+                        if start is not None and total is not None
                     },
                     False,
                 )
@@ -20447,7 +20448,9 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]  # 
                     Statistics.start_ts >= first,
                     Statistics.start_ts < last,
                 )
-                return meta[1], {float(row[0]) for row in present.all()}
+                return meta[1], {
+                    float(start) for (start,) in present.all() if start is not None
+                }
 
         unit, present = await recorder.async_add_executor_job(_load)
         if unit != UnitOfPower.WATT:

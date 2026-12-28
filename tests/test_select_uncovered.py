@@ -468,13 +468,14 @@ class TestJackerySelect:
     @pytest.mark.asyncio()
     async def test_async_select_option_invalid(self) -> None:
         """Test async_select_option with invalid option."""
-        from homeassistant.exceptions import HomeAssistantError  # ruff: ignore[import-outside-top-level]
+        from homeassistant.exceptions import ServiceValidationError  # ruff: ignore[import-outside-top-level]
 
         coordinator = self._create_coordinator()
         sensor = self._create_select(coordinator, "temp_unit_select")
 
-        with pytest.raises(HomeAssistantError, match="invalid_select_option"):
+        with pytest.raises(ServiceValidationError) as exc_info:
             await sensor.async_select_option("invalid_option")
+        assert exc_info.value.translation_key == "invalid_select_option"
 
 
 class TestAsyncSetupEntry:

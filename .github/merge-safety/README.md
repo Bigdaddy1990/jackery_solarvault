@@ -58,14 +58,17 @@ using its read-only workflow token.
 
 `policy.json` names eight mandatory workflows and their 14 required job contexts.
 The merge workflow runs trusted base/default-branch code only, with no execution
-of the PR head and no artifact download. It reacts to completed checks and PR
-updates; a manual dispatch sweeps open Dependabot PRs. No polling runner is kept
+of the PR head and no artifact download. Since GitHub's 2026-12-02 default
+public-repository event restriction, it uses trusted completed PR workflow runs
+and default-branch manual sweeps instead of the blocked PR-target event. No polling runner is kept
 alive and no native auto-merge request is enabled.
 
 For each open, non-draft, same-repository Dependabot PR targeting main:
 
 1. Revoke any existing native auto-merge request and require repository-native
-   auto-merge to be disabled. Re-enabled requests also trigger a safety sweep.
+   auto-merge to be disabled. The repository setting must stay disabled; sweeps
+   revoke stale requests. The blocked PR-target auto-merge event is no longer
+   a trigger, and no policy exception is introduced.
 2. Require the active, admin-verified revision of `main-required-ci`, no bypass actors, all app-bound
    required checks, strict up-to-date checks, a PR requirement, no deletion or
    force pushes, and effective required checks on main from this exact ruleset ID. Missing/unreadable

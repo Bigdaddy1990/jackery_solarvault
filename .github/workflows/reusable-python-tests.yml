@@ -54,12 +54,12 @@ on:
         default: junit-results
         type: string
       publish-pages:
-        description: Publish a condensed coverage report to GitHub Pages
+        description: Prepare a coverage bundle for the explicitly authorized Pages publisher
         required: false
         default: false
         type: boolean
       pages-branch:
-        description: Target branch for GitHub Pages publications
+        description: Pages target branch (retained for caller compatibility; no branch writes here)
         required: false
         default: gh-pages
         type: string
@@ -100,17 +100,17 @@ on:
         value: ${{ jobs.tests.outputs.coverage-threshold }}
 
 permissions:
-  contents: write # for actions/checkout, if you're in a private repo
-  pull-requests: write
-  actions: write
-  checks: write
-  id-token: write # for Trusted Publishing + attest-action
-  issues: write
+  contents: read
+  id-token: write # Codecov OIDC authentication
 
+# This workflow prepares a bundle only; publication is owned by the explicit manual caller.
 jobs:
   tests:
     name: Run pytest with coverage
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # Codecov OIDC authentication
     outputs:
       coverage-percent: ${{ steps.coverage_summary.outputs.coverage_percent }}
       coverage-threshold: ${{ env.COVERAGE_MIN }}
@@ -150,7 +150,7 @@ jobs:
 
       - name: Verify Home Assistant pytest plugin
         run: |
-          python -c "import homeassistant, pytest_homeassistant_custom_component"
+          python -c "import homeassistant, pytest_homeassistant"
           python -m pip check
           python -m scripts.sync_ha_test_baseline --check
 
@@ -316,36 +316,6 @@ jobs:
           path: ${{ env.JUNIT_PATH }}
           retention-days: 7
 
-      - name: Publish coverage to GitHub Pages
-        if: inputs.publish-pages == true && steps.pytest.outcome == 'success'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
-          COMMIT_SHA: ${{ github.sha }}
-          REF: ${{ github.ref }}
-        run: |
-          python -m scripts.publish_coverage \
-            --coverage-xml "${{ env.COVERAGE_XML }}" \
-            --coverage-html-index "${{ env.COVERAGE_HTML_DIR }}/index.html" \
-            --artifact-directory "${{ env.PAGES_ARTIFACT_DIR }}" \
-            --mode pages \
-            --pages-branch "${{ env.PAGES_BRANCH }}" \
-            --pages-prefix "${{ env.PAGES_PREFIX }}" \
-            --run-id "$RUN_ID" \
-            --run-attempt "$RUN_ATTEMPT" \
-            --commit-sha "$COMMIT_SHA" \
-            --ref "$REF"
-
-      - name: Upload GitHub Pages bundle
-        if: inputs.publish-pages == true && steps.pytest.outcome == 'success'
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ inputs.pages-artifact-name }}
-          path: ${{ env.PAGES_ARTIFACT_DIR }}
-          retention-days: 7
-
       - name: Enforce pytest and coverage gates
         if: always() && !cancelled()
         env:
@@ -419,3 +389,30 @@ jobs:
 
           print(f"coverage gate passed: {coverage_percent}% >= {coverage_min}%")
           PY
+
+      - name: Prepare GitHub Pages bundle after successful quality gates
+        if: inputs.publish-pages == true
+        env:
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          COMMIT_SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+        run: |
+          python -m scripts.publish_coverage \
+            --coverage-xml "$COVERAGE_XML" \
+            --coverage-html-index "$COVERAGE_HTML_DIR/index.html" \
+            --artifact-directory "$PAGES_ARTIFACT_DIR" \
+            --mode artifact \
+            --pages-prefix "$PAGES_PREFIX" \
+            --run-id "$RUN_ID" \
+            --run-attempt "$RUN_ATTEMPT" \
+            --commit-sha "$COMMIT_SHA" \
+            --ref "$REF"
+
+      - name: Upload GitHub Pages bundle
+        if: inputs.publish-pages == true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.pages-artifact-name }}
+          path: ${{ env.PAGES_ARTIFACT_DIR }}
+          retention-days: 7

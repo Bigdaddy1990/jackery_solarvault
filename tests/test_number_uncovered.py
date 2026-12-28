@@ -342,13 +342,14 @@ class TestJackeryNumber:
     @pytest.mark.asyncio()
     async def test_async_set_native_value_invalid_range(self) -> None:
         """Test async_set_native_value with invalid range."""
-        from homeassistant.exceptions import HomeAssistantError  # ruff: ignore[import-outside-top-level]
+        from homeassistant.exceptions import ServiceValidationError  # ruff: ignore[import-outside-top-level]
 
         coordinator = self._create_coordinator()
         sensor = self._create_number(coordinator)
 
-        with pytest.raises(HomeAssistantError, match="invalid_number_range"):
+        with pytest.raises(ServiceValidationError) as exc_info:
             await sensor.async_set_native_value(150)
+        assert exc_info.value.translation_key == "invalid_number_range"
 
 
 class TestAsyncSetupEntry:
