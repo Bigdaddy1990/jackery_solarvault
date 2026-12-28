@@ -114,7 +114,18 @@ async def test_home_query_mapping_calls_its_independent_coordinator_action(
 
     await _description(key).action(coordinator, _DEVICE_ID)
 
-    action.assert_awaited_once_with(_DEVICE_ID)
+    if method_name in {
+        "async_query_system_info",
+        "async_query_device_info",
+        "async_query_battery_packs",
+        "async_query_smart_meter",
+        "async_query_meter_heads",
+        "async_query_smart_plugs",
+        "async_query_subdevice_combo",
+    }:
+        action.assert_awaited_once_with(_DEVICE_ID, include_http=True)
+    else:
+        action.assert_awaited_once_with(_DEVICE_ID)
 
 
 @pytest.mark.parametrize(
@@ -323,17 +334,12 @@ def _specialized_button(
     coordinator: MagicMock,
 ) -> tuple[Any, AsyncMock]:
     """Create a specialized button and return its coordinator action mock."""
+    publish = AsyncMock()
+    coordinator.configure_mock(_async_publish_command_ble_first=publish)
     if kind == "reboot":
-        coordinator.async_reboot_device = AsyncMock()
-        return JackeryRebootButton(
-            coordinator, _DEVICE_ID
-        ), coordinator.async_reboot_device
+        return JackeryRebootButton(coordinator, _DEVICE_ID), publish
     if kind == "weather":
-        coordinator.async_query_weather_plan = AsyncMock()
-        return (
-            JackeryRefreshWeatherPlanButton(coordinator, _DEVICE_ID),
-            coordinator.async_query_weather_plan,
-        )
+        return JackeryRefreshWeatherPlanButton(coordinator, _DEVICE_ID), publish
     if kind == "schedule":
         coordinator.async_read_device_schedule = AsyncMock()
         return (
@@ -350,14 +356,16 @@ def _specialized_button(
             ),
             coordinator.async_read_device_schedule,
         )
-    coordinator.async_delete_storm_alert = AsyncMock()
+    coordinator.data[_DEVICE_ID].setdefault(
+        PAYLOAD_WEATHER_PLAN, {FIELD_STORM: [{FIELD_ALERT_ID: "ALERT-1"}]}
+    )
     return (
         JackeryDeleteStormAlertButton(
             coordinator,
             _DEVICE_ID,
             alert_id="ALERT-1",
         ),
-        coordinator.async_delete_storm_alert,
+        publish,
     )
 
 

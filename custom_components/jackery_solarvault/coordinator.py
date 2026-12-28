@@ -7841,6 +7841,7 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
     ) -> None:
         """Pause MQTT after a broker auth rejection while HTTP keeps polling."""
         self.rejection_metrics.increment("mqtt_broker_rejections", str(message))
+        self.api.invalidate_mqtt_session_for_http_refresh()
         self._mqtt_mgr.fingerprint = None
         self._mqtt_mgr.pause_after_auth_failure(message, streak=streak)
 
@@ -24498,8 +24499,9 @@ class JackerySolarVaultCoordinator(  # ruff: ignore[too-many-public-methods]
         """Refresh App Layer-5 data through Cloud MQTT without GATT polling."""
         mqtt = self._mqtt
         session_generation = self._mqtt_session_generation
-        birth_retry_after = getattr(self, "_mqtt_birth_retry_after_monotonic", 0.0)
-        birth_retry_due = time.monotonic() >= birth_retry_after
+        birth_retry_due = time.monotonic() >= getattr(
+            self, "_mqtt_birth_retry_after_monotonic", 0.0
+        )
         birth_requested = (
             self._mqtt_birth_snapshot_pending
             and birth_retry_due

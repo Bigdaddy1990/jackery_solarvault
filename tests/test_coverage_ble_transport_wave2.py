@@ -35,6 +35,8 @@ if TYPE_CHECKING:
 class _HassStub:
     """Minimal Home Assistant task boundary used by the listener."""
 
+    is_stopping = False
+
     @property
     def loop(self) -> asyncio.AbstractEventLoop:
         """The active event loop."""
@@ -73,6 +75,12 @@ def _listener(
         connect_backoff_note_failure=lambda _device_id, _now: 1.0,
         connect_backoff_note_success=lambda _device_id: None,
     )
+
+
+def _home_decoder() -> Callable[[str, BleFrameObservation], dict[str, Any] | None]:
+    """Bind the Home frame decoder without starting a coordinator."""
+    coordinator = object.__new__(JackerySolarVaultCoordinator)
+    return coordinator._decode_ble_payload  # ruff: ignore[private-member-access]
 
 
 def _attach_session(
@@ -635,6 +643,7 @@ async def test_write_timeout_becomes_transport_error_without_stranding_ack() -> 
 
     class _Client:
         is_connected = True
+        mtu_size = ble.DEFAULT_BLE_MTU
 
         async def write_gatt_char(  # ruff: ignore[unused-self]
             self,
@@ -649,6 +658,10 @@ async def test_write_timeout_becomes_transport_error_without_stranding_ack() -> 
     listener = _listener()
     session = _attach_session(listener, "dev", _Client())
     session.notify_started = True
+    listener._record_negotiated_mtu(  # ruff: ignore[private-member-access]
+        "dev", session.client, session=session
+    )
+    assert session.write_mtu == ble.DEFAULT_BLE_MTU
 
     with pytest.raises(RuntimeError, match="BLE write to dev timed out"):
         await listener.async_send_command(
@@ -735,7 +748,7 @@ async def test_complete_json_fragment_remains_in_its_pending_ble_message() -> No
         )
     assert observations[-1].parsed is not None
     assert observations[-1].parsed.body == b"".join(bodies)
-    decode = JackerySolarVaultCoordinator._decode_ble_payload  # ruff: ignore[private-member-access]
+    decode = _home_decoder()
     assert all(item.is_fragment for item in observations[:-1])
     assert not observations[-1].is_fragment
     assert all(decode("dev", item) is None for item in observations[:-1])
@@ -811,7 +824,7 @@ async def test_new_first_page_replaces_an_incomplete_ble_message() -> None:
         await listener._handle_notification(  # ruff: ignore[private-member-access]
             "dev", raw, notify_sequence=sequence, received_monotonic=float(sequence)
         )
-    decode = JackerySolarVaultCoordinator._decode_ble_payload  # ruff: ignore[private-member-access]
+    decode = _home_decoder()
     assert decode("dev", observations[-2]) == {"pvPw": 123}
     assert decode("dev", observations[-1]) == {"pvPw": 124}
     assert listener.stats_for("dev").multi_chunk_drop_reasons == {
@@ -848,7 +861,7 @@ async def test_expired_ble_prefix_does_not_capture_a_complete_page() -> None:
         await listener._handle_notification(  # ruff: ignore[private-member-access]
             "dev", raw, notify_sequence=index, received_monotonic=at
         )
-    decode = JackerySolarVaultCoordinator._decode_ble_payload  # ruff: ignore[private-member-access]
+    decode = _home_decoder()
     assert decode("dev", observations[-1]) == {"pvPw": 123}
 
 

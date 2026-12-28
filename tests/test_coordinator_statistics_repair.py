@@ -72,14 +72,17 @@ def test_only_complete_day_curves_verify_period_totals(gap: str) -> None:
     # Sparse measured buckets remain usable by the Recorder converter.
     assert day_power_energy_points(source, APP_SECTION_PV_STAT, "totalSolarEnergy")
     totals = coordinator._verified_historical_day_totals(  # ruff: ignore[private-member-access]
-        device_id=_DEV, section_prefix=APP_SECTION_PV_STAT, source=source
+        device_id=_DEV,
+        section_prefix=APP_SECTION_PV_STAT,
+        source=source,
+        target_day=date(2026, 7, 8),
     )
     assert totals == ({"totalSolarEnergy": 24.0} if gap == "none" else {})
 
 
 def test_verified_day_totals_survive_week_and_month_rollover() -> None:
     """Completed day evidence must remain usable by month/year reconciliation."""
-    coordinator = _ready_backfill_coordinator()
+    coordinator = _bound_backfill_coordinator(APP_SECTION_PV_STAT)
     raw = cast("Any", coordinator)
     today = date(2026, 10, 1)
     raw._local_today = lambda: today  # ruff: ignore[private-member-access]
@@ -122,7 +125,9 @@ def test_sparse_verified_day_update_preserves_other_channel_totals(
     already_batched: bool,
 ) -> None:
     """A sparse response cannot erase earlier proof for the same completed day."""
-    coordinator = _ready_backfill_coordinator()
+    coordinator = _bound_backfill_coordinator(
+        APP_SECTION_PV_STAT, APP_SECTION_HOME_STAT
+    )
     retained = {
         "2026-07-08": {
             APP_SECTION_PV_STAT: {"pv1Egy": 2.0, "pv2Egy": 3.0},
@@ -135,8 +140,7 @@ def test_sparse_verified_day_update_preserves_other_channel_totals(
         {_DEV: deepcopy(retained)} if already_batched else {}
     )
 
-    vars(JackerySolarVaultCoordinator)["_merge_verified_day_totals_update"](
-        coordinator,
+    coordinator._merge_verified_day_totals_update(  # ruff: ignore[private-member-access]
         updates,
         day_totals={"pv1Egy": 2.5},
         device_id=_DEV,
@@ -161,11 +165,12 @@ def test_sparse_day_verification_retains_only_certified_cached_metrics(
     current_rule: bool,
 ) -> None:
     """New complete curves replace their metric, not unrelated certified proof."""
-    coordinator = _ready_backfill_coordinator()
+    coordinator = _bound_backfill_coordinator()
     state = {
         "status": "imported",
+        "verified_source_owner": _pv_owner_key(coordinator),
         "verified_totals_rule": (
-            vars(co)["_STATISTICS_HTTP_VERIFIED_TOTALS_RULE"]
+            vars(recorder)["_STATISTICS_HTTP_VERIFIED_TOTALS_RULE"]
             if current_rule
             else "legacy"
         ),
@@ -190,10 +195,14 @@ def test_sparse_day_verification_retains_only_certified_cached_metrics(
     }
     updates: dict[str, dict[str, Any]] = {}
 
-    totals = vars(JackerySolarVaultCoordinator)["_record_verified_day_totals_update"](
-        coordinator,
+    fetched = recorder._HistoricalDaySource(source)  # ruff: ignore[private-member-access]
+    fetched.revision = 1
+    fetched.source_owner = coordinator._observed_day_source_owner(  # ruff: ignore[private-member-access]
+        _DEV, APP_SECTION_PV_STAT
+    )
+    totals = coordinator._record_verified_day_totals_update(  # ruff: ignore[private-member-access]
         updates,
-        source=source,
+        source=fetched,
         day_state=state,
         device_id=_DEV,
         target_day=date(2026, 7, 8),
@@ -216,13 +225,15 @@ def test_invalid_cached_channel_total_does_not_stop_verification(
     invalid_value: float | None,
 ) -> None:
     """All expected keys alone cannot certify malformed persisted channel data."""
+    coordinator = _bound_backfill_coordinator()
     totals = {
         "totalSolarEnergy": 24.0,
         **{f"pv{index}Egy": 6.0 for index in range(1, 5)},
     }
     state: dict[str, Any] = {
         "status": "imported",
-        "verified_totals_rule": vars(co)["_STATISTICS_HTTP_VERIFIED_TOTALS_RULE"],
+        "verified_source_owner": _pv_owner_key(coordinator),
+        "verified_totals_rule": vars(recorder)["_STATISTICS_HTTP_VERIFIED_TOTALS_RULE"],
         "verified_totals": {**totals, "pv2Egy": invalid_value},
     }
     candidate = vars(recorder)["_HttpDayBackfillCandidate"](
@@ -246,9 +257,7 @@ def test_invalid_cached_channel_total_does_not_stop_verification(
         verification_only=True,
     )
 
-    selected = vars(JackerySolarVaultCoordinator)[
-        "_http_day_totals_verification_candidate"
-    ](
+    selected = coordinator._http_day_totals_verification_candidate(  # ruff: ignore[private-member-access]
         progress,
         candidate,
         date(2026, 7, 9),
@@ -279,7 +288,7 @@ def test_unversioned_cached_day_total_is_not_a_complete_day_proof() -> None:
 @pytest.mark.parametrize("complete", [False, True])
 def test_incomplete_verified_totals_retry_same_day(complete: bool) -> None:
     """Missing channel evidence retries without reopening completed imports."""
-    coordinator = _ready_backfill_coordinator()
+    coordinator = _bound_backfill_coordinator()
     source, days = coordinator._http_day_backfill_days_state(_DEV, APP_SECTION_PV_STAT)  # ruff: ignore[private-member-access]
     source["curve_rule"] = co._HTTP_DAY_CURVE_IMPORT_RULE  # ruff: ignore[private-member-access]
     attempt = datetime(2026, 7, 9, 6, tzinfo=UTC)
@@ -291,7 +300,8 @@ def test_incomplete_verified_totals_retry_same_day(complete: bool) -> None:
         "imported_rows": 24,
         "totals_checked_date": "2026-07-09",
         "totals_last_attempt_at": attempt.isoformat(),
-        "verified_totals_rule": co._STATISTICS_HTTP_VERIFIED_TOTALS_RULE,  # ruff: ignore[private-member-access]
+        "verified_source_owner": _pv_owner_key(coordinator),
+        "verified_totals_rule": recorder._STATISTICS_HTTP_VERIFIED_TOTALS_RULE,  # ruff: ignore[private-member-access]
         "verified_totals": totals,
     }
     days["2026-07-08"] = deepcopy(state)
@@ -699,6 +709,35 @@ def _ready_backfill_coordinator() -> JackerySolarVaultCoordinator:
     return coordinator
 
 
+def _bound_backfill_coordinator(
+    *retained_sections: str,
+) -> JackerySolarVaultCoordinator:
+    """Supply the discovery identity that owns the test's historical curves."""
+    coordinator = _ready_backfill_coordinator()
+    coordinator._device_index = {  # ruff: ignore[private-member-access]
+        _DEV: {
+            "device_meta": {"deviceId": _DEV, "deviceSn": "SN-1"},
+            "system_meta": {"id": "system-1"},
+            "systemId": "system-1",
+        }
+    }
+    # Existing certificates in the live payload also have a session binding.
+    coordinator._verified_day_payload_bindings = {  # ruff: ignore[private-member-access]
+        (_DEV, section): coordinator._observed_day_source_owner(_DEV, section)  # ruff: ignore[private-member-access]
+        for section in retained_sections
+    }
+    return coordinator
+
+
+def _pv_owner_key(coordinator: JackerySolarVaultCoordinator) -> list[object]:
+    """Use the persisted physical identity, separate from the live session."""
+    owner = coordinator._observed_day_source_owner(_DEV, APP_SECTION_PV_STAT)  # ruff: ignore[private-member-access]
+    key = coordinator._observed_day_owner_key(owner)  # ruff: ignore[private-member-access]
+    assert key is not None
+    assert key == [_DEV, "SN-1", "system-1", None, None]
+    return key
+
+
 # --- _enabled_app_chart_date_types ---------------------------------------
 
 
@@ -735,7 +774,7 @@ def test_metric_candidates_home_energy_adds_grid_source_when_enabled() -> None:
 
 async def test_post_startup_backfill_job_advances_one_retry_cycle() -> None:
     """Deferred empty buckets remain eligible after the startup loop exits."""
-    coordinator = _coordinator()
+    coordinator = _ready_backfill_coordinator()
     coordinator._statistics_startup_sync_pending = False  # ruff: ignore[private-member-access]
     coordinator._statistics_backfill_task = None  # ruff: ignore[private-member-access]
     coordinator._async_complete_statistics_startup_sync = AsyncMock()  # ruff: ignore[private-member-access]

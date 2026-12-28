@@ -59,9 +59,8 @@ class _TaskHass:
         return asyncio.create_task(coro, name=name)
 
 
-@pytest.mark.asyncio()
-async def test_reconnect_during_config_push_replays_without_overlap() -> None:
-    """A second cloud connect coalesces one post-flight 3046/BLE-113 retry."""
+def _reconnect_coordinator() -> JackerySolarVaultCoordinator:
+    """Create an opted-in MQTT session with a real task queue and no devices."""
     coordinator = JackerySolarVaultCoordinator.__new__(
         JackerySolarVaultCoordinator,
     )
@@ -79,8 +78,7 @@ async def test_reconnect_during_config_push_replays_without_overlap() -> None:
     obj._cloud_mqtt_command_attempts = {}  # ruff: ignore[private-member-access]
     obj._local_mqtt_config_diagnostics = {}  # ruff: ignore[private-member-access]
     obj.data = {}
-    mqtt_mgr = MagicMock()
-    obj._mqtt_mgr = mqtt_mgr  # ruff: ignore[private-member-access]
+    obj._mqtt_mgr = MagicMock()  # ruff: ignore[private-member-access]
     obj.api = SimpleNamespace(mqtt_fingerprint=("client", "host", "session"))
     obj._async_query_system_info_for_missing = AsyncMock(  # ruff: ignore[private-member-access]
         return_value=None,
@@ -91,7 +89,15 @@ async def test_reconnect_during_config_push_replays_without_overlap() -> None:
     obj._async_query_subdevices_for_missing = AsyncMock(  # ruff: ignore[private-member-access]
         return_value=None,
     )
+    return coordinator
 
+
+@pytest.mark.asyncio()
+async def test_reconnect_during_config_push_replays_without_overlap() -> None:
+    """A second cloud connect coalesces one post-flight 3046/BLE-113 retry."""
+    coordinator = _reconnect_coordinator()
+    obj = cast("Any", coordinator)
+    mqtt_mgr = obj._mqtt_mgr  # ruff: ignore[private-member-access]
     first_started = asyncio.Event()
     release_first = asyncio.Event()
     call_count = 0
@@ -528,7 +534,10 @@ async def test_automatic_bridge_skips_write_when_3047_matches() -> None:
     client.async_subscribe_device_responses = AsyncMock()  # type: ignore[method-assign]
     obj._local_mqtt_client = client  # ruff: ignore[private-member-access]
 
-    assert await coordinator.async_poll_local_mqtt_devices("hb") == 7  # ruff: ignore[magic-value-comparison]
+    sent = await coordinator.async_poll_local_mqtt_devices("hb")
+    client.async_subscribe_device_responses.assert_awaited_once_with("SV3PM123456")
+    assert sent == 5  # ruff: ignore[magic-value-comparison]
+    assert client.async_publish.await_count == sent
     assert {call.args[1]["token"] for call in client.async_publish.await_args_list} == {
         "123456789"
     }
