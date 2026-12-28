@@ -333,7 +333,12 @@ from .descriptions.sensor import (
     PORTABLE_CT_STATISTICS_DESCRIPTIONS,
     _portable_wifi_names,
 )
-from .entity import ALL_LIVE_DATA_SOURCES, JackeryEntity, payload_properties_for_sources
+from .entity import (
+    ALL_LIVE_DATA_SOURCES,
+    JackeryEntity,
+    _set_device_info_value,
+    payload_properties_for_sources,
+)
 from .firmware import firmware_upgrade_available
 from .ingest import (
     _PV_CHANNEL_ENERGY_KEYS,
@@ -8867,7 +8872,9 @@ class JackerySmartMeterSensor(JackeryEntity, RestoreSensor):
         self._apply_via_device(info)
         explicit_mac = ct.get(FIELD_MAC)
         if mac := (normalize_mac_address(explicit_mac) or normalize_mac_address(sn)):
-            info["connections"] = {(dr.CONNECTION_NETWORK_MAC, mac)}
+            _set_device_info_value(
+                info, "connections", {(dr.CONNECTION_NETWORK_MAC, mac)}
+            )
         return info
 
     @property

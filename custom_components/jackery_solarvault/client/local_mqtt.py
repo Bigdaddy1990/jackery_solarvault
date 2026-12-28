@@ -1524,7 +1524,7 @@ class JackeryLocalMqttClient:
                 and not self._periodic_snapshot_task.done()
             ),
             "snapshot_request_active": self._snapshot_task is not None,
-            "topic_filter": self._topic_filter,
+            "topic_filter": REDACTED_VALUE if redact else self._topic_filter,
             "qos": self._qos,
             "retained_messages_dropped": self._retained_messages_dropped,
             "topics_seen_count": len(self._topics_seen),

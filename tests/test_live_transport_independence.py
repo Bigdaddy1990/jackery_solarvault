@@ -320,6 +320,8 @@ def _source_priority_coordinator() -> JackerySolarVaultCoordinator:
     coordinator = JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
     coordinator._configured_update_interval = timedelta(seconds=15)  # ruff: ignore[private-member-access]
     coordinator._shutdown_started = False  # ruff: ignore[private-member-access]
+    coordinator.data = {}
+    _set_test_attr(coordinator, "_device_index", {"dev-1": {}})
     coordinator._property_source_state = {}  # ruff: ignore[private-member-access]
     coordinator._accessory_source_state = {}  # ruff: ignore[private-member-access]
     coordinator._property_overrides = {}  # ruff: ignore[private-member-access]
@@ -572,7 +574,6 @@ async def test_cloud_subdevice_frame_is_ingested_once(
         source_transport=TransportSource.LOCAL_MQTT,
     )
     coordinator.data = {"dev-1": current}
-    _set_test_attr(coordinator, "_device_index", {"dev-1": {}})
     _set_test_attr(coordinator, "_async_payload_debug_event", AsyncMock())
     _set_test_attr(coordinator, "_schedule_battery_pack_ota_enrichment", MagicMock())
 

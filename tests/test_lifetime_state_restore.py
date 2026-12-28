@@ -48,13 +48,31 @@ def test_live_main_and_pack_counters_use_hundredths_of_kwh() -> None:
     assert pack.transform(26_779) == pytest.approx(267.79)
 
 
+def _lifetime_restore_entity(stored: SensorExtraStoredData) -> SimpleNamespace:
+    """Pair stored sensor data with a matching entity and physical parent."""
+    unique_id = f"{_DEVICE_ID}_battery_charge_energy"
+    state = SimpleNamespace(
+        attributes={
+            "energy_owner": {"parent_serial": "parent-1"},
+            "source_unique_id": unique_id,
+        }
+    )
+    return SimpleNamespace(
+        _device_id=_DEVICE_ID,
+        unique_id=unique_id,
+        coordinator=SimpleNamespace(
+            _device_index={_DEVICE_ID: {"device_meta": {FIELD_DEVICE_SN: "PARENT-1"}}}
+        ),
+        async_get_last_state=lambda: _async_value(state),
+        async_get_last_sensor_data=lambda: _async_value(stored),
+    )
+
+
 @pytest.mark.asyncio()
 async def test_restore_validator_accepts_nonnegative_kwh_lifetime_value() -> None:
     """HA's stored native kWh value remains usable while Layer 5 is absent."""
-    entity = SimpleNamespace(
-        async_get_last_sensor_data=lambda: _async_value(
-            SensorExtraStoredData(54.25, UnitOfEnergy.KILO_WATT_HOUR)
-        )
+    entity = _lifetime_restore_entity(
+        SensorExtraStoredData(54.25, UnitOfEnergy.KILO_WATT_HOUR)
     )
 
     restored = await _async_restored_lifetime_energy_value(
@@ -68,10 +86,8 @@ async def test_restore_validator_accepts_nonnegative_kwh_lifetime_value() -> Non
 @pytest.mark.asyncio()
 async def test_restore_validator_converts_legacy_wh_lifetime_value() -> None:
     """A prior Wh state becomes the equivalent native kWh lifetime anchor."""
-    entity = SimpleNamespace(
-        async_get_last_sensor_data=lambda: _async_value(
-            SensorExtraStoredData(108_550, UnitOfEnergy.WATT_HOUR)
-        )
+    entity = _lifetime_restore_entity(
+        SensorExtraStoredData(108_550, UnitOfEnergy.WATT_HOUR)
     )
 
     restored = await _async_restored_lifetime_energy_value(
@@ -151,10 +167,13 @@ def test_pack_lifetime_restore_is_replaced_by_real_transport_value() -> None:
 @pytest.mark.asyncio()
 async def test_pack_power_restore_reads_stored_watt_value() -> None:
     """An unchanged pack power value can survive a restart."""
+    state = SimpleNamespace(attributes={"pack_serial_number": "PACK-1"})
     entity = SimpleNamespace(
+        _pack_sn="PACK-1",
+        async_get_last_state=lambda: _async_value(state),
         async_get_last_sensor_data=lambda: _async_value(
             SensorExtraStoredData(23.9, UnitOfPower.WATT)
-        )
+        ),
     )
 
     restored = await _async_restored_pack_measurement_value(
@@ -238,6 +257,7 @@ def test_smart_plug_lifetime_restore_is_replaced_by_real_transport_value() -> No
     mutable.entity_description = next(
         item for item in SMART_PLUG_SENSOR_DESCRIPTIONS if item.key == "total_energy"
     )
+    mutable._reset_period = mutable.entity_description.reset_period  # ruff: ignore[private-member-access]
     mutable._cached_native_value = None  # ruff: ignore[private-member-access]
     mutable._cached_attrs = {}  # ruff: ignore[private-member-access]
     mutable._restored_lifetime_value = 12.5  # ruff: ignore[private-member-access]

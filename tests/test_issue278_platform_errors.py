@@ -29,6 +29,10 @@ async def test_restored_pack_power_rejects_failed_numeric_conversion(
 ) -> None:
     """Malformed and overflowing persisted power values must not abort restore."""
     entity = MagicMock()
+    entity.configure_mock(_pack_sn="PACK-278")
+    entity.async_get_last_state = AsyncMock(
+        return_value=SimpleNamespace(attributes={"pack_serial_number": "PACK-278"})
+    )
     entity.async_get_last_sensor_data = AsyncMock(
         return_value=SimpleNamespace(
             native_value=native_value,
@@ -114,7 +118,15 @@ async def test_local_mqtt_start_failure_detaches_and_stops_the_client(
     """Failed or cancelled listener startup must clean up its attached runtime."""
     entry = MockConfigEntry(domain=DOMAIN, data={}, entry_id="mqtt-start-278")
     entry.add_to_hass(hass)
-    coordinator = MagicMock(spec=["local_mqtt_client", "set_local_mqtt_client"])
+    coordinator = MagicMock(
+        spec=[
+            "local_mqtt_client",
+            "set_local_mqtt_client",
+            "capture_local_mqtt_broker_metadata",
+            "capture_local_box_safety_ingress",
+            "async_handle_local_box_safety_ingress",
+        ]
+    )
     coordinator.local_mqtt_client = None
     coordinator.set_local_mqtt_client.side_effect = lambda client: setattr(
         coordinator, "local_mqtt_client", client
@@ -138,7 +150,9 @@ async def test_local_mqtt_start_failure_detaches_and_stops_the_client(
     assert caught.value is error
     client.async_start.assert_awaited_once_with()
     client.async_stop.assert_awaited_once_with()
-    client.set_snapshot_requester.assert_not_called()
+    client.set_snapshot_requester.assert_called_once()
+    request_snapshot = client.set_snapshot_requester.call_args.args[0]
+    assert await request_snapshot() == 0
     assert coordinator.local_mqtt_client is None
     assert entry.runtime_data is coordinator
     bucket = hass.data[DOMAIN][entry.entry_id]
