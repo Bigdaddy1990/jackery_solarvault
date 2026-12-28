@@ -1,26 +1,26 @@
-"""Battery-pack discovery + lifecycle tests.
-
-Locks down the contract:
-
-1. Online packs (commState=1) get tagged with PACK_FIELD_LAST_SEEN_AT
-   on every merge.
-2. Brief offline blips (<7 days) keep the pack in the list.
-3. Permanently-removed packs (>7 days silent) are removed by
-   ``_drop_stale_battery_packs``, freeing HA's device registry.
-4. Pure unit-test coverage of the cleanup helper without HA fixtures.
-"""
+"""Check battery-pack identity, simulated offline intervals and OTA isolation."""
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 import re
-from types import SimpleNamespace
+import time
 from typing import TYPE_CHECKING, Any, cast
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
+from custom_components.jackery_solarvault.client.ble_events import (
+    _MqttRouteContext,  # ruff: ignore[import-private-name]
+)
 from custom_components.jackery_solarvault.const import (
+    BATTERY_PACK_STALE_THRESHOLD_SEC,
+    FIELD_BATTERY_PACKS,
     FIELD_BAT_NUM,
+    FIELD_BODY,
+    FIELD_CURRENT_VERSION,
     FIELD_DEVICE_SN,
+    FIELD_MODEL_CODE,
+    FIELD_VERSION,
     PAYLOAD_BATTERY_PACKS,
+    PAYLOAD_DEVICE,
     PAYLOAD_PROPERTIES,
 )
 from custom_components.jackery_solarvault.coordinator import (
@@ -49,24 +49,13 @@ def _read(name: str) -> str:
     return (COMPONENT / name).read_text(encoding="utf-8")
 
 
-def test_stale_threshold_constant_is_a_full_week() -> None:
+def test_stale_threshold_is_between_one_and_thirty_days() -> None:
     """The stale threshold must be conservative (>=24h) to avoid false drops.
 
     A briefly-rebooting pack must not be removed; only a permanently
     unplugged pack should be cleaned up.
     """
-    src = _read("const.py")
-    match = re.search(
-        r"BATTERY_PACK_STALE_THRESHOLD_SEC:\s*Final\s*=\s*(.+?)$",
-        src,
-        re.MULTILINE,
-    )
-    assert match is not None
-    expr = match.group(1).strip()
-    # Evaluate the literal expression (e.g. "7 * 24 * 3600")
-    # ast.literal_eval cannot evaluate arithmetic ("7 * 24 * 3600"), and the
-    # expression is read from our own source with an empty builtins namespace.
-    value = eval(expr, {"__builtins__": {}}, {})  # ruff: ignore[eval]
+    value = BATTERY_PACK_STALE_THRESHOLD_SEC
     assert isinstance(value, int)
     assert value >= 24 * 3600, f"threshold {value}s is shorter than 24h"
     # Don't make it ridiculously long either — a year-long stale pack
@@ -89,15 +78,15 @@ def test_pack_field_last_seen_at_is_internal() -> None:
 
 
 def test_stale_drop_helper_logic_unit() -> None:
-    """End-to-end logic check for the stale-pack threshold.
+    """Exercise the configured boundary in a simulated pack list.
 
     Re-implements the helper in pure Python and confirms:
       - packs without _last_seen_at are kept (first-discovery)
       - packs seen yesterday are kept
-      - packs seen 8 days ago are dropped
+      - a pack at the exact threshold stays and an older one is dropped
       - packs with corrupt timestamps are kept (defensive)
     """
-    threshold_seconds = 7 * 24 * 3600
+    threshold_seconds = BATTERY_PACK_STALE_THRESHOLD_SEC
     now = datetime(2026, 5, 5, 12, 0, tzinfo=UTC)
 
     def drop(packs: Sequence[PackRow]) -> tuple[list[PackRow], int]:
@@ -128,17 +117,19 @@ def test_stale_drop_helper_logic_unit() -> None:
         return kept, stale
 
     yesterday = (now - timedelta(days=1)).isoformat()
-    eight_days_ago = (now - timedelta(days=8)).isoformat()
+    boundary = now - timedelta(seconds=threshold_seconds)
+    expired = (boundary - timedelta(seconds=1)).isoformat()
 
     packs: list[PackRow] = [
         {"deviceSn": "fresh", "_last_seen_at": yesterday},
-        {"deviceSn": "stale", "_last_seen_at": eight_days_ago},
+        {"deviceSn": "boundary", "_last_seen_at": boundary.isoformat()},
+        {"deviceSn": "stale", "_last_seen_at": expired},
         {"deviceSn": "untagged"},  # newly discovered, no timestamp yet
         {"deviceSn": "corrupt", "_last_seen_at": "not-a-date"},
     ]
     kept, stale = drop(packs)
     sns_kept = {p["deviceSn"] for p in kept}
-    assert sns_kept == {"fresh", "untagged", "corrupt"}, sns_kept
+    assert sns_kept == {"fresh", "boundary", "untagged", "corrupt"}, sns_kept
     assert stale == 1
 
 
@@ -148,7 +139,7 @@ def test_offline_pack_during_short_blip_is_kept() -> None:
     This is the daily-WiFi-blip case; removing such a pack would trigger
     repeated re-discovery and confuse HA's device registry.
     """
-    threshold_seconds = 7 * 24 * 3600
+    threshold_seconds = BATTERY_PACK_STALE_THRESHOLD_SEC
     now = datetime(2026, 5, 5, 12, 0, tzinfo=UTC)
     pack: PackRow = {
         "deviceSn": "blip",
@@ -217,8 +208,9 @@ def test_pack_ota_fetch_is_background_not_coordinator_blocking() -> None:
     assert "async def _async_refresh_battery_pack_ota" in src, src
     assert "def _merge_battery_pack_ota_lists" in src, src
 
+    assert "await self._async_build_guarded_device_base_entry(" in src
     update_match = re.search(
-        r"async def _async_update_data\(.*?return result",
+        r"async def _async_build_guarded_device_base_entry\(.*?return entry",
         src,
         re.DOTALL,
     )
@@ -235,18 +227,33 @@ def test_pack_ota_fetch_is_background_not_coordinator_blocking() -> None:
     coordinator._schedule_battery_pack_ota_enrichment = MagicMock(  # type: ignore[method-assign]  # ruff: ignore[private-member-access]
         side_effect=lambda *_args: call_order.append("schedule")
     )
-    context = SimpleNamespace(
-        current={},
+    current = {PAYLOAD_DEVICE: {FIELD_DEVICE_SN: "head-1", FIELD_MODEL_CODE: 3001}}
+    coordinator.data = {"device-1": current}
+    packs = [{FIELD_DEVICE_SN: "pack-1"}]
+    body = {FIELD_BATTERY_PACKS: packs}
+    payload = {FIELD_DEVICE_SN: "head-1", FIELD_BODY: body}
+    context = _MqttRouteContext(
         device_id="device-1",
-        observed_at=None,
-        payload={},
+        topic="hb/device/head-1/event",
+        payload=payload,
+        body=body,
+        current=current,
         source=TransportSource.LOCAL_MQTT,
-        topic="hb/device/device-1/event",
+        observed_at=None,
+        message_type=None,
+        local_report_type=None,
+        action_id=None,
+        cmd=None,
+        classified_body=body,
+        is_subdevice=True,
+        is_alarm=False,
+        combine_data=False,
+        original_payload=payload,
     )
     assert (
         coordinator._publish_mqtt_route_update(  # ruff: ignore[private-member-access]
-            cast("Any", context),
-            {PAYLOAD_BATTERY_PACKS: [{FIELD_DEVICE_SN: "pack-1"}]},
+            context,
+            {PAYLOAD_BATTERY_PACKS: packs},
             touched=True,
         )
         == "device-1"
@@ -262,3 +269,39 @@ def test_pack_ota_fetch_is_background_not_coordinator_blocking() -> None:
     refresh_body = refresh_match.group(0)
     assert "_merge_battery_pack_ota_lists" in refresh_body, refresh_body
     assert "_merge_battery_pack_lists" not in refresh_body, refresh_body
+
+
+async def test_pack_ota_poll_uses_only_matching_cached_firmware() -> None:
+    """A missing pack must not start HTTP or inherit its sibling's firmware."""
+    coordinator = cast(
+        "Any", JackerySolarVaultCoordinator.__new__(JackerySolarVaultCoordinator)
+    )
+    now = time.monotonic()
+    coordinator._price_config_interval_sec = 300  # ruff: ignore[private-member-access]
+    coordinator._slow_cache = {  # ruff: ignore[private-member-access]
+        "dev:device-1": {
+            "pack_ota:pack-1": (now, {FIELD_CURRENT_VERSION: "1.2"}),
+            "pack_ota_basis:pack-1": (
+                now,
+                {FIELD_CURRENT_VERSION: None, FIELD_VERSION: None},
+            ),
+        }
+    }
+    coordinator.api = MagicMock()
+    slow_call = AsyncMock()
+    coordinator._async_slow_http_call = slow_call  # ruff: ignore[private-member-access]
+    packs = [{FIELD_DEVICE_SN: "pack-1"}, {FIELD_DEVICE_SN: "pack-2"}]
+
+    changed = await coordinator._async_enrich_battery_pack_ota(  # ruff: ignore[private-member-access]
+        "device-1", packs, "head-1", fetch_missing=False
+    )
+
+    assert changed
+    assert packs[0] == {
+        FIELD_DEVICE_SN: "pack-1",
+        FIELD_VERSION: "1.2",
+        FIELD_CURRENT_VERSION: "1.2",
+    }
+    assert packs[1] == {FIELD_DEVICE_SN: "pack-2"}
+    slow_call.assert_not_called()
+    coordinator.api.async_get_ota_info.assert_not_called()

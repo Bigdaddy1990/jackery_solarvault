@@ -14,7 +14,7 @@ updates:
       prefix: "deps"
       prefix-development: "deps"
       include: "scope"
-    # HA 2026.12.2 still pins PyYAML 6.0.3; see #568.
+    # HA Core pins PyYAML 6.0.3; see #568. Older pytest pins are matrix-only.
     ignore:
       - dependency-name: "pyyaml"
         versions: [">6.0.3"]

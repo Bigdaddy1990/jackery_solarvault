@@ -7,9 +7,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from packaging.requirements import Requirement
+from packaging.specifiers import SpecifierSet
 from packaging.utils import canonicalize_name
 import pytest
 from scripts.sync_ha_test_baseline import check_baseline
+import yaml
 
 from homeassistant.loader import async_get_integration
 
@@ -123,3 +125,43 @@ def test_hacs_does_not_duplicate_the_pytest_plugin_baseline() -> None:
 def test_ha_baseline_matches_pytest_plugin_metadata() -> None:
     """The installed pytest plugin determines the tested HA release."""
     assert check_baseline(_ROOT) == []
+
+
+def test_dependabot_respects_core_and_the_active_pytest_stack() -> None:
+    """Keep the Core PyYAML cap without applying legacy test pins globally."""
+    config_path = _ROOT / ".github/dependabot.yml"
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    pip = next(
+        update
+        for update in config["updates"]
+        if update["package-ecosystem"] == "pip" and update["directory"] == "/"
+    )
+    ignored = {
+        canonicalize_name(rule["dependency-name"]): rule.get("versions", [""])
+        for rule in pip.get("ignore", [])
+    }
+    version = (_ROOT / ".HA_VERSION").read_text(encoding="utf-8").strip()
+    fixture = _ROOT / "tests/fixtures" / f"ha-{version}-package-constraints.txt"
+    core_pins = fixture.read_text(encoding="utf-8").splitlines()
+    yaml_pin = next(pin for pin in core_pins if pin.lower().startswith("pyyaml=="))
+    pinned_version = yaml_pin.partition("==")[2]
+    assert ignored["pyyaml"] == [f">{pinned_version}"]
+
+    required = {"coverage", "pytest-github-actions-annotate-failures"}
+    minimums: dict[str, str] = {}
+    lines = (_ROOT / "requirements-test.txt").read_text(encoding="utf-8").splitlines()
+    for line in lines:
+        if not (value := line.partition("#")[0].strip()):
+            continue
+        requirement = Requirement(value)
+        name = canonicalize_name(requirement.name)
+        if name in required:
+            minimums.update(
+                (name, pin.version)
+                for pin in requirement.specifier
+                if pin.operator in {">=", "=="}
+            )
+    assert minimums.keys() == required
+    for name, minimum in minimums.items():
+        for exclusion in ignored.get(name, []):
+            assert minimum not in SpecifierSet(exclusion), (name, exclusion)

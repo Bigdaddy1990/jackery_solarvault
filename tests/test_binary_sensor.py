@@ -54,6 +54,7 @@ class TestBinarySensor:
             "modelCode": SOLAR_VAULT_HEAD_UNIT_MODEL_CODE,
             "deviceType": 1,
         }
+        coordinator.device_family = MagicMock(return_value="home")
         coordinator.get_device_data = MagicMock(return_value=coordinator.device_data)
         coordinator.async_add_listener = MagicMock()
         # Set entry.runtime_data to point to coordinator

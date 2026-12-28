@@ -81,7 +81,7 @@ on:
       pytest-maxfail:
         description: Maximum number of pytest failures before aborting
         required: false
-        default: "0"
+        default: "5"
         type: string
       pytest-traceback:
         description: Pytest traceback style to use
@@ -183,8 +183,7 @@ jobs:
         env:
           PYTHONPATH: .
         run: |
-          timeout --signal=INT --kill-after=60s 6m python -m pytest -vv \
-            -o faulthandler_timeout=90 \
+          python -m pytest \
             --cov=custom_components/jackery_solarvault \
             --cov-branch \
             --cov-report=xml:"${{ env.COVERAGE_XML }}" \

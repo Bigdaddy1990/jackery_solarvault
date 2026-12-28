@@ -98,6 +98,8 @@ def test_ble_header_action_collisions_keep_telemetry(cmd: int, flags: int) -> No
         coordinator._ble_listener = None
         coordinator._device_index = {}
         coordinator.data = {"dev": {"properties": {}}}
+        coordinator._ble_ota_battery = {}
+        coordinator._ble_ota_recovered = {}
         payload = {"batDisChgEgy": 72483, "pvEgy": 100, "acOtBatEgy": 0}
         observation = BleFrameObservation(
             received_at=datetime.now(UTC),
@@ -661,6 +663,7 @@ def test_listener_async_send_command_writes_through_fake_client() -> None:
 
     class _FakeClient:
         is_connected = True
+        mtu_size = DEFAULT_BLE_MTU
 
         async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
             self, uuid: str, blob: bytes, *, response: bool
@@ -828,7 +831,11 @@ def test_coordinator_ble_ingest_returns_actual_commit_result() -> None:
 
     async def _run() -> None:
         coordinator = object.__new__(JackerySolarVaultCoordinator)
-        coordinator._ble_listener = None  # isort: skip
+        coordinator._ble_listener = None
+        coordinator._device_index = {}
+        coordinator.data = {"dev": {"properties": {}}}
+        coordinator._ble_ota_battery = {}
+        coordinator._ble_ota_recovered = {}
         observation = BleFrameObservation(
             received_at=datetime.now(UTC),
             raw_bytes=b"frame",
@@ -889,6 +896,11 @@ def test_unparsed_ble_frame_keeps_raw_bytes_without_redaction_switch() -> None:
 
     async def _run() -> None:
         coordinator = object.__new__(JackerySolarVaultCoordinator)
+        coordinator._ble_listener = None
+        coordinator._device_index = {}
+        coordinator.data = {"dev": {"properties": {}}}
+        coordinator._ble_ota_battery = {}
+        coordinator._ble_ota_recovered = {}
         cast("Any", coordinator).entry = SimpleNamespace(
             options={"enable_unredacted_debug": True}
         )
@@ -977,7 +989,10 @@ def test_coordinator_ble_valid_unchanged_frame_is_confirmed() -> None:
 
     async def _run() -> None:
         coordinator = object.__new__(JackerySolarVaultCoordinator)
-        coordinator._ble_listener = None  # isort: skip
+        coordinator._ble_listener = None
+        coordinator._device_index = {}
+        coordinator._ble_ota_battery = {}
+        coordinator._ble_ota_recovered = {}
         observation = BleFrameObservation(
             received_at=datetime.now(UTC),
             raw_bytes=b"frame",
@@ -992,6 +1007,7 @@ def test_coordinator_ble_valid_unchanged_frame_is_confirmed() -> None:
             ),
         )
         current = {"properties": {"outPw": 596}}
+        coordinator.data = {"dev": current}
 
         with (
             patch.object(
@@ -1239,6 +1255,7 @@ def test_coordinator_send_ble_command_json_compacts_dict_body() -> None:
             wait_for_ack: bool = False,
             ack_timeout_sec: float = 5.0,
             mtu_override: int | None = None,
+            expected_profile: str | None = None,
         ) -> bool:
             """Capture the listener-level write parameters."""
             captured["device_id"] = device_id
@@ -1248,6 +1265,7 @@ def test_coordinator_send_ble_command_json_compacts_dict_body() -> None:
             captured["wait_for_ack"] = wait_for_ack
             captured["ack_timeout_sec"] = ack_timeout_sec
             captured["mtu_override"] = mtu_override
+            captured["expected_profile"] = expected_profile
             return True
 
     async def _run() -> None:
@@ -1283,6 +1301,7 @@ def test_coordinator_send_ble_command_json_compacts_dict_body() -> None:
             "wait_for_ack": False,
             "ack_timeout_sec": DEFAULT_BLE_ACK_TIMEOUT_SEC,
             "mtu_override": None,
+            "expected_profile": "home",
         }
 
     asyncio.run(_run())
@@ -1491,11 +1510,9 @@ def test_serial_resolver_strips_http_prefix_letter() -> None:
 
 
 class _HassStub:
-    """Minimal hass double for listener tests.
+    """Expose task creation and the running HA lifecycle to the listener."""
 
-    Only ``loop`` is ever touched on the notify/write paths exercised
-    here; connect and keep-alive paths never run against this stub.
-    """
+    is_stopping = False
 
     @property
     def loop(self) -> object:
@@ -1541,13 +1558,18 @@ def _attach_session(
     client: object,
 ) -> _GattSession:
     """Install a fake connected GATT session for ``device_id``."""
-    # notify_started defaults to False, and _async_send_command returns early on
-    # a session whose notifications were never started. A double that stands in
-    # for a live connection must therefore set it explicitly.
     typed_client = cast("BleakClient", client)
-    session = _GattSession(generation=1, client=typed_client, notify_started=True)
-    listener._sessions[device_id] = session  # ruff: ignore[private-member-access]  # isort: skip
-    listener._clients[device_id] = typed_client  # ruff: ignore[private-member-access]  # isort: skip
+    session = listener._install_session(  # ruff: ignore[private-member-access]
+        device_id,
+        typed_client,
+        generation=1,
+    )
+    session.notify_started = True
+    listener._record_negotiated_mtu(  # ruff: ignore[private-member-access]
+        device_id,
+        typed_client,
+        session=session,
+    )
     return session
 
 
@@ -2200,6 +2222,7 @@ def test_listener_resolves_pending_ack_on_matching_cmd() -> None:
 
     class _FakeClient:
         is_connected = True
+        mtu_size = DEFAULT_BLE_MTU
 
         async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
             self, _uuid: str, blob: bytes, *, response: bool
@@ -2271,6 +2294,7 @@ def test_listener_ack_timeout_raises_runtime_error() -> None:
 
     class _FakeClient:
         is_connected = True
+        mtu_size = DEFAULT_BLE_MTU
 
         async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
             self, _uuid: str, _blob: bytes, *, response: bool
@@ -2314,6 +2338,7 @@ def test_listener_ack_cmd_filter_ignores_mismatched_cmd() -> None:
 
     class _FakeClient:
         is_connected = True
+        mtu_size = DEFAULT_BLE_MTU
 
         async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
             self, _uuid: str, _blob: bytes, *, response: bool
@@ -2435,6 +2460,9 @@ def test_listener_send_command_write_failure_releases_pending_ack() -> None:
     import base64  # ruff: ignore[import-outside-top-level]  # isort: skip
 
     class _ExplodingClient:
+        is_connected = True
+        mtu_size = DEFAULT_BLE_MTU
+
         async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
             self, _uuid: str, _blob: bytes, *, response: bool
         ) -> None:
@@ -2454,9 +2482,7 @@ def test_listener_send_command_write_failure_releases_pending_ack() -> None:
         """Clear pending ACKs after a simulated GATT write failure."""
         key = base64.b64decode(_SYNTHETIC_KEY_B64)
         listener = _build_bare_listener(key)
-        exploding = _ExplodingClient()
-        cast("Any", exploding).is_connected = True
-        _attach_session(listener, "dev", exploding)
+        _attach_session(listener, "dev", _ExplodingClient())
 
         with pytest.raises(RuntimeError, match="simulated GATT failure"):
             await listener.async_send_command(
@@ -2503,6 +2529,7 @@ def test_coordinator_send_ble_command_forwards_ack_options() -> None:
             wait_for_ack: bool = False,
             ack_timeout_sec: float = 5.0,
             mtu_override: int | None = None,
+            expected_profile: str | None = None,
         ) -> bool:
             """Capture the ack knobs threaded through to the listener."""
             captured["device_id"] = device_id
@@ -2512,6 +2539,7 @@ def test_coordinator_send_ble_command_forwards_ack_options() -> None:
             captured["wait_for_ack"] = wait_for_ack
             captured["ack_timeout_sec"] = ack_timeout_sec
             captured["mtu_override"] = mtu_override
+            captured["expected_profile"] = expected_profile
             return True
 
     async def _run() -> None:
@@ -2535,6 +2563,7 @@ def test_coordinator_send_ble_command_forwards_ack_options() -> None:
         assert captured["msg_id"] == 3011  # ruff: ignore[magic-value-comparison]  # isort: skip
         assert captured["ble_msg_type"] == 106  # ruff: ignore[magic-value-comparison]  # isort: skip
         assert captured["wait_for_ack"] is True
+        assert captured["expected_profile"] == "home"
         assert captured["ack_timeout_sec"] == 3.5  # ruff: ignore[magic-value-comparison, float-equality-comparison]  # isort: skip
         assert captured["mtu_override"] == 120  # ruff: ignore[magic-value-comparison]  # isort: skip
 
@@ -2594,6 +2623,7 @@ def test_listener_chunks_oversize_body_into_indexed_frames() -> None:
 
     class _FakeClient:
         is_connected = True
+        mtu_size = DEFAULT_BLE_MTU
 
         async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
             self, uuid: str, blob: bytes, *, response: bool
@@ -2644,6 +2674,7 @@ def test_listener_mtu_override_forces_smaller_chunks() -> None:
 
     class _FakeClient:
         is_connected = True
+        mtu_size = DEFAULT_BLE_MTU
 
         async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
             self, _uuid: str, blob: bytes, *, response: bool
@@ -2655,8 +2686,7 @@ def test_listener_mtu_override_forces_smaller_chunks() -> None:
         key = base64.b64decode(_SYNTHETIC_KEY_B64)
         listener = _build_bare_listener(key)
         session = _attach_session(listener, "dev", _FakeClient())
-        session.notify_started = True
-        listener._mtu = {"dev": 247}  # ruff: ignore[private-member-access]  # isort: skip
+        assert session.write_mtu == DEFAULT_BLE_MTU
 
         body = b"x" * 25
         # MTU 70 → 10 bytes / chunk → three frames.
@@ -2684,6 +2714,7 @@ def test_listener_mtu_override_rejects_non_integer_value() -> None:
 
     class _FakeClient:
         is_connected = True
+        mtu_size = DEFAULT_BLE_MTU
 
         async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
             self, _uuid: str, _blob: bytes, *, response: bool
@@ -2729,20 +2760,32 @@ def test_listener_record_negotiated_mtu_reads_bleak_mtu_size() -> None:
 
 
 def test_listener_record_negotiated_mtu_ignores_garbage() -> None:
-    """Non-int / out-of-range MTU values leave the cache empty."""
-    listener = _build_bare_listener()
+    """An absent or undersized MTU never permits a write, even with an override."""
 
-    class _NoMtu:
-        pass
+    async def _run() -> None:
+        listener = _build_bare_listener(base64.b64decode(_SYNTHETIC_KEY_B64))
+        small_mtu = 12
+        missing = SimpleNamespace(is_connected=True)
+        undersized = SimpleNamespace(is_connected=True, mtu_size=small_mtu)
+        for device_id, client, expected in (
+            ("dev", missing, 0),
+            ("dev2", undersized, small_mtu),
+        ):
+            session = _attach_session(listener, device_id, client)
+            assert session.write_mtu == expected
+            assert listener.mtu_for_device(device_id) == expected
+            ready = await listener.async_ensure_connected(device_id, timeout_sec=0)
+            assert ready is False
+            sent = await listener.async_send_command(
+                device_id,
+                msg_id=3011,
+                ble_msg_type=106,
+                body=b"{}",
+                mtu_override=DEFAULT_BLE_MTU,
+            )
+            assert sent is False
 
-    class _Bad:
-        mtu_size = 12  # below the 60-byte overhead
-
-    listener._record_negotiated_mtu("dev", cast("Any", _NoMtu()))  # ruff: ignore[private-member-access]  # isort: skip
-    listener._record_negotiated_mtu("dev2", cast("Any", _Bad()))  # ruff: ignore[private-member-access]  # isort: skip
-    # Both fall back to the default — the cache stays untouched.
-    assert listener.mtu_for_device("dev") == DEFAULT_BLE_MTU
-    assert listener.mtu_for_device("dev2") == DEFAULT_BLE_MTU
+    asyncio.run(_run())
 
 
 def test_listener_successful_notify_decode_clears_stale_last_error() -> None:
@@ -2792,6 +2835,7 @@ def test_listener_chunked_write_uses_single_ack_for_whole_message() -> None:
 
     class _FakeClient:
         is_connected = True
+        mtu_size = DEFAULT_BLE_MTU
 
         async def write_gatt_char(  # ruff: ignore[unused-self]  # isort: skip
             self, _uuid: str, blob: bytes, *, response: bool
@@ -2803,7 +2847,7 @@ def test_listener_chunked_write_uses_single_ack_for_whole_message() -> None:
         key = base64.b64decode(_SYNTHETIC_KEY_B64)
         listener = _build_bare_listener(key)
         session = _attach_session(listener, "dev", _FakeClient())
-        session.notify_started = True
+        assert session.write_mtu == DEFAULT_BLE_MTU
 
         async def _drive_ack_after_writes() -> None:
             # Wait until both chunked writes have hit the wire, then push

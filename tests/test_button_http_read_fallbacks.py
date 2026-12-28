@@ -40,10 +40,11 @@ from custom_components.jackery_solarvault.const import (
     SUBDEVICE_DEV_TYPE_SOCKET,
 )
 from custom_components.jackery_solarvault.coordinator import (
+    DEFAULT_HTTP_MAX_PARALLEL_REQUESTS,
     JackerySolarVaultCoordinator,
 )
 from custom_components.jackery_solarvault.ingest import TransportSource
-from custom_components.jackery_solarvault.models import FieldProvenance
+from custom_components.jackery_solarvault.models import FieldProvenance, IngestResult
 from homeassistant.exceptions import HomeAssistantError
 
 _DEVICE_ID = "dev-1"
@@ -70,15 +71,17 @@ def _bare_coordinator(entry: dict[str, Any]) -> JackerySolarVaultCoordinator:
     shell.api.async_get_system_shadow = AsyncMock(return_value={})
     shell.api.async_get_battery_pack_list = AsyncMock(return_value=[])
     shell.api.async_get_sub_shadow = AsyncMock(return_value={})
+    interval = 15
+    shell._init_cloud_query_state(interval)  # ruff: ignore[private-member-access]
+    shell._init_runtime_task_and_ingest_state()  # ruff: ignore[private-member-access]
+    shell._http_request_semaphore = asyncio.Semaphore(  # ruff: ignore[private-member-access]
+        DEFAULT_HTTP_MAX_PARALLEL_REQUESTS
+    )
+    shell._slow_http_request_semaphore = asyncio.Semaphore(1)  # ruff: ignore[private-member-access]
     shell._shutdown_started = False  # ruff: ignore[private-member-access]
     shell._listeners = {}  # ruff: ignore[private-member-access]
-    shell._property_overrides = {}  # ruff: ignore[private-member-access]
-    shell._property_source_state = {}  # ruff: ignore[private-member-access]
-    shell._accessory_source_state = {}  # ruff: ignore[private-member-access]
     shell._live_property_received_monotonic = {}  # ruff: ignore[private-member-access]
-    shell._live_ct_received_monotonic = {}  # ruff: ignore[private-member-access]
-    shell._last_http_device_refresh_monotonic = {}  # ruff: ignore[private-member-access]
-    shell._configured_update_interval = timedelta(seconds=15)  # ruff: ignore[private-member-access]
+    shell._configured_update_interval = timedelta(seconds=interval)  # ruff: ignore[private-member-access]
     shell._system_info_cache = {}  # ruff: ignore[private-member-access]
     shell._system_info_cache_monotonic = {}  # ruff: ignore[private-member-access]
     shell._pending_device_removals = []  # ruff: ignore[private-member-access]
@@ -92,11 +95,23 @@ def _mock_api(coordinator: JackerySolarVaultCoordinator) -> Any:
     return cast("Any", coordinator.api)
 
 
-def _button(coordinator: Any, key: str) -> JackeryQueryButton:
+def _mock_push_transports(
+    coordinator: JackerySolarVaultCoordinator,
+) -> tuple[AsyncMock, AsyncMock]:
+    """Keep the real dispatcher and simulate unavailable BLE and failed MQTT."""
+    shell = cast("Any", coordinator)
+    shell.hass = MagicMock()
+    shell.hass.async_create_task.side_effect = lambda op, **_: asyncio.create_task(op)
+    ble = AsyncMock(return_value=False)
+    cloud = AsyncMock(side_effect=HomeAssistantError("push unavailable"))
+    shell.async_send_ble_command = ble
+    shell._async_send_cloud_command_transport = cloud  # ruff: ignore[private-member-access]
+    return ble, cloud
+
+
+def _button(coordinator: JackerySolarVaultCoordinator, key: str) -> JackeryQueryButton:
     """Create a query button against a lightweight coordinator double."""
-    coordinator.data = {_DEVICE_ID: {}}
     coordinator.last_update_success = True
-    coordinator.async_add_listener = MagicMock(return_value=lambda: None)
     return JackeryQueryButton(
         coordinator,
         _DEVICE_ID,
@@ -127,30 +142,38 @@ def test_only_documented_refresh_buttons_enable_http_reads() -> None:
 @pytest.mark.asyncio()
 async def test_button_succeeds_when_http_read_fills_failed_query_transport() -> None:
     """A usable HTTP read makes a failed BLE/cloud-MQTT query non-fatal."""
-    coordinator = MagicMock()
-    coordinator.async_query_device_info = AsyncMock(
-        side_effect=HomeAssistantError("push unavailable"),
-    )
-    coordinator.async_refresh_documented_http_read = AsyncMock(return_value=True)
+    coordinator = _bare_coordinator({})
+    ble, cloud = _mock_push_transports(coordinator)
+    query = AsyncMock(wraps=coordinator.async_query_device_info)
+    http = AsyncMock(return_value=True)
+    shell = cast("Any", coordinator)
+    shell.async_query_device_info = query
+    shell.async_refresh_documented_http_read = http
     button = _button(coordinator, "refresh_device_info")
 
     await button.async_press()
 
-    coordinator.async_query_device_info.assert_awaited_once_with(_DEVICE_ID)
-    coordinator.async_refresh_documented_http_read.assert_awaited_once()
+    query.assert_awaited_once_with(_DEVICE_ID, include_http=True)
+    ble.assert_awaited_once()
+    cloud.assert_awaited_once()
+    http.assert_awaited_once_with(_DEVICE_ID, device_property=True)
 
 
 @pytest.mark.asyncio()
 async def test_button_succeeds_when_query_works_and_http_read_fails() -> None:
     """The existing BLE/cloud-MQTT query remains independently sufficient."""
-    coordinator = MagicMock()
-    coordinator.async_query_device_info = AsyncMock(return_value=None)
-    coordinator.async_refresh_documented_http_read = AsyncMock(
-        side_effect=HomeAssistantError("HTTP unavailable"),
-    )
+    coordinator = _bare_coordinator({})
+    ble, cloud = _mock_push_transports(coordinator)
+    ble.return_value = True
+    http = AsyncMock(side_effect=HomeAssistantError("HTTP unavailable"))
+    cast("Any", coordinator).async_refresh_documented_http_read = http
     button = _button(coordinator, "refresh_device_info")
 
     await button.async_press()
+
+    ble.assert_awaited_once()
+    cloud.assert_awaited_once()
+    http.assert_awaited_once_with(_DEVICE_ID, device_property=True)
 
 
 @pytest.mark.asyncio()
@@ -173,27 +196,28 @@ async def test_valid_http_noop_still_recovers_failed_query_transport() -> None:
         PAYLOAD_SMART_PLUGS: [live_plug],
     }
     coordinator = _bare_coordinator(entry)
-    coordinator.last_update_success = True
     api = _mock_api(coordinator)
     api.async_get_sub_shadow.return_value = {
         FIELD_PLUGS: [{FIELD_DEVICE_SN: plug_sn, "sysSwitch": 0}],
     }
     coordinator_mock = cast("Any", coordinator)
-    coordinator_mock._async_publish_command_ble_first = AsyncMock(  # ruff: ignore[private-member-access]
-        side_effect=HomeAssistantError("push unavailable"),
-    )
+    ble, cloud = _mock_push_transports(coordinator)
     coordinator_mock._merge_subdevice_data = MagicMock(  # ruff: ignore[private-member-access]
         return_value=False,
     )
     coordinator_mock._push_partial_update = MagicMock()  # ruff: ignore[private-member-access]
-    button = JackeryQueryButton(
-        coordinator,
-        _DEVICE_ID,
-        description=_description("refresh_smart_plugs"),
-    )
+    button = _button(coordinator, "refresh_smart_plugs")
 
     await button.async_press()
 
+    ble.assert_awaited_once()
+    cloud.assert_awaited_once()
+    api.async_get_sub_shadow.assert_awaited_once_with(
+        dev_type=str(SUBDEVICE_DEV_TYPE_SOCKET),
+        device_sn=_DEVICE_SN,
+        sub_device_sn=plug_sn,
+    )
+    coordinator_mock._merge_subdevice_data.assert_called_once()  # ruff: ignore[private-member-access]
     assert coordinator.data[_DEVICE_ID][PAYLOAD_SMART_PLUGS] == [live_plug]
     coordinator_mock._push_partial_update.assert_not_called()  # ruff: ignore[private-member-access]
 
@@ -201,15 +225,17 @@ async def test_valid_http_noop_still_recovers_failed_query_transport() -> None:
 @pytest.mark.asyncio()
 async def test_button_never_swallows_cancellation() -> None:
     """Task cancellation wins even if the other refresh transport succeeds."""
-    coordinator = MagicMock()
-    coordinator.async_query_device_info = AsyncMock(
-        side_effect=asyncio.CancelledError,
-    )
-    coordinator.async_refresh_documented_http_read = AsyncMock(return_value=True)
+    coordinator = _bare_coordinator({})
+    ble, _cloud = _mock_push_transports(coordinator)
+    ble.side_effect = asyncio.CancelledError
+    http = AsyncMock(return_value=True)
+    cast("Any", coordinator).async_refresh_documented_http_read = http
     button = _button(coordinator, "refresh_device_info")
 
     with pytest.raises(asyncio.CancelledError):
         await button.async_press()
+
+    http.assert_awaited_once_with(_DEVICE_ID, device_property=True)
 
 
 @pytest.mark.asyncio()
@@ -222,42 +248,35 @@ async def test_device_property_http_read_preserves_fresh_live_value() -> None:
     }
     coordinator = _bare_coordinator(entry)
     api = _mock_api(coordinator)
-    request_started = asyncio.Event()
-    release_response = asyncio.Event()
 
     async def _delayed_property(_device_id: str) -> dict[str, Any]:
-        request_started.set()
-        await release_response.wait()
+        # Publish newer telemetry while the HTTP request is in flight.
+        await asyncio.sleep(0)
+        coordinator.data[_DEVICE_ID] = {
+            **entry,
+            PAYLOAD_PROPERTIES: {"pvPw": _NEWER_LIVE_PV_POWER},
+        }
+        coordinator._property_source_state = {  # ruff: ignore[private-member-access]
+            _DEVICE_ID: {
+                "pvPw": FieldProvenance(
+                    source=TransportSource.LOCAL_MQTT,
+                    section=PAYLOAD_PROPERTIES,
+                    observed_at=None,
+                    received_at_monotonic=time.monotonic(),
+                ),
+            },
+        }
         return {
             PAYLOAD_DEVICE: {FIELD_DEVICE_SN: _DEVICE_SN},
             PAYLOAD_PROPERTIES: {"pvPw": _HTTP_PV_POWER},
         }
 
     api.async_get_device_property.side_effect = _delayed_property
-    refresh = asyncio.create_task(
-        coordinator.async_refresh_documented_http_read(
-            _DEVICE_ID,
-            device_property=True,
-        )
+    assert await coordinator.async_refresh_documented_http_read(
+        _DEVICE_ID,
+        device_property=True,
     )
-    await request_started.wait()
-    coordinator.data[_DEVICE_ID] = {
-        **entry,
-        PAYLOAD_PROPERTIES: {"pvPw": _NEWER_LIVE_PV_POWER},
-    }
-    coordinator._property_source_state = {  # ruff: ignore[private-member-access]
-        _DEVICE_ID: {
-            "pvPw": FieldProvenance(
-                source=TransportSource.LOCAL_MQTT,
-                section=PAYLOAD_PROPERTIES,
-                observed_at=None,
-                received_at_monotonic=time.monotonic(),
-            ),
-        },
-    }
-    release_response.set()
-
-    assert await refresh
+    api.async_get_device_property.assert_awaited_once_with(_DEVICE_ID)
 
     updated = coordinator.data[_DEVICE_ID]
     assert updated[PAYLOAD_HTTP_PROPERTIES]["pvPw"] == _HTTP_PV_POWER
@@ -311,14 +330,18 @@ async def test_battery_pack_read_combines_list_and_type_one_shadow() -> None:
     coordinator = _bare_coordinator(entry)
     api = _mock_api(coordinator)
     coordinator._accessory_source_state = {  # ruff: ignore[private-member-access]
-        (_DEVICE_ID, PAYLOAD_BATTERY_PACKS, pack_sn): {
-            FIELD_BAT_SOC: FieldProvenance(
-                source=TransportSource.BLE,
-                section=PAYLOAD_BATTERY_PACKS,
-                observed_at=None,
-                received_at_monotonic=time.monotonic(),
-            ),
-        },
+        (_DEVICE_ID, PAYLOAD_BATTERY_PACKS, pack_sn): IngestResult(
+            payload={FIELD_BAT_SOC: _LIVE_PACK_SOC},
+            provenance={
+                FIELD_BAT_SOC: FieldProvenance(
+                    source=TransportSource.BLE,
+                    section=PAYLOAD_BATTERY_PACKS,
+                    observed_at=None,
+                    received_at_monotonic=time.monotonic(),
+                ),
+            },
+            accepted_fields=frozenset({FIELD_BAT_SOC}),
+        ),
     }
     api.async_get_battery_pack_list.return_value = [
         {
@@ -378,11 +401,8 @@ async def test_regular_shadow_poll_queries_type_one_for_known_packs() -> None:
     api = _mock_api(coordinator)
     api.async_get_sub_shadow.return_value = {"inPw": 0, "outPw": 3}
 
-    await coordinator._async_apply_shadows_for_entry(  # ruff: ignore[private-member-access]
-        _DEVICE_ID,
-        working,
-        [],
-        parent_sn=_DEVICE_SN,
+    await coordinator._async_shadow_fallback_for_device(  # ruff: ignore[private-member-access]
+        {_DEVICE_ID: working},
     )
 
     api.async_get_sub_shadow.assert_awaited_once_with(
@@ -390,7 +410,7 @@ async def test_regular_shadow_poll_queries_type_one_for_known_packs() -> None:
         device_sn=_DEVICE_SN,
         sub_device_sn=pack_sn,
     )
-    packs = working[PAYLOAD_BATTERY_PACKS]
+    packs = coordinator.data[_DEVICE_ID][PAYLOAD_BATTERY_PACKS]
     assert len(packs) == 1
     assert packs[0][FIELD_DEVICE_SN] == pack_sn
     assert packs[0]["outPw"] == 3  # ruff: ignore[magic-value-comparison]

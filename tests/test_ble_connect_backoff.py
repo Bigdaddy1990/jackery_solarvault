@@ -139,6 +139,7 @@ class _StubHass:
     """Minimal hass stand-in that records background-task spawns."""
 
     def __init__(self) -> None:
+        self.is_stopping = False
         self.spawned: list[str] = []
 
     def async_create_background_task(
@@ -189,6 +190,18 @@ async def test_ensure_connected_does_not_respawn_during_backoff() -> None:
     listener = _make_listener(hass, backoff)
     now = asyncio.get_running_loop().time()
     backoff.record_failure(now)
+
+    result = await listener.async_ensure_connected(_DEVICE_ID, timeout_sec=0)
+
+    assert result is False
+    assert hass.spawned == []
+
+
+async def test_ensure_connected_skips_runner_during_shutdown() -> None:
+    """A known address and clear backoff must not restart BLE during shutdown."""
+    hass = _StubHass()
+    hass.is_stopping = True
+    listener = _make_listener(hass)
 
     result = await listener.async_ensure_connected(_DEVICE_ID, timeout_sec=0)
 
