@@ -11,6 +11,7 @@ from typing import Any, Final
 
 from .const import (
     APP_SECTION_TODAY_ENERGY,
+    FIELD_IP,
     FIELD_PV1,
     FIELD_PV2,
     FIELD_PV3,
@@ -63,6 +64,13 @@ def sync_property_aliases(
     return synced
 
 
+def _is_numeric_power(value: object) -> bool:
+    """Return True for a numeric (non-bool) value such as an input power."""
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        return False
+    return safe_float(value) is not None
+
+
 def _is_section_key(key: str) -> bool:
     """Return True for stats/trends/today sections that are not properties."""
     return is_periodic_section(key) or (
@@ -80,7 +88,13 @@ def sanitize_main_properties(props: dict[str, Any]) -> dict[str, Any]:
     clean = {
         key: value
         for key, value in dict(props).items()
-        if key not in _MAIN_PROPERTY_EXCLUDE_KEYS and not _is_section_key(key)
+        if (
+            key not in _MAIN_PROPERTY_EXCLUDE_KEYS
+            # "ip" is both the third-party MQTT broker address and the
+            # portable Explorer's live input power (W). Keep numeric values.
+            or (key == FIELD_IP and _is_numeric_power(value))
+        )
+        and not _is_section_key(key)
     }
     for channel_key in _PV_CHANNEL_PROPERTY_KEYS:
         channel_value = clean.get(channel_key)
